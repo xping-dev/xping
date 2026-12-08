@@ -61,6 +61,33 @@ public sealed class GitLabAdapter : ICiProviderAdapter
     /// <summary>The Code Quality report's file name. Fixed, not an option: the job's artifact declaration names it.</summary>
     public const string CodeQualityFileName = "xping-code-quality.json";
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// <c>{ServerUrl}/{project path}.git</c>; on an MR pipeline the context's repository is the target
+    /// project, so a fork pipeline reads the target's history. The job token reads as
+    /// <see cref="JobTokenUser"/>, the writer's access token as <see cref="AccessTokenUser"/>; every
+    /// push asks for <c>ci.skip</c>.
+    /// </remarks>
+    public HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(secrets);
+        return HistoryRemotes.OwnerRepository(
+            context,
+            HistoryRemotes.Basic(JobTokenUser, secrets.HistoryReader),
+            HistoryRemotes.Basic(AccessTokenUser, secrets.HistoryWriter),
+            [SkipCiPushOption]);
+    }
+
+    /// <summary>The Basic user name for <c>CI_JOB_TOKEN</c>. Provisional (Spec 010 P3).</summary>
+    public const string JobTokenUser = "gitlab-ci-token";
+
+    /// <summary>The Basic user name for an access token. Provisional (Spec 010 P3).</summary>
+    public const string AccessTokenUser = "oauth2";
+
+    /// <summary>The push option that stops the history push from starting a pipeline. Provisional (Spec 010 R2).</summary>
+    public const string SkipCiPushOption = "ci.skip";
+
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {
         string? jobToken = env.GetVariable("CI_JOB_TOKEN");

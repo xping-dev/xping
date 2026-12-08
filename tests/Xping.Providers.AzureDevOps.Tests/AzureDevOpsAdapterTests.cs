@@ -48,6 +48,57 @@ public sealed class AzureDevOpsAdapterTests
         Assert.Equal("writer-token", secrets.HistoryWriter!.Token);
     }
 
+    [Theory]
+    [InlineData("https://dev.azure.com/acme/", "acme/Fabrikam/widgets", "https://dev.azure.com/acme/Fabrikam/_git/widgets")]
+    [InlineData("https://dev.azure.com/acme", "acme/Fabrikam/widgets", "https://dev.azure.com/acme/Fabrikam/_git/widgets")]
+    [InlineData("https://dev.azure.com/acme/", "acme/My Project/my repo", "https://dev.azure.com/acme/My%20Project/_git/my%20repo")]
+    [InlineData("https://dev.azure.com/acme/", "acme/Projekt Ü/Rätsel", "https://dev.azure.com/acme/Projekt%20%C3%9C/_git/R%C3%A4tsel")]
+    [InlineData("https://tfs.example/tfs/DefaultCollection/", "DefaultCollection/P/r", "https://tfs.example/tfs/DefaultCollection/P/_git/r")]
+    public void CloneUrlsPerProvider(string server, string repository, string expected)
+    {
+        HistoryRemoteResult result = _adapter.HistoryRemote(Context(server, repository), ProviderSecrets.None);
+
+        Assert.Equal(expected, result.Remote!.Url.AbsoluteUri);
+        Assert.Empty(result.Remote.PushOptions);
+    }
+
+    [Theory]
+    [InlineData("acme/widgets")]
+    [InlineData("acme/project/sub/widgets")]
+    public void ARepositoryThatIsNotOrgProjectRepoHasNoRemote(string repository)
+    {
+        HistoryRemoteResult result = _adapter.HistoryRemote(Context("https://dev.azure.com/acme/", repository), ProviderSecrets.None);
+
+        Assert.Null(result.Remote);
+        Assert.Contains(repository, result.UnavailableReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AzureDevOpsBuildingAGitHubRepoHasNoRemote()
+    {
+        ProviderContext context = Context("https://dev.azure.com/acme/", "acme/Fabrikam/widgets") with { RepositoryOnProvider = false };
+
+        HistoryRemoteResult result = _adapter.HistoryRemote(context, ProviderSecrets.None);
+
+        Assert.Null(result.Remote);
+        Assert.NotNull(result.UnavailableReason);
+    }
+
+    [Theory]
+    [InlineData("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl", true)]
+    [InlineData("eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0", false)]
+    [InlineData("abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnop", false)]
+    [InlineData("eyJ.a+b.c", false)]
+    public void AJwtIsTold(string token, bool jwt) => Assert.Equal(jwt, AzureDevOpsAdapter.IsJwt(token));
+
+    private static ProviderContext Context(string server, string repository) => new()
+    {
+        Provider = SessionCiProvider.AzureDevOps,
+        Event = Core.Runs.RunEvent.Push,
+        ServerUrl = new Uri(server),
+        Repository = repository,
+    };
+
     [Fact]
     public void ItHasNoLookupsYet()
     {

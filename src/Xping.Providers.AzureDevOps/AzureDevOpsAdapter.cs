@@ -2,6 +2,8 @@
 // Copyright (c) Xping
 
 using System.Globalization;
+using Xping.Core.Git;
+using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
 using Xping.Session.Models.Runs;
@@ -62,6 +64,43 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 
     /// <summary>The summary's file name. The summary tab titles its section with it ("Xping").</summary>
     public const string SummaryFileName = "Xping.md";
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// <c>{ServerUrl}/{project}/_git/{repo}</c> from exactly three segments of the repository,
+    /// <c>org/project/repo</c>. A token in JWT form (<c>SYSTEM_ACCESSTOKEN</c>, an Entra token) goes
+    /// as Bearer, a PAT as Basic with an empty user (Spec 026 §4.2).
+    /// </remarks>
+    public HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(secrets);
+        if (HistoryRemotes.Unknown(context) is { } reason)
+            return HistoryRemoteResult.Unavailable(reason);
+
+        string[] segments = context.Repository!.Split('/');
+        if (segments.Length != 3)
+            return HistoryRemoteResult.Unavailable($"the repository '{context.Repository}' is not organization/project/repository");
+
+        return HistoryRemotes.Build(
+            context, [segments[1], "_git", segments[2]], string.Empty, Credential(secrets.HistoryReader), Credential(secrets.HistoryWriter), []);
+    }
+
+    internal static GitCredential? Credential(VcsCredential? credential) =>
+        credential is null ? null
+        : IsJwt(credential.Token) ? GitCredential.Bearer(credential.Token)
+        : GitCredential.Basic(string.Empty, credential.Token);
+
+    /// <summary>Three base64url parts, the first a JSON header (<c>eyJ</c> is <c>{"</c> encoded).</summary>
+    internal static bool IsJwt(string token)
+    {
+        string[] parts = token.Split('.');
+        return parts.Length == 3
+            && parts[0].StartsWith("eyJ", StringComparison.Ordinal)
+            && parts.All(p => p.Length > 0 && p.All(IsBase64Url));
+    }
+
+    private static bool IsBase64Url(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     internal static ProviderSecrets Secrets(IEnvironmentVariableProvider env)
     {

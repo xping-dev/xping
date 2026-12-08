@@ -73,7 +73,7 @@
   target_phase: 2
   depends_on:
   - '010'
-  status: open
+  status: scheduled
   needs_human: false
   summary: A year of history adds up to 2.75 GB to a full clone (Spec 006 §12.1), over the 1 GB budget
     in Spec 006 §12; accepted for v1. That is an upper bound from fast-import's packing after a plain

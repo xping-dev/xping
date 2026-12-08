@@ -12,8 +12,8 @@ namespace Xping.Providers;
 
 /// <summary>One CI provider (§8): whether it is active, its context, its secrets and its API.</summary>
 /// <remarks>
-/// Spec 008's members, the comment client (Spec 035) and the summary target (Spec 036). Later specs
-/// add their own: the history remote (026) and the backfill source (052).
+/// Spec 008's members, the comment client (Spec 035), the summary target (Spec 036) and the history
+/// remote (Spec 026). Later specs add their own: the backfill source (052).
 /// </remarks>
 public interface ICiProviderAdapter
 {
@@ -56,6 +56,15 @@ public interface ICiProviderAdapter
     /// <param name="processId">The CLI's process ID, which keeps two steps' files apart where a provider needs it.</param>
     /// <returns>The target, or <see cref="NoSummaryTarget"/> naming the variable.</returns>
     SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId);
+
+    /// <summary>
+    /// Where history lives (Spec 026 §3.1): the repository the context names, never the checkout's
+    /// <c>origin</c>, with the read and writer credentials in this provider's form (§4.2). Pure.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <param name="secrets">The credentials.</param>
+    /// <returns>The remote, or why there is none (XPD042).</returns>
+    HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets);
 }
 
 /// <summary>A context as read, and what was noticed reading it.</summary>
