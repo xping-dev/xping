@@ -33,7 +33,7 @@ public sealed class XpingAppTests
             File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
             var workspace = new FakeWorkspace(Path.Combine(root, "src"), root, ".xping.yml", "legacy/.xping.yml");
 
-            var (exitCode, _, error) = RunIn(workspace, "check");
+            var (exitCode, _, error) = RunIn(workspace, "record");
 
             Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Equal(
@@ -86,8 +86,19 @@ public sealed class XpingAppTests
 
     [Theory]
     [InlineData("check")]
-    [InlineData("check", "--local", "--format", "json")]
     [InlineData("check", "--results", "a.xml", "b.trx", "--base", "main")]
+    [InlineData("check", "--env", "windows-pg16", "--no-comment", "--provider", "none")]
+    public void CheckOutsideARepoIsXPD017(params string[] args)
+    {
+        var (exitCode, _, error) = Run(args);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("not in a git repository", error, StringComparison.Ordinal);
+        Assert.DoesNotContain(DiagnosticCodes.ConfigInvalid, error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("check", "--local", "--format", "json")]
     [InlineData("record", "--results", "TestResults/*.trx", "--no-push")]
     [InlineData("compact", "--retain-days", "90")]
     [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
@@ -102,13 +113,12 @@ public sealed class XpingAppTests
     }
 
     [Theory]
-    [InlineData("check", "--env", "windows-pg16")]
     [InlineData("record", "--env", "  ")]
     [InlineData("record", "--env", "net8/pg 100%")]
     public void EnvSetsTheLeg(params string[] args)
     {
-        // TODO(spec 038, 040): assert the stamped leg once check and record import evidence. Until then
-        // a valid value parses and the command runs.
+        // TODO(spec 040): assert the stamped leg once record imports evidence; check's is Spec 038 phase 2.
+        // Until then a valid value parses and the command runs.
         var (exitCode, _, error) = Run(args);
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);

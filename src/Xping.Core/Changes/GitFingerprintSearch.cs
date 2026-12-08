@@ -33,6 +33,7 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
     private readonly GitRunner _git;
     private readonly string _repoRoot;
     private readonly string? _commitSha;
+    private readonly bool _noLazyFetch;
     private readonly ClassificationOptions _classification;
     private readonly Dictionary<string, IFingerprintMarkerReader> _readers;
     private readonly string[] _pathspecs;
@@ -51,7 +52,8 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
         string repoRoot,
         string? commitSha,
         ClassificationOptions classification,
-        IReadOnlyList<IFingerprintMarkerReader> readers)
+        IReadOnlyList<IFingerprintMarkerReader> readers,
+        bool noLazyFetch)
     {
         ArgumentNullException.ThrowIfNull(git);
         ArgumentException.ThrowIfNullOrEmpty(repoRoot);
@@ -61,6 +63,7 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
         _git = git;
         _repoRoot = repoRoot;
         _commitSha = commitSha;
+        _noLazyFetch = noLazyFetch;
         _classification = classification;
 
         // The first reader for a language wins, as with the analyzers.
@@ -85,16 +88,21 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
     /// <param name="commitSha">The commit to search.</param>
     /// <param name="classification">The command's classification options (Spec 011 §6).</param>
     /// <param name="readers">The marker readers; a language without one is never searched.</param>
+    /// <param name="noLazyFetch">
+    /// True when git may not fetch a missing blob (Spec 011 §9's <c>GIT_NO_LAZY_FETCH</c>): <c>check</c>
+    /// without a context (Spec 038 §3). A missing blob then fails the search, so only XP006 and XP007 fail.
+    /// </param>
     /// <returns>The search.</returns>
     public static GitFingerprintSearch ForCommit(
         GitRunner git,
         string repoRoot,
         string commitSha,
         ClassificationOptions classification,
-        IReadOnlyList<IFingerprintMarkerReader> readers)
+        IReadOnlyList<IFingerprintMarkerReader> readers,
+        bool noLazyFetch = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(commitSha);
-        return new GitFingerprintSearch(git, repoRoot, commitSha, classification, readers);
+        return new GitFingerprintSearch(git, repoRoot, commitSha, classification, readers, noLazyFetch);
     }
 
     /// <summary>
@@ -110,7 +118,7 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
         string repoRoot,
         ClassificationOptions classification,
         IReadOnlyList<IFingerprintMarkerReader> readers) =>
-        new(git, repoRoot, null, classification, readers);
+        new(git, repoRoot, null, classification, readers, noLazyFetch: false);
 
     /// <summary>Files read and parsed so far, for tests and the verbose log.</summary>
     public int FilesParsed => _parsed.Count;
@@ -269,19 +277,29 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
             arguments.AddRange(_pathspecs);
 
             GrepCalls++;
-            GitResult result = _git.Run(_repoRoot, arguments, cancellationToken);
+            GitResult result = _git.Run(_repoRoot, arguments, new GitRunOptions { NoLazyFetch = _noLazyFetch }, cancellationToken);
 
-            // Exit 1 is "no match", not a failure.
+            // Exit 1 is "no match", not a failure. But git grep reports a blob it can't read (one
+            // missing from a partial clone with lazy fetch off) as an error on stderr and still exits
+            // 0 or 1, and a match in that file would be lost: a failure (XPD030), not an answer. A
+            // warning (an unreadable global attributes file) loses nothing, so it doesn't count.
+            string error = result.Error.Trim();
+            if (result.ExitCode is not (0 or 1) || ReportsAnError(error))
+                throw new GitException($"git grep failed ({result.ExitCode.ToString(CultureInfo.InvariantCulture)}): {error}");
             if (result.ExitCode == 1)
                 continue;
-            if (!result.Succeeded)
-                throw new GitException($"git grep failed ({result.ExitCode.ToString(CultureInfo.InvariantCulture)}): {result.Error.Trim()}");
 
             paths.UnionWith(Paths(result.Output.Span));
         }
 
         return paths;
     }
+
+    private static bool ReportsAnError(string stderr) =>
+        stderr
+            .Split('\n')
+            .Select(line => line.TrimStart())
+            .Any(line => line.StartsWith("error:", StringComparison.Ordinal) || line.StartsWith("fatal:", StringComparison.Ordinal));
 
     // Values split so no call's arguments pass the budget; a value longer than it goes alone.
     private IEnumerable<List<string>> Chunks(List<string> values)
@@ -415,7 +433,7 @@ public sealed class GitFingerprintSearch : IFingerprintSearch
 
     private GitResult CatFile(string mode, byte[] input, CancellationToken cancellationToken)
     {
-        GitResult result = _git.Run(_repoRoot, ["cat-file", mode], new GitRunOptions { Input = input }, cancellationToken);
+        GitResult result = _git.Run(_repoRoot, ["cat-file", mode], new GitRunOptions { Input = input, NoLazyFetch = _noLazyFetch }, cancellationToken);
         if (!result.Succeeded)
             throw new GitException($"git cat-file {mode} failed ({result.ExitCode.ToString(CultureInfo.InvariantCulture)}): {result.Error.Trim()}");
         return result;

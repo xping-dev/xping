@@ -13,6 +13,7 @@ using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 using Xping.Providers.GitHub;
 using Xping.Providers.GitLab;
+using Xping.Testing;
 using Xping.Testing.Cli;
 using Xping.Testing.Providers;
 
@@ -84,6 +85,18 @@ public sealed class ProviderContextSourceTests
     [Theory]
     [InlineData("check", "auto")]
     [InlineData("check", "github")]
+    [InlineData("check", "none")]
+    public void CheckAcceptsTheProviderValues(string command, string provider)
+    {
+        // Outside a repo: XPD017, an input error, not a usage error.
+        var (exitCode, _, error) = Run(null, null, command, "--provider", provider);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("not in a git repository", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("compact", "github")]
     [InlineData("record", "gitlab")]
     [InlineData("backfill", "azure-devops")]
     [InlineData("compact", "none")]
@@ -136,22 +149,16 @@ public sealed class ProviderContextSourceTests
     [Fact]
     public void ACheckConfigErrorResultKeepsTheProvidersXPD020()
     {
-        string root = Directory.CreateTempSubdirectory("xping-cli-").FullName;
-        try
-        {
-            File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
-            var workspace = new FakeWorkspace(root, root, ".xping.yml");
+        // No event: no diff, so the head commit's config is the only one (Spec 038 §4.3).
+        using TempGitRepo repo = TempGitRepo.Init();
+        repo.Commit("init", (".xping.yml", "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n"));
+        var workspace = new FakeWorkspace(repo.Root, repo.Root);
 
-            var (exitCode, output, _) = RunIn(workspace, null, null, "check", "--provider", "github", "--format", "json");
+        var (exitCode, output, _) = RunIn(workspace, null, null, "check", "--provider", "github", "--format", "json");
 
-            Assert.Equal(ExitCodes.InputError, exitCode);
-            Assert.Contains($"\"{DiagnosticCodes.ProviderContextIncomplete}\"", output, StringComparison.Ordinal);
-            Assert.Contains("polcy", output, StringComparison.Ordinal);
-        }
-        finally
-        {
-            Directory.Delete(root, recursive: true);
-        }
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains($"\"{DiagnosticCodes.ProviderContextIncomplete}\"", output, StringComparison.Ordinal);
+        Assert.Contains("polcy", output, StringComparison.Ordinal);
     }
 
     [Fact]

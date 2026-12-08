@@ -81,7 +81,7 @@ The pipeline reads both config sides from commits: base at M, head at H (Spec 02
 
 The time of the `Analyze` call goes to `git` in that case.
 
-Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head commit, with its prefetch.
+Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head commit, with its prefetch. Without a context its `git grep` and `git cat-file` run with `GIT_NO_LAZY_FETCH` too (§3): a blob missing from a partial clone fails only XP006 and XP007 (XPD030).
 
 ### 4.4 Results (`import`, `analysis`)
 
@@ -273,18 +273,23 @@ internal sealed class CheckPipeline
     public CheckPipeline(CliContext cli, IReadOnlyList<ICiProviderAdapter> adapters, GitRunner gitRunner,
         GitChangeSource git, DiffPipeline diff, ResultReader results, IReadOnlyList<IIdentityScanner> scanners,
         IReadOnlyList<IDeclaredTypeReader> readers, IHistoryStoreFactory history,
-        Func<ReportFormat, ReportDestination, IReporter> formatReporter, TimeProvider time);
+        Func<ReportFormat, ReportDestination, IReporter> formatReporter, TimeProvider time, DateTimeOffset processStart);
 
-    // §4–§6. Returns the exit code. Never throws except OperationCanceledException.
+    // §4–§6. Returns the exit code. Never throws except OperationCanceledException, and the
+    // internal error of §6.2, rethrown after its error result so XpingApp exits 70 as for any command.
+    // When that error result's --format output can't be written, it prints XPD018 and XPD046 to
+    // stderr itself and returns 2 instead (§6.3 rule 3).
     public Task<int> RunAsync(CheckOptions options, CancellationToken cancellationToken);
 }
 
 internal sealed class StageClock
 {
-    public StageClock(TimeProvider time, DateTimeOffset processStart);
-    public T Run<T>(string stage, Func<T> work);                    // adds to the stage's entry
+    public StageClock(TimeProvider time, DateTimeOffset processStart);  // records startup: processStart to now
+    public T Run<T>(string stage, Func<T> work);                    // adds to the stage's entry, also when work throws
     public void Add(StageTiming timing);                            // DiffAnalysis.Stages, Evaluation's rules and policy
     public Task<T> RunAsync<T>(string stage, Func<Task<T>> work);
+    public long Start(string stage);                                // for work whose stage is known only when it ends:
+    public void AddSince(string stage, long started);                //   Analyze is git or (git, analysis)
     public IReadOnlyList<StageTiming> Stages { get; }                // §7.1's order
     public CheckTiming Timing();                                    // startedAt = processStart
 }
@@ -297,7 +302,17 @@ public static class CheckBudget
     public static TimeSpan Total { get; }                           // 30 s
     public static IReadOnlyDictionary<string, TimeSpan> Targets { get; }  // §7.1; stages without a target absent
 }
+
+public static class CheckStages                                     // the names of §7.1, and their order
+{
+    public const string Startup = "startup", Provider = "provider", Git = "git", Analysis = "analysis",
+        Import = "import", History = "history", Rules = "rules", Policy = "policy", Posting = "posting";
+    public static IReadOnlyList<string> Order { get; }
+}
 ```
+
+- The constructor grows by phase: phase 1 takes `(cli, gitRunner, processStart)` and builds `GitChangeSource` and `DiffPipeline` itself; phases 2 and 3 add the reader, scanners, history factory and reporter seam. `CheckCommand` reads `processStart` (`Process.StartTime`, UTC) as its action starts; a test passes its own. A stage name not in `CheckStages.Order` is an `ArgumentException`, so a typo can't add a stage the schema doesn't list.
+- An `Evaluate` that throws is timed as `rules`.
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039, which adds `CheckOptions.Local` and `Agent` and a local path through the same pipeline (Spec 039 §10).
 - `IHistoryStoreFactory` wraps Spec 026's `OpenForRead` (and `OpenForWrite` for `record` and `compact`, Specs 040 §8 and 041 §8), so tests pass a store over a temp bare repo.
@@ -388,7 +403,7 @@ Spec 009's harness is deleted in the same phase (Spec 009 §10).
 | `Xping.Cli/Check` | New: `CheckOptions`, `CheckPipeline`, `StageClock`, `IHistoryStoreFactory`, the capability notes. |
 | `Xping.Cli/Analysis` | `DiffPipeline.Analyze` returns `null` when Spec 011's `Resolve` does (§4.3); `Evaluation.Runs` (§4.6). |
 | `Xping.Evidence/Results/ResultReader.cs` | `ReadAsync` split into `ListAsync` and `ImportAsync` (§4.4); `ResultListing.HasJUnitOrTrx`. |
-| `Xping.Core/Results/CheckBudget.cs` | New (§7.2). |
+| `Xping.Core/Results/CheckBudget.cs` | New (§7.2), with `CheckStages` (§9). |
 | `Xping.Reporters/Text` | The over-budget line reads `CheckBudget.Total`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD053. |
 | `docs/reference/exit-codes.md` | A short section on `check`: what is exit 2 (§6.1) and which code wins (§6.3). |

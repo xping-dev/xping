@@ -590,6 +590,20 @@ public sealed class TextReportTests
     }
 
     [Fact]
+    public void TheOverBudgetLineUsesTheBudgetConstant()
+    {
+        long budget = (long)CheckBudget.Total.TotalMilliseconds;
+        CheckTiming timing = new(
+            new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero), budget, [new StageTiming("history", budget)]);
+
+        Assert.DoesNotContain("budget", Render(Result([], timing: timing)), StringComparison.Ordinal);
+        Assert.Contains(
+            $", over the {(long)CheckBudget.Total.TotalSeconds} s budget (history ",
+            Render(Result([], timing: timing with { DurationMs = budget + 1 })),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NoTimingNoTimingLine()
     {
         string text = Render(Result([]));

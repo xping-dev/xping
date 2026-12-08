@@ -235,7 +235,7 @@ The last block, two lines:
 | `error` | ``Check failed: invalid input. Exit 2.`` / ``Check failed: internal error. Exit 70.`` |
 
 - The count list names, in §4.1's order then suppressed: `N blocking`, `N warning(s)`, `N failing test(s)`, `N expectation(s) changed`, `N info`, `N suppressed`. Zero counts are left out. The exit code is `exitCode` from the result.
-- Timing, when `timing` is there: ``Took 6.3 s.`` When `durationMs` is over `CheckBudget.Total` (30 s, Q24; Spec 038 §7.2), the slowest stage is named: ``Took 48.0 s, over the 30 s budget (history 31.0 s).`` Going over never changes the outcome (Spec 038). Until Spec 038 adds `CheckBudget`, `TextReport` holds the 30 s itself (`TODO(spec 038)`). Seconds are rounded half away from zero.
+- Timing, when `timing` is there: ``Took 6.3 s.`` When `durationMs` is over `CheckBudget.Total` (30 s, Q24; Spec 038 §7.2), the slowest stage is named: ``Took 48.0 s, over the 30 s budget (history 31.0 s).`` Going over never changes the outcome (Spec 038). Seconds are rounded half away from zero.
 - The summary block's lines, in order: the summary line, the diagnostics count line (§6.5), the timing line.
 
 ### 6.5 Diagnostics
