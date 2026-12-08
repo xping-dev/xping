@@ -160,6 +160,21 @@ public abstract class HistoryStoreContract
     }
 
     [Fact]
+    public async Task AppendInASubfolderOfRunsIsRefused()
+    {
+        IHistoryStore store = await CreateAsync();
+        Assert.Equal(AppendResult.Added, await store.AppendRunAsync("runs/a", Bytes("leaf"), Ct));
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunAsync("runs/a/b.json", Bytes("x"), Ct));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunsAsync(
+            [new("runs/c", Bytes("x")), new("runs/c/d.json", Bytes("y"))], Ct));
+
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal("leaf", await TextAsync(snapshot, "runs/a"));
+        Assert.Null(await snapshot.ReadAsync("runs/c", Ct));
+    }
+
+    [Fact]
     public async Task ConcurrentAppendsAllLand()
     {
         IHistoryStore store = await CreateAsync();

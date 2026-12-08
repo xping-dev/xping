@@ -183,6 +183,7 @@ On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.Pus
 `AppendRunsAsync(files)` adds run files, and `record`'s change file (Spec 083 §5.4), in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
 
 - The same path twice in one call → `ArgumentException`: a tree can't hold it twice.
+- A run path with a further `/` after `runs/` → `ArgumentException`, in both stores. Run files are flat (`runs/<name>.json`, Spec 006 §5.4); a nested path could cross an existing run file (`runs/a` and `runs/a/b.json`), and the new tree would replace that file with a folder, deleting a run (§6.6).
 - A path in the tip → `AlreadyExists`, content not compared, file not written.
 - Every path exists → no commit, and no outputs are written.
 - `AppendRunsAsync(files, outputs, ct)` (Spec 087 §6.3) writes the outputs in the same commit, always: never `AlreadyExists`, no `AppendResult`. Outputs never commit alone (above).

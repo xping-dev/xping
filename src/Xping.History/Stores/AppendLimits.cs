@@ -50,6 +50,11 @@ internal static class StorePaths
         foreach (KeyValuePair<string, ReadOnlyMemory<byte>> file in copy)
         {
             RequireUnder(file.Key, HistoryPaths.Runs, parameter);
+            // Run files are flat (Spec 006 §5.4). A nested path could cross an existing run file
+            // (runs/a vs runs/a/b.json), and git would replace that file with a folder: an append
+            // must never delete a run (Spec 026 §6.6).
+            if (file.Key.IndexOf('/', HistoryPaths.Runs.Length) >= 0)
+                throw new ArgumentException($"'{file.Key}' is in a folder under {HistoryPaths.Runs}; run files are flat.", parameter);
             if (!seen.Add(file.Key))
                 throw new ArgumentException($"'{file.Key}' appears twice in one append.", parameter);
             bytes += file.Value.Length;
