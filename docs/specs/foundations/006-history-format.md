@@ -523,7 +523,27 @@ So `FU-006-0001` then: measures the split between run files and shards in the re
 - **Pending runs with the 6 h settle time.** The generator compacts at 02:00 and its jobs start 07:00–16:00. At 6 h every run of a day is folded by the next night's compaction, so `check` reads at most one day of pending runs, 30 files, at its worst point (just before compaction). At 24 h a day's runs waited one more night, up to 60 files, which is what Spec 010's M4 read. The tip here is a Monday with its 30 runs pending, the same count under either settle time, so the bytes above (2.5 MB packed for 30 runs and 20 shards) are also the worst point at 6 h. Spec 010 S1 measured 3.4 MB packed for 60 runs on GitHub.
 - The loading times are slower than on 2026-12-01 because the machine was busy. The format `HistoryView` loads didn't change in phase 3, beyond one batch instead of two.
 
-The follow-up stays open, with no target spec or phase, for the shrink the split points to, and the remeasure (a person with provider access runs Spec 010 S1 again). It must close before the history schema becomes a public contract at first release.
+**The shrink (FU-006-0001, 2026-12-08): coarser duration rounding.** The candidates were coarser duration rounding, leaner run lines, a per-shard run table and a smaller default window (§12). The maintainer chose rounding alone. It is the one candidate that shrinks both halves of the year and the bytes `check` downloads, since every test result is stored twice. Leaner run lines mostly cut bytes git already deltas away. A run table cuts only shards and touches every fold rule that uses `t`. A smaller window barely changes the year, since each compaction adds the same new samples whatever the window. Measured durations now keep 0.1 ms below 10 ms and whole milliseconds from there (§2). That is the precision Spec 025's text shows. Declared timeout budgets keep 0.01 ms.
+
+`TheFullSizeEstimate` rerun with it, the same machine and scenario: 1 h 54 min (5 496 s generation, 5 027 s of it compaction).
+
+| Measure | 0.01 ms | 0.1 ms / 1 ms | Change |
+|---|---|---|---|
+| Run file | 583.2 KB | 571.4 KB | −2 % |
+| Shards, plain (15 000 entries) | 52.2 MB | 48.7 MB | −7 % |
+| Fetch `--depth=1`: shards and `state.json` / run files | 8.9 / 111.9 MB | 7.6 / 94.4 MB | −15 % / −16 % |
+| **Blobs `check` reads** (`state.json`, 20 shards, 30 pending runs) | 2.5 MB packed, 21.8 MB plain | **2.1 MB** packed, 21.1 MB plain | **−16 %** |
+| Blobless total for `check` | 2.6 MB | 2.2 MB | −15 % |
+| Load 20 declarations and pending runs / all shards and pending runs | 1 585 / 9 773 ms | 1 447 / 8 554 ms | (busy machine both times) |
+| **Repository after the repack, one year** | 1 001.9 MB | **863.2 MB** | **−14 %** |
+| … shards / run files | 537.6 / 448.9 MB | 468.7 / 378.9 MB | −13 % / −16 % |
+| … `state.json` / trees / commits | 0.5 / 13.3 / 1.6 MB | 0.5 / 13.5 / 1.6 MB | |
+
+- **The year is under the 1 GB budget**, by 137 MB. The branch still grows by that much every year (git keeps every commit; retention bounds only the tip).
+- Durations are the generator's: a log-uniform base from 1 ms to ~3 s with ±15 % noise per run. Real suites have their own spread, so the saving on a real history may differ.
+- `check` downloads 16 % fewer bytes. Whether that brings the read under 3 s at p95 is Spec 010 S1's to measure on the providers.
+
+The follow-up stays open, with no target spec or phase, for the remeasure (a person with provider access runs Spec 010 S1 again). It must close before the history schema becomes a public contract at first release.
 
 ## 13. Decisions
 
