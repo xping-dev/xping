@@ -176,6 +176,32 @@ public sealed class HistoryCompactionTests
     }
 
     [Fact]
+    public async Task FoldMarkersFollowTheFoldedList()
+    {
+        var history = new TestHistory();
+        string first = history.Add(Day(0), Pass(Key));
+        string second = history.Add(Day(40), Pass(Key));
+        await history.CompactAsync(After(Day(40)), retainDays: 3650);
+        Assert.Equal([HistoryPaths.FoldMarker(first), HistoryPaths.FoldMarker(second)], Markers());
+        Assert.All(Markers(), m => Assert.Empty(history.Files[m]));
+
+        // Retention deletes the first run and its marker; a backfill folded and pruned at once gets none.
+        history.Add(Day(1), Fail(Key));
+        string third = history.Add(Day(50), Pass(Key));
+        await history.CompactAsync(After(Day(50)), retainDays: 30);
+
+        Assert.Equal(history.State!.Folded.Select(f => HistoryPaths.FoldMarker(f.Path)), Markers());
+        Assert.Equal([HistoryPaths.FoldMarker(second), HistoryPaths.FoldMarker(third)], Markers());
+
+        IReadOnlyList<string> Markers() => [.. history.Files.Keys.Where(k => k.StartsWith(HistoryPaths.Folded, StringComparison.Ordinal))];
+    }
+
+    // The other settle tests are relative to SettleTime; this pins the value Specs 006 §7.6, 041, 052
+    // and 066 state, so check's pending-run read can't quietly grow again.
+    [Fact]
+    public void TheSettleTimeIsSixHours() => Assert.Equal(TimeSpan.FromHours(6), HistoryCompaction.SettleTime);
+
+    [Fact]
     public async Task RunsInsideTheSettleTimeStayPending()
     {
         var history = new TestHistory();
@@ -236,6 +262,8 @@ public sealed class HistoryCompactionTests
         {
             if (path == HistoryPaths.State)
                 Assert.True(HistoryJson.ReadState(content!.Value, path).IsValid);
+            else if (path.StartsWith(HistoryPaths.Folded, StringComparison.Ordinal))
+                Assert.True(content!.Value.IsEmpty);
             else
                 Assert.True(HistoryJson.ReadShard(content!.Value, path, 100).IsValid);
         }

@@ -12,7 +12,11 @@ namespace Xping.Core.Git;
 /// <param name="ExitCode">git's exit code.</param>
 /// <param name="Output">Standard output, as bytes: paths may not be UTF-8.</param>
 /// <param name="Error">Standard error, read under <c>LC_ALL=C</c> so it can be matched.</param>
-public sealed record GitResult(int ExitCode, ReadOnlyMemory<byte> Output, string Error)
+/// <param name="OutputLimitReached">
+/// Standard output reached <see cref="GitRunOptions.MaxOutputBytes"/>: git was killed and
+/// <paramref name="Output"/> is cut short.
+/// </param>
+public sealed record GitResult(int ExitCode, ReadOnlyMemory<byte> Output, string Error, bool OutputLimitReached = false)
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false);
 
@@ -55,6 +59,26 @@ public sealed record GitRunOptions
 
     /// <summary>Extra environment variables. The variables that override <c>-C</c> are still removed.</summary>
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Config entries passed through <c>GIT_CONFIG_COUNT</c>/<c>GIT_CONFIG_KEY_n</c>/<c>GIT_CONFIG_VALUE_n</c>,
+    /// after the inherited ones, never on the command line: a value here (an auth header) doesn't
+    /// show up in <c>ps</c> or in a message that quotes the arguments (Spec 026 §4.3).
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<string, string>> ConfigEnvironment { get; init; } = [];
+
+    /// <summary>
+    /// Removes <c>GIT_CONFIG_PARAMETERS</c>, <c>GIT_CONFIG_COUNT</c> and its key and value
+    /// variables from the inherited environment, so an inherited <c>git -c</c> entry can't win over
+    /// <see cref="ConfigEnvironment"/> (Spec 026 §4.3).
+    /// </summary>
+    public bool DropInheritedConfigEnvironment { get; init; }
+
+    /// <summary>
+    /// The most standard output kept; git is killed when it is reached and the result says so
+    /// (<see cref="GitResult.OutputLimitReached"/>). Null: no limit.
+    /// </summary>
+    public long? MaxOutputBytes { get; init; }
 }
 
 /// <summary>git couldn't be run, or a call timed out (Spec 011 §9).</summary>
@@ -79,6 +103,9 @@ public sealed class GitException : Exception
         : base(message, innerException)
     {
     }
+
+    /// <summary>The call ran out of time and git was stopped.</summary>
+    public bool TimedOut { get; init; }
 }
 
 /// <summary>
@@ -173,9 +200,12 @@ public sealed class GitRunner
         foreach (string argument in arguments)
             start.ArgumentList.Add(argument);
 
+        if (options.DropInheritedConfigEnvironment)
+            DropConfigEnvironment(start.Environment);
         foreach ((string key, string value) in options.Environment)
             start.Environment[key] = value;
         PrepareEnvironment(start.Environment, options.NoLazyFetch);
+        AddConfigEnvironment(start.Environment, options.ConfigEnvironment);
 
         Process process;
         try
@@ -188,7 +218,44 @@ public sealed class GitRunner
         }
 
         using (process)
-            return Wait(process, options.Input, timeout, Describe(arguments), cancellationToken);
+            return Wait(process, options.Input, options.MaxOutputBytes, timeout, Describe(arguments), cancellationToken);
+    }
+
+    /// <summary>Removes every variable through which the environment passes git config.</summary>
+    /// <param name="environment">The child's environment, changed in place.</param>
+    internal static void DropConfigEnvironment(IDictionary<string, string?> environment)
+    {
+        foreach (string key in environment.Keys.Where(IsConfigVariable).ToList())
+            environment.Remove(key);
+
+        static bool IsConfigVariable(string name) =>
+            string.Equals(name, "GIT_CONFIG_PARAMETERS", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "GIT_CONFIG_COUNT", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("GIT_CONFIG_KEY_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("GIT_CONFIG_VALUE_", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Appends <paramref name="entries"/> after the <c>GIT_CONFIG_COUNT</c> entries already set.</summary>
+    /// <param name="environment">The child's environment, changed in place.</param>
+    /// <param name="entries">The entries, in the order git should read them.</param>
+    internal static void AddConfigEnvironment(IDictionary<string, string?> environment, IReadOnlyList<KeyValuePair<string, string>> entries)
+    {
+        if (entries.Count == 0)
+            return;
+
+        // An unparsable inherited count makes git fail on its own; starting at 0 keeps ours valid.
+        int start = environment.TryGetValue("GIT_CONFIG_COUNT", out string? count)
+            && int.TryParse(count, NumberStyles.None, CultureInfo.InvariantCulture, out int inherited)
+            ? inherited
+            : 0;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            string index = (start + i).ToString(CultureInfo.InvariantCulture);
+            environment["GIT_CONFIG_KEY_" + index] = entries[i].Key;
+            environment["GIT_CONFIG_VALUE_" + index] = entries[i].Value;
+        }
+
+        environment["GIT_CONFIG_COUNT"] = (start + entries.Count).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -215,12 +282,20 @@ public sealed class GitRunner
             environment["GIT_NO_LAZY_FETCH"] = "1";
     }
 
-    private static GitResult Wait(Process process, byte[]? input, TimeSpan timeout, string command, CancellationToken cancellationToken)
+    private static GitResult Wait(
+        Process process, byte[]? input, long? maxOutput, TimeSpan timeout, string command, CancellationToken cancellationToken)
     {
         using CancellationTokenSource timer = new(timeout);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timer.Token);
 
-        Task<byte[]> output = ReadAllAsync(process.StandardOutput.BaseStream, linked.Token);
+        bool limitReached = false;
+        Task<byte[]> output = maxOutput is { } max
+            ? ReadAtMostAsync(process.StandardOutput.BaseStream, max, () =>
+            {
+                limitReached = true;
+                Kill(process);
+            }, linked.Token)
+            : ReadAllAsync(process.StandardOutput.BaseStream, linked.Token);
         Task<string> error = process.StandardError.ReadToEndAsync(linked.Token);
         Task write = WriteAllAsync(process.StandardInput.BaseStream, input, linked.Token);
         try
@@ -233,10 +308,13 @@ public sealed class GitRunner
             cancellationToken.ThrowIfCancellationRequested();
             throw new GitException(string.Create(
                 CultureInfo.InvariantCulture,
-                $"git {command} timed out after {timeout.TotalSeconds:0} s and was stopped."));
+                $"git {command} timed out after {timeout.TotalSeconds:0} s and was stopped."))
+            {
+                TimedOut = true,
+            };
         }
 
-        return new GitResult(process.ExitCode, output.Result, error.Result);
+        return new GitResult(process.ExitCode, output.Result, error.Result, limitReached);
     }
 
     private static async Task<byte[]> ReadAllAsync(Stream stream, CancellationToken cancellationToken)
@@ -244,6 +322,27 @@ public sealed class GitRunner
         using MemoryStream buffer = new();
         await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
         return buffer.ToArray();
+    }
+
+    private static async Task<byte[]> ReadAtMostAsync(Stream stream, long max, Action onLimit, CancellationToken cancellationToken)
+    {
+        using MemoryStream buffer = new();
+        byte[] chunk = new byte[81920];
+        while (true)
+        {
+            int read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+                return buffer.ToArray();
+
+            if (buffer.Length + read > max)
+            {
+                await buffer.WriteAsync(chunk.AsMemory(0, (int)(max - buffer.Length)), cancellationToken).ConfigureAwait(false);
+                onLimit();
+                return buffer.ToArray();
+            }
+
+            await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private static async Task WriteAllAsync(Stream stream, byte[]? input, CancellationToken cancellationToken)

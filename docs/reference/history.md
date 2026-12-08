@@ -9,7 +9,10 @@ meta.json                 marks the branch as Xping history
 runs/<name>.json          one file per CI job on the default branch, never edited
 stats/state.json          compaction state
 stats/tests/<xx>.json     per-test stats, 256 shards
+stats/folded/<name>.json  fold marker for runs/<name>.json, empty on purpose
 ```
+
+`xping compact` writes a fold marker for each run file it has folded into the stats, and deletes the marker when it prunes that run. The markers are empty files, not JSON: their names let `xping check` skip folded runs without reading `stats/state.json` first. Don't delete them.
 
 Other files on the branch are ignored.
 
@@ -59,6 +62,63 @@ Redaction is best effort. It can't know your CI's own masked values, which is wh
 | `[A-Za-z0-9+/_-]{40,}={0,2}` | Long base64-like runs (Azure keys, SAS signatures) |
 
 The list is fixed in code (`Xping.Core.Diagnostics.SecretScrubber`), the same list that scrubs diagnostics in a check result and Xping's own error output, except the long-run row: there it would hide runner paths and commit SHAs, so it applies to excerpts only. New patterns may be added in a minor release.
+
+## Where history lives
+
+In CI, history is read from and written to the repository the pipeline runs for, never the checkout's `origin` (on a GitLab fork pipeline `origin` is the fork). The URL comes from the CI provider's own variables:
+
+| Provider | URL |
+|---|---|
+| GitHub Actions | `<GITHUB_SERVER_URL>/<owner>/<repo>.git` |
+| GitLab CI | `<CI_SERVER_URL>/<project path>.git`; on a merge request pipeline, the MR's target project |
+| Azure Pipelines | `<collection URI>/<project>/_git/<repo>`, each name percent-encoded |
+
+The URL never holds a user name or token. There is no history (the command goes on with warning XPD042 naming why) when the server URL or repository is unknown, or when an Azure pipeline builds a repository outside Azure Repos.
+
+Outside CI, and with `check --local`, Xping reads only `refs/remotes/origin/<history.ref>` in your clone. It never fetches: run `git fetch origin xping-history` first. Nothing outside CI writes history.
+
+`history.ref` must not be the default branch or the branch being built: that is error XPD043 (exit 2). A pull request whose head branch has the same name isn't refused.
+
+## Credentials
+
+| Job | Credential |
+|---|---|
+| Read (`check`) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, except in a fork's merge request pipeline, which reads anonymously; Azure `SYSTEM_ACCESSTOKEN`. Unset: anonymous. |
+| Write (`record`, `compact`, `backfill`, `history repair`) | `XPING_HISTORY_TOKEN` only, for the fetch and the push. Never the job token or the API token. |
+
+Writes happen only on a push, scheduled or manual run on the default branch with `XPING_HISTORY_TOKEN` set. A pull request, merge queue, `workflow_run`, tag or unknown branch never writes.
+
+The token reaches git as an `Authorization` header through the environment, never in a URL or an argument, with credential helpers and askpass turned off:
+
+| Provider | Header |
+|---|---|
+| GitHub | `Basic` with user `x-access-token` |
+| GitLab | `Basic` with user `gitlab-ci-token` for the job token, `oauth2` for an access token |
+| Azure Pipelines | `Bearer` for a JWT (`SYSTEM_ACCESSTOKEN`, an Entra token); `Basic` with an empty user for a PAT |
+
+These forms were checked on GitHub.com, GitLab.com and Azure DevOps Services. What `XPING_HISTORY_TOKEN` holds per provider:
+
+| Provider | Writer |
+|---|---|
+| GitHub | A GitHub App installation token the job mints, with Contents: Read and write only |
+| GitLab | A project access token (role Maintainer, scope `write_repository`); needs Premium or Ultimate to keep other Maintainers off the branch |
+| Azure Pipelines | An Entra token for a service principal, set inside `AzureCLI@2` with `az account get-access-token`; nothing stored |
+
+`xping init` prints the setup steps.
+
+## Commits
+
+Xping builds each commit with git plumbing on the fetched tip, never in a working tree, and pushes without force. If another job pushed first, it rebuilds on the new tip and tries again (up to 10 times). It never edits a run file and refuses a branch whose tip has no `meta.json`.
+
+Author and committer are `xping <history@xping.invalid>`, unsigned. Every message ends in `[skip ci]`, so the push doesn't start a pipeline:
+
+| Operation | Message |
+|---|---|
+| One run file | `xping record: runs/<name>.json [skip ci]` |
+| Several | `xping record: <n> run files [skip ci]` |
+| Compaction | `xping compact [skip ci]` |
+
+On GitLab the push also sends the push option `ci.skip`.
 
 ## Size
 

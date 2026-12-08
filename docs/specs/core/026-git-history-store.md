@@ -1,6 +1,6 @@
 ---
 spec: "026"
-status: ready
+status: done
 depends_on: ["005", "006", "008", "010", "011"]
 ---
 
@@ -22,7 +22,7 @@ The git store is the default `IHistoryStore` (Spec 006 §11). It keeps history o
 
 Rules of thumb: **the store never touches the checkout** (no working tree, no refs, no config in the customer's repo); **every git call goes through `GitRunner`** (Spec 011 §9); **a token never appears in an argument, a URL or a message**; **only fast-forward pushes**, so the protections of Spec 010 hold for Xping too.
 
-Items marked *provisional* are Spec 010's to confirm on real providers (§11 there). The defaults below are what the code uses until phase 3 (§16) applies that record.
+Every provider-dependent choice below (read credential, credential form, batch fetch, git floor, `[skip ci]` and push options) was checked on GitHub.com, GitLab.com and Azure DevOps Services by Spec 010 (§11 there, 2026-12-04 to 2026-12-07) and applied in phase 3 (§16). Self-managed GitLab, GitHub Enterprise Server and Azure DevOps Server were not tested.
 
 ## 2. Conventions
 
@@ -49,7 +49,9 @@ Each adapter builds the clone URL from the context (`ICiProviderAdapter.HistoryR
 | GitLab | As GitHub. `Repository` is the MR's target project on MR pipelines (Spec 008 §4), so a fork pipeline reads the target's history. |
 | Azure DevOps | `{ServerUrl}/{project}/_git/{repo}`. `ServerUrl` is the collection URI without its trailing `/`; `project` and `repo` are the second and third of exactly three segments of `Repository`, each percent-encoded (RFC 3986 unreserved characters kept). |
 
-No remote, and so no history, when `ServerUrl` or `Repository` is missing, when an Azure DevOps `Repository` isn't exactly `org/project/repo`, or when an Azure DevOps pipeline builds a repo outside Azure Repos (`ProviderContext.RepositoryOnProvider` is `false`; Spec 008 §3.1). The command goes on without history with XPD042 naming the reason.
+On every provider each path segment is percent-encoded the same way (`HistoryRemotes.Build` in `Xping.Providers.Abstractions`, shared by the adapters); for a valid GitHub or GitLab path it changes nothing, and a stray `#` or `?` can't cut the URL.
+
+No remote, and so no history, when `ServerUrl` or `Repository` is missing, when an Azure DevOps `Repository` isn't exactly `org/project/repo`, or when an Azure DevOps pipeline builds a repo outside Azure Repos (`ProviderContext.RepositoryOnProvider` is `false`; Spec 008 §3.1). Also when `ServerUrl` holds a user name, query or fragment, or `Repository` has an empty, `.` or `..` segment. The command goes on without history with XPD042 naming the reason.
 
 The URL is `https` (or `http` when `ServerUrl` is `http`, for self-hosted servers). It never holds a user name or token.
 
@@ -70,8 +72,8 @@ On every write, the store also refuses a tip that exists and has no `meta.json` 
 
 | Job | Credential | Source |
 |---|---|---|
-| Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (*provisional*, Spec 010 P1–P3) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; the token then stays in `RedactOnly`), where the fork's job token may not read the target and anonymous works for a public one (a fork MR pipeline a member runs in the parent project has the parent's token and uses it, Spec 049 §6); Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
-| Write (`record`, `compact`, `backfill`, `history repair`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). |
+| Read (`check`, `history verify`; `stats` reads only the local ref, Spec 083 §4.2) | The job's read credential (Spec 010 §11.4 P1–P3: each reads the ref on its provider) | GitHub `GITHUB_TOKEN`; GitLab `CI_JOB_TOKEN`, none when the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; the token then stays in `RedactOnly`), where the fork's job token may not read the target and anonymous works for a public one (a fork MR pipeline a member runs in the parent project has the parent's token and uses it, Spec 049 §6); Azure DevOps `SYSTEM_ACCESSTOKEN`. Absent → anonymous. |
+| Write (`record`, `compact`, `backfill`, `history repair`) | The writer credential, for the fetch and the push | `XPING_HISTORY_TOKEN` (Spec 008 §7). Never `Tokens.Api` or the job token (Q7). What it holds is Spec 010 §11.2's choice: GitHub a GitHub App installation token the job mints; GitLab a project access token (Premium; Free has no protected writer); Azure DevOps an Entra token for a service principal, from `az account get-access-token` inside `AzureCLI@2`. |
 
 `ProviderSecrets` gains `HistoryReader` (Spec 008 §7). On GitLab `CI_JOB_TOKEN` moves from `RedactOnly` to `HistoryReader`, except when the pipeline runs in the fork, where it stays in `RedactOnly` (§4.1): it reads, never pushes or comments.
 
@@ -84,7 +86,7 @@ A write job uses only the writer credential. If the writer can't read the ref, t
 - `Basic(user, secret)`: GitHub `x-access-token`; GitLab `gitlab-ci-token` for the job token, `oauth2` for an access token; Azure DevOps a PAT with an empty user.
 - `Bearer(secret)`: Azure DevOps when the value has JWT form (three base64url parts, the first starting `eyJ`): `SYSTEM_ACCESSTOKEN` (the form Azure Pipelines' own checkout sends) and an Entra token (Spec 010 candidate A2). A PAT has no JWT form, so it stays `Basic`.
 
-The user names are *provisional* (Spec 010 P3). A deploy key, if Spec 010 picks one for a provider, needs an SSH path: its variable goes into Spec 008 §7 and its transport into this spec (phase 3). Until then the store speaks HTTPS only.
+Spec 010 §11.4 (P3) confirmed each form: GitHub takes the job token and the app token as Basic `x-access-token` and refuses Bearer; GitLab takes the job token only as Basic `gitlab-ci-token` and a project access token as Basic `oauth2`; Azure DevOps takes `SYSTEM_ACCESSTOKEN` as Basic or Bearer and an Entra token as Bearer. No provider chose a deploy key (Spec 010 §11.2: G1, L1, A2 are all tokens over HTTPS), so there is no `XPING_HISTORY_SSH_KEY` and no SSH path: the store speaks HTTPS only.
 
 ### 4.3 Passing it to git
 
@@ -126,16 +128,16 @@ So git treats missing blobs as promised by the remote, no hook from global confi
 3. `git rev-parse refs/xping/tip^{commit}` → the snapshot's `Version`.
 4. `git ls-tree -r -z --full-tree <sha>` once: path → blob ID for every regular file. `List(prefix)` answers from this map. A tree of more than 200 000 entries, or an `ls-tree` output over 64 MiB (`GitRunOptions.MaxOutputBytes`: the process is killed when it is reached), makes the history unavailable (XPD042): history is untrusted (Spec 006 §9.3), and 7 800 run files a year is far below it.
 
-If stderr says the server ignored the filter (`filtering not recognized by server`), every blob of the tip is already local. The store notes it (XPD044, once) and skips blob fetches. If a later batch fetch fails because the server refuses objects by ID (`not our ref`, `unadvertised object`), the store fetches the tip once more, depth 1 without `--filter`, into a fresh bare repo that is not a partial clone (as §5.6: in the partial repo the configured filter would apply again and, with the tip already local, nothing would arrive), notes XPD044, and reads from that. The read still works; it just downloads the whole tip (Spec 006 §12: ~120 MB at 90-day retention).
+If stderr says the server ignored the filter (`filtering not recognized by server`), every blob of the tip is already local. The store notes it (XPD044, once) and skips blob fetches. If a later batch fetch fails because the server refuses objects by ID (`not our ref`, `unadvertised object`), the store fetches the tip once more, depth 1 without `--filter`, into a fresh bare repo that is not a partial clone (as §5.6: in the partial repo the configured filter would apply again and, with the tip already local, nothing would arrive), notes XPD044, and reads from that; later opens of the same store fetch the tip into that repo directly. A snapshot stays pinned to its commit (§5.4): if that commit is not in this repo (the ref moved after the snapshot was opened), the store fetches the ref there once more without `--depth` (`--unshallow`) and `--filter`; history only fast-forwards, so the snapshot's commit arrives as an ancestor. If it still isn't there (the ref was rewritten), the read fails with `Unreadable` naming the moved tip. The read still works; it just downloads the whole tip (Spec 006 §12: ~120 MB at 90-day retention).
 
 ### 5.3 Reading files
 
 - `ReadManyAsync(paths)`: blob IDs from the map; those not fetched yet in this snapshot go to one batch fetch, then one `git cat-file --batch` reads them all. Missing paths are left out (Spec 006 §11).
-- Batch fetch (*provisional*, Spec 010 F3): `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin history`, one object ID per line on stdin. This is how git fills a partial clone itself; one request for all blobs.
+- Batch fetch (confirmed on every provider, Spec 010 §11.4 F3): `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin history`, one object ID per line on stdin. This is how git fills a partial clone itself; one request for all blobs. The noop negotiation matters: without it the client sends the tip as a "have" and the server leaves out every blob reachable from it.
 - `ReadAsync(path)` is `ReadManyAsync([path])`.
-- Size: `git cat-file --batch-check` gives each blob's size first; only blobs within 64 MiB go to `cat-file --batch`, in calls of at most 128 MiB of content each. One `ReadManyAsync` returns at most 512 MiB in total; more makes the history unavailable (XPD042). Real reads are far smaller (`check` ~22 MB, all shards and pending runs ~70 MB, Spec 006 §12). A larger blob is never read: it comes back as empty content, which `HistoryJson` rejects as invalid (XPD013, Spec 006 §9.3), and the store logs its size at verbose level. So the store never buffers more than the limit per file, though `GitRunner` drains output whole (Spec 011 §9).
+- Size: `git cat-file --batch-check` gives each blob's size first; only blobs within 64 MiB go to `cat-file --batch`, in calls of at most 128 MiB of content each. One `ReadManyAsync` returns at most 512 MiB in total; more makes the history unavailable (XPD042). Real reads are far smaller (`check` ~22 MB, all shards and pending runs ~70 MB, Spec 006 §12). A larger blob is never read: it comes back as empty content, which `HistoryJson` rejects as invalid (XPD013, Spec 006 §9.3, naming the file). The store has no logger, so the size isn't logged. So the store never buffers more than the limit per file, though `GitRunner` drains output whole (Spec 011 §9).
 
-`HistoryView` reads in two or three batches (Spec 006 §9.1), so a `check` makes one tip fetch plus two or three blob fetches.
+`HistoryView` reads in one batch (Spec 006 §9.1; two before FU-006-0001's fold markers), so a `check` makes one tip fetch plus one blob fetch: two requests. A forged or hand-edited tree, or a pending alias whose FQN shard wasn't requested, costs one more each.
 
 ### 5.4 Snapshots
 
@@ -158,13 +160,13 @@ Built with plumbing on the fetched tip, never in a working tree:
 1. Fetch the tip as §5.2 (writer credential). Ref missing → first run (§6.3).
 2. Tip without `meta.json` → refuse (§3.2).
 3. For each new file and each output (Spec 087 §6.3): `git hash-object -w --stdin`.
-4. New trees: list the folders that change (`git ls-tree -z <tip>:<folder>`), apply the change, `git mktree -z --missing` bottom-up. An output **replaces** the tip's entry instead of being refused: `badge/` may be absent in the tip (create the folder) or present (replace its blobs) (Spec 087 §6.3). `--missing` because the tip's blobs aren't local; without it git would check each one, and could fetch it.
+4. New trees: list the folders that change (`git ls-tree -z <tip>:<folder>`), apply the change, `git mktree -z --missing` bottom-up. An output **replaces** the tip's entry instead of being refused: `badge/` may be absent in the tip (create the folder) or present (replace its blobs) (Spec 087 §6.3). `--missing` because the tip's blobs aren't local; without it git would check each one, and could fetch it. Every entry of a changed folder is written again with its name byte for byte as listed, so a name that isn't valid UTF-8 (history is untrusted) is never renamed (§6.6).
 5. `git commit-tree --no-gpg-sign -p <tip> -m <message> <tree>`, with author and committer `xping <history@xping.invalid>` and dates from the clock (environment `GIT_AUTHOR_*`, `GIT_COMMITTER_*`).
 6. Push (§6.4).
 
 A blobless depth-1 repo can push this: the server has the parent, and git sends only the new blob, the changed trees and the commit.
 
-Messages, each with `[skip ci]` (*provisional*, Spec 010 R2):
+Messages, each with `[skip ci]` (Spec 010 §11.3 R2: honoured on all three, including GitLab pipelines from a configuration file in another project and Azure DevOps classic pipelines, which an orphan branch without a pipeline file doesn't stop):
 
 | Operation | Message |
 |---|---|
@@ -176,13 +178,14 @@ Outputs don't change the message (Spec 087 §6.3). A compaction commit with only
 
 Spec 084 must not trust messages: anyone with the writer credential can write any message. It tells operations apart by what a commit changes.
 
-On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.PushOptions`; `git push -o ci.skip`). GitHub and Azure DevOps get none, since a server that doesn't support push options rejects the push.
+On GitLab the adapter also asks for push option `ci.skip` (`GitHistoryRemote.PushOptions`; `git push -o ci.skip`; Spec 010 R2 saw it skip on its own too). GitHub and Azure DevOps get none, since a server that doesn't support push options rejects the push.
 
 ### 6.2 Append
 
 `AppendRunsAsync(files)` adds run files, and `record`'s change file (Spec 083 §5.4), in one commit; `AppendRunAsync` is a batch of one (Spec 006 §11). It returns one `AppendResult` per path:
 
 - The same path twice in one call → `ArgumentException`: a tree can't hold it twice.
+- A run path with a further `/` after `runs/` → `ArgumentException`, in both stores. Run files are flat (`runs/<name>.json`, Spec 006 §5.4); a nested path could cross an existing run file (`runs/a` and `runs/a/b.json`), and the new tree would replace that file with a folder, deleting a run (§6.6).
 - A path in the tip → `AlreadyExists`, content not compared, file not written.
 - Every path exists → no commit, and no outputs are written.
 - `AppendRunsAsync(files, outputs, ct)` (Spec 087 §6.3) writes the outputs in the same commit, always: never `AlreadyExists`, no `AppendResult`. Outputs never commit alone (above).
@@ -194,7 +197,7 @@ No ref → an orphan commit (no parent) with `meta.json` (`producer` from the st
 
 ### 6.4 Push and retry
 
-`git push --porcelain --no-verify [-o <option>]… history <commit>:refs/heads/<ref>`. Never `--force`, never `+`, never a delete.
+`git push --porcelain --no-verify --no-thin [-o <option>]… history <commit>:refs/heads/<ref>`. Never `--force`, never `+`, never a delete. `--no-thin` because a thin pack deltas a changed file against the server's copy, whose blob the blobless repo doesn't have: with `GIT_NO_LAZY_FETCH` the push dies on it (found by the compaction tests, which rewrite `stats/` files the store never fetched). The new blobs go whole; they are small.
 
 The porcelain status of the ref decides:
 
@@ -206,7 +209,7 @@ The porcelain status of the ref decides:
 | No status, stderr matches an auth failure | The credential is wrong, expired or lacks rights | `AuthenticationFailed`, no retry |
 | No status otherwise | Network error, HTTP 5xx, timeout | Retried like a rejection; after the last try `Unreachable` or `Timeout` (the call's timeout fired) |
 
-At most 10 tries. Back-off before try *n* (n ≥ 2): min(4 s, 250 ms × 2^(n−2)) × a jitter factor in [0.5, 1] from the options' `Jitter` function (random by default; fixed in tests). Auth-failure patterns in stderr (`LC_ALL=C`, Spec 011 §9): `HTTP 401`, `HTTP 403`, `Authentication failed`, `could not read Username` and `could not read Password` (git asks for a credential and prompts are off), `terminal prompts disabled`, `HTTP Basic: Access denied` (GitLab), `Repository not found` and `HTTP 404` (GitHub hides a private repo from a token that can't read it). The same patterns classify a failed tip fetch and pick XPD042's auth hint.
+At most 10 tries. Back-off before try *n* (n ≥ 2): min(4 s, 250 ms × 2^(n−2)) × a jitter factor in [0.5, 1] from the options' `Jitter` function (random by default; fixed in tests). Auth-failure patterns in stderr (`LC_ALL=C`, Spec 011 §9): `HTTP 401`, `HTTP 403`, `Authentication failed`, `could not read Username` and `could not read Password` (git asks for a credential and prompts are off), `terminal prompts disabled`, `HTTP Basic: Access denied` (GitLab), `Repository not found` and `HTTP 404` (GitHub hides a private repo from a token that can't read it), and curl's form of the three statuses, `The requested URL returned error: 401` (`403`, `404`). The same patterns classify a failed tip fetch and pick XPD042's auth hint.
 
 A push whose status never came back (timeout, dropped connection) may have landed. So before rebuilding, the store checks the fetched tip: if it is our commit, or (for an append) every path we added **and every output** holds our blob ID, or (for a compaction) its `stats` tree is the one we built **and** every output holds our blob ID (Spec 087 §6.3), the operation is done and returns `Added` or `Committed`. Otherwise it rebuilds.
 
@@ -231,11 +234,11 @@ Second exception: output paths (`badge/`, Spec 087 §5.1) are overwritten by app
 
 ## 7. Who may write
 
-`Xping.Cli/History/HistoryStores` is the one place that opens a store. Commands never build `GitHistoryStore` themselves.
+`Xping.Cli/History/HistoryStores` is the one place that opens a store. Commands never build `GitHistoryStore` themselves. Each method takes the command's `ProviderResolution` (adapter, context and secrets, from `ProviderContextSource`), the resolved `history.ref` (config and `--history-ref`, `ConfigPrecedence.HistoryRef`) and the repo root, and returns a `HistoryStoreOpening`: the store (the caller disposes it) and the remote with only the credential it uses, or no store with XPD042 (a read goes on without history), or a `HistoryRefusal` (`RefRefused` and `NotInCi`/`NoRemote` for verify are exit 2; `WriteUnavailable` carries the `CapabilityReason` for the write command to map).
 
-- `OpenForRead(context, secrets, config, repoRoot, local)`: `local` (set by `check --local` and batch mode, Q21, whether or not a CI context exists) or no context → `LocalRef` (§5.5), never a fetch; else the adapter's remote with the read credential. Runs the ref checks (§3.2) first.
-- `OpenForVerify(...)`: as `OpenForRead` with a remote, for `FetchFullAsync`; no context → refused with a message (exit 2), since a local ref can't be replayed against the server.
-- `OpenForWrite(context, secrets, config, repoRoot)`: requires `Capabilities.HistoryWrite` available (Spec 008 §5: a default-branch run, `IsDefaultBranchRun == true`, with `XPING_HISTORY_TOKEN`). Otherwise it refuses with the capability's reason, which Specs 040 and 041 turn into their message and exit code. Never from a PR, merge queue, `workflow_run`, tag or unknown branch (Spec 008 §3.2). It never falls back to the job token or `Tokens.Api` (Q7). Then the ref checks, then the remote with the writer credential.
+- `OpenForRead(provider, historyRef, repoRoot, local)`: `local` (set by `check --local` and batch mode, Q21, whether or not a CI context exists) or no context → `LocalRef` (§5.5), never a fetch; else the adapter's remote with the read credential (the writer credential is dropped from it). Runs the ref checks (§3.2) first: with a context, against its branches; without one, against `origin/HEAD`'s target and the checked-out branch.
+- `OpenForVerify(...)`: as `OpenForRead` with a remote, for `FetchFullAsync`; no context → refused with a message (exit 2), since a local ref can't be replayed against the server. A context without a remote is refused too (`NoRemote`, exit 2, with XPD042 naming why).
+- `OpenForWrite(provider, historyRef, repoRoot)`: requires `Capabilities.HistoryWrite` available (Spec 008 §5: a default-branch run, `IsDefaultBranchRun == true`, with `XPING_HISTORY_TOKEN`). Otherwise it refuses with the capability's reason, which Specs 040 and 041 turn into their message and exit code. Never from a PR, merge queue, `workflow_run`, tag or unknown branch (Spec 008 §3.2). It never falls back to the job token or `Tokens.Api` (Q7). Then the ref checks, then the remote with the writer credential (the read credential is dropped from it). No remote → refused as `WriteUnavailable` with `UnsupportedRepository` and XPD042's reason.
 - No context → writes refused: nothing outside CI writes history.
 
 ## 8. C# API
@@ -253,15 +256,21 @@ public sealed class GitCredential
     public override string ToString();                   // "***"
 }
 
-// GitRunner (Spec 011 §9) gains per-call options:
-public sealed record GitRunOptions(
-    ReadOnlyMemory<byte>? Stdin = null,
-    IReadOnlyList<KeyValuePair<string, string>>? ConfigEnvironment = null,   // GIT_CONFIG_KEY/VALUE pairs, after inherited ones
-    bool DropInheritedConfigEnvironment = false,                            // history calls (§4.3)
-    IReadOnlyDictionary<string, string>? Environment = null,                 // GIT_AUTHOR_*, GIT_NO_LAZY_FETCH
-    TimeSpan? Timeout = null,
-    long? MaxOutputBytes = null);                                            // kill the process past it
+// GitRunner's per-call options (Spec 011 §9: Input, Timeout, NoLazyFetch, Config, Environment)
+// gain three members:
+public sealed record GitRunOptions
+{
+    // … Spec 011 §9 …
+    public IReadOnlyList<KeyValuePair<string, string>> ConfigEnvironment { get; init; }   // GIT_CONFIG_KEY/VALUE pairs, after inherited ones
+    public bool DropInheritedConfigEnvironment { get; init; }                            // history calls (§4.3)
+    public long? MaxOutputBytes { get; init; }                                           // kill the process past it
+}
+
+public sealed record GitResult(int ExitCode, ReadOnlyMemory<byte> Output, string Error, bool OutputLimitReached = false);
+public sealed class GitException : Exception { public bool TimedOut { get; init; } }   // a fired timeout is HistoryStoreFailure.Timeout
 ```
+
+`GitCredential` also has `Header` (the `Authorization: …` line the store passes through `ConfigEnvironment`; it holds the secret).
 
 ```csharp
 namespace Xping.History.Git;
@@ -282,7 +291,11 @@ public sealed record GitHistoryStoreOptions(
 
 public sealed record GitHistoryClone(string Path, string Tip);
 
-public sealed class HistoryStoreException : Exception { public HistoryStoreFailure Failure { get; } }
+public sealed class HistoryStoreException : Exception
+{
+    public HistoryStoreFailure Failure { get; }
+    public Diagnostic ToDiagnostic();   // XPD042 with the message, for a read the command goes on without
+}
 public enum HistoryStoreFailure { Unreachable, AuthenticationFailed, Timeout, RefProtected, PushRetriesExhausted, NotHistory, Unreadable }
 
 public static class HistoryRefGuard
@@ -291,7 +304,7 @@ public static class HistoryRefGuard
 }
 ```
 
-`Writable: false` makes writes throw `InvalidOperationException`; with `true` the store fetches and pushes with `Remote.Write`. `IHistoryStore` gains `AppendRunsAsync(IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>>, CancellationToken) → IReadOnlyList<AppendResult>` (§6.2), in the interface, the in-memory store and the contract suite (Spec 006 §11). Spec 087 §6.3 adds the overload `AppendRunsAsync(files, outputs, cancellationToken)`, whose `outputs` are output paths written in the same commit (§6.2).
+`Writable: false` makes writes throw `InvalidOperationException`; with `true` the store fetches and pushes with `Remote.Write`. `IHistoryStore` gains `AppendRunsAsync(IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>>, CancellationToken) → IReadOnlyList<AppendResult>` (§6.2), in the interface, the in-memory store and the contract suite (Spec 006 §11). Its limits are `Xping.History.Stores.AppendLimits.MaxFiles` and `MaxBytes`; both stores check paths and limits with the same code. Spec 087 §6.3 adds the overload `AppendRunsAsync(files, outputs, cancellationToken)`, whose `outputs` are output paths written in the same commit (§6.2).
 
 ```csharp
 namespace Xping.Providers;   // Xping.Providers.Abstractions
@@ -306,7 +319,7 @@ public sealed record HistoryRemoteResult(GitHistoryRemote? Remote, string? Unava
 public sealed record ProviderSecrets(VcsCredential? Api, VcsCredential? HistoryWriter, VcsCredential? HistoryReader, IReadOnlyList<string> RedactOnly);
 ```
 
-The adapter maps `VcsCredential` to `GitCredential` with its provider's user name (§4.2). The CLI's `HistoryStores` (§7) is internal to `Xping.Cli`.
+The adapter maps `VcsCredential` to `GitCredential` with its provider's user name (§4.2). `HistoryRemoteResult` has `Of(remote)` and `Unavailable(reason)`; the static `HistoryRemotes` in the same assembly builds the URL (§3.1) and the Basic credential for the adapters. The CLI's `HistoryStores` (§7) is internal to `Xping.Cli`, registered in its service collection.
 
 ## 9. Errors and diagnostics
 
@@ -322,7 +335,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 
 ## 10. Performance
 
-- `check`'s read: one tip fetch, then two or three blob fetches (§5.3). Spec 006's local measurement: 2.6 MB downloaded and 1.36 s to load 20 declarations with pending runs. Spec 010 S1 sets the bar on real providers: p95 ≤ 3 s and ≤ 20 MB, inside the 5 s history stage (Q24, Spec 038). **Measured (Spec 010 §11.5): it misses.** Three fetches download 4.3 MB, with p95 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s when no outlier hits). GitHub serves the pending run files at about 1 MB/s; GitLab costs about 0.8 s per request. FU-006-0001 (phase 3) works on both: fewer and smaller pending run files, and `state.json` with the shards in one request.
+- `check`'s read: one tip fetch, then one blob fetch (§5.3; two or three before the fold markers). Spec 006's local measurement: 2.6 MB downloaded and 1.36 s to load 20 declarations with pending runs. Spec 010 S1 sets the bar on real providers: p95 ≤ 3 s and ≤ 20 MB, inside the 5 s history stage (Q24, Spec 038). **Measured (Spec 010 §11.5): it misses.** Three fetches download 4.3 MB, with p95 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s when no outlier hits). GitHub serves the pending run files at about 1 MB/s; GitLab costs about 0.8 s per request. Phase 3 works on both (the first steps of FU-006-0001): fold markers put `state.json`, the shards and the pending runs in one request, and a 6 h settle time halves the pending runs. **Not remeasured:** whether p95 now meets 3 s is unverified until Spec 010 S1 is run again, which FU-006-0001 keeps open outside this spec (Spec 006 §12.1).
 - `record`: one tip fetch, a few local plumbing calls, one push; more only on a race.
 - Every process starts from the temp repo, so nothing scales with the size of the customer's checkout.
 
@@ -333,11 +346,14 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 | Worktree vs plumbing | Plumbing (`hash-object`, `mktree --missing`, `commit-tree`) on a blobless depth-1 fetch. A worktree would need every blob of the tip (~120 MB at 90 days), and `pull --rebase` would need a checkout. The breakdown's `pull --rebase` becomes "rebuild on the new tip and push again": the same loop (Spec 010 F4). |
 | Retry bound | 10 tries with capped, jittered back-off (§6.4). A race (non-fast-forward or lost ref lock) and a transient failure (network, 5xx, timeout) retry; a server rule or auth failure doesn't. |
 | Read source | The repository Spec 008 names, never `origin` (Spec 010 §12). |
-| Read credential | Per provider (§4.1), *provisional* on Spec 010 P1–P3. Writers use only the writer credential. |
+| Read credential | Per provider (§4.1), confirmed by Spec 010 P1–P3. Writers use only the writer credential. |
 | How the token reaches git | An `Authorization` header through `GIT_CONFIG_*` environment entries, helpers off. Not in the URL (it shows up in errors and `ps`), not on the command line. |
-| Batch fetch | `fetch --stdin` of blob IDs into a temp repo set up as a partial clone (§5.3), *provisional* on Spec 010 F3. |
-| Git floor | 2.30, as Spec 011, *provisional* on Spec 010 F6. `GIT_NO_LAZY_FETCH` needs 2.44 and only guards speed. |
-| `[skip ci]` | In every message, plus `ci.skip` push option on GitLab (§6.1), *provisional* on Spec 010 R2. |
+| Batch fetch | `fetch --stdin` of blob IDs with the noop negotiation, into a temp repo set up as a partial clone (§5.3); confirmed by Spec 010 F2–F3 on every provider. |
+| Git floor | 2.30, as Spec 011; kept by Spec 010 F6 (hosted runners have 2.56.1; GitLab's job image supplies git, 2.47.3 on `debian:trixie-slim`; `fetch --stdin` needs 2.29). `GIT_NO_LAZY_FETCH` needs 2.44 and only guards speed. |
+| `[skip ci]` | In every message, plus `ci.skip` push option on GitLab (§6.1); confirmed by Spec 010 R1–R3. |
+| Credential form | Basic per provider, Bearer for a JWT on Azure DevOps (§4.2); confirmed by Spec 010 P3. |
+| SSH transport | None: Spec 010 chose a token on every provider (G1, L1, A2), so no deploy key needs one. |
+| Reading in two requests (FU-006-0001) | Tip fetch plus one blob batch: fold markers (Spec 006 §6.4) name the pending runs before `state.json` is read. GitLab costs ~0.8 s per request whatever its size (Spec 010 §11.5). |
 | Batch append | `AppendRunsAsync` in `IHistoryStore`: backfill writes thousands of files, and one push each would take hours. |
 | Writing to a branch that isn't history | Refused when the tip has no `meta.json` (§3.2). |
 | Local and no-CI reads | `refs/remotes/origin/<ref>` only, never fetched (Q21). Writes need CI. |
@@ -352,7 +368,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 - Contract: `GitHistoryStoreContract : HistoryStoreContract` runs every Spec 006 §14 store test against the git store, plus the new `ABatchAppendIsOneCommit`, `ABatchAppendReportsExistingPathsAsAlreadyExists` and `ADuplicatePathInOneBatchIsRefused` (also run against `InMemoryHistoryStore`).
 - Reading:
   - `AMissingRefIsNoHistory` / `OpeningDownloadsNoBlobs` (object count after `OpenAsync`) / `ReadManyFetchesMissingBlobsInOneRequest` (fetch calls counted through `GitRunner`) / `ASecondReadOfTheSameBlobDoesNotFetch`
-  - `AServerWithoutFilterSupportStillReadsWithXPD044` (remote with `uploadpack.allowFilter=false`) / `AServerRefusingBlobsByIdFallsBackWithXPD044` (`uploadpack.allowAnySHA1InWant=false` over protocol v0)
+  - `AServerWithoutFilterSupportStillReadsWithXPD044` (remote with `uploadpack.allowFilter=false`) / `AServerRefusingBlobsByIdFallsBackWithXPD044` (`uploadpack.allowAnySHA1InWant=false` over protocol v0) / `ASnapshotStaysPinnedWhenTheServerRefusesBlobsByIdAndTheRefMoved` (the same remote; a push between open and read rewrites a file the snapshot reads)
   - `AReadOverTheTotalLimitIsXPD042` / `AnLsTreeOverTheOutputLimitIsXPD042`
   - `TheCheckoutIsNeverTouched` (status, refs and config of the customer repo unchanged)
   - `HistoryIsReadFromTheNamedRemoteNotOrigin` (`origin` points at a "fork" with a poisoned history branch; the store reads the target)
@@ -364,21 +380,22 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
   - `TheFirstAppendCreatesAnOrphanWithMeta` / `TwoFirstAppendsBothLand`
   - `ConcurrentAppendsAllLand` (eight stores, each its own temp repo and git processes, appending different files at once; all land in one linear history)
   - `AnAppendAfterAnotherPushRebuildsOnTheNewTip` / `AnAppendOfAPathAddedMeanwhileIsAlreadyExists`
-  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `AnAzureDevOpsRefRaceIsRetried` (`[remote rejected] … (TF401028: …)` → rebuild on the new tip, not `RefProtected`) / `ATransientPushFailureIsRetried` (fake runner: one network error, then success) / `AnAuthFailureIsNotRetried` (theory over the stderr patterns) / `APushThatLandedWithoutAStatusIsAdded` / `ACompactionThatLandedWithoutAStatusIsCommitted` / `ALostRefLockIsRetried` (a `[remote rejected] (failed to update ref)` status from a fake runner) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
-  - `EveryCommitMessageCarriesSkipCi` / `GitLabPushesCarryCiSkip` / `CommitsAreNeverForced` (the remote's deny settings never fire) / `AppendNeverChangesAnExistingFile`
+  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `ARefRaceReportedByTheServerIsRetried` (theory, fake runner: `[remote rejected] … (TF401028: …)`, `(failed to update ref)`, `(cannot lock ref …)` → rebuild on the new tip, not `RefProtected`) / `ATransientPushFailureIsRetried` (fake runner: one network error, then success) / `AnAuthFailureIsNotRetried` (theory over the stderr patterns) / `ATipFetchAuthFailureIsNotRetried` / `APushThatLandedWithoutAStatusIsAdded` / `ACompactionThatLandedWithoutAStatusIsCommitted` / `RetriesStopAtTheBound` (fake runner: every push rejected `fetch first`) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
+  - `EveryCommitMessageCarriesSkipCi` / `GitLabPushesCarryCiSkip` / `CommitsAreNeverForced` (first run, append, compaction and `PushFromCloneAsync`; the remote's deny settings never fire, each tip's parent is the one before) / `AppendNeverChangesAnExistingFile` / `AnAppendKeepsNamesThatAreNotUtf8ByteForByte` (a forged `runs/` with two names that decode alike; the rebuilt folder keeps both bytes as they were)
   - `ABranchWithoutMetaIsNeverWritten` (`NotHistory`)
-  - `ACompactionAfterARecordKeepsTheRun` / `ACompactionAfterAnotherCompactionConflicts` / `ACompactionDeletingAMissingRunCommits`
+  - `ACompactionAfterARecordKeepsTheRun` / `ACompactionAfterAnotherCompactionConflicts` / `ACompactionDropsFoldersThatBecomeEmpty` (also deletes a missing run; the contract's `DeletingAMissingRunIsFine` covers that alone) / `ARollbackIsPushedFromTheClone` (`PushFromCloneAsync`: restores a deleted `meta.json`, refuses a commit without one, `false` when stale)
   - Outputs (Spec 087 §6.3): `OutputsReplaceTheTipsBlobs` / `ALandedPushIsDetectedWithOutputs` (dropped status; outputs on the tip with our blob IDs) / `ARebuiltAppendRewritesOutputs` / `ABadgeOnlyCompactionPushes`
-  - `NoHookFromGlobalConfigRuns` (`GIT_CONFIG_GLOBAL` with a `core.hooksPath` hook that writes a marker)
+  - `NoHookFromGlobalConfigRuns` (`GIT_CONFIG_GLOBAL` with a `core.hooksPath` hook that writes a marker). It caught `git init` itself: the store passes `-c core.hooksPath=<empty folder>` on the `init` call too, since `init` updates `HEAD` before the repo's config exists.
 - Credentials (against a loopback smart-HTTP server: `git http-backend` behind an in-process listener on `127.0.0.1` that records request headers and answers 401 on demand; `file://` sends no headers, so it can't test these):
   - `TheTokenNeverAppearsInArgumentsUrlsOrMessages` (arguments captured through `GitRunner`; a failing push's message scrubbed of both secret forms)
   - `CredentialHelpersAndAskpassAreNotAsked` (a global helper, `core.askPass` and `GIT_ASKPASS` that would answer each write a marker; after a 401 none is called)
   - `InheritedExtraHeadersAreCleared` (unscoped and URL-scoped in global config, and in `GIT_CONFIG_PARAMETERS`) / `InheritedEnvironmentConfigIsDropped`
-  - `TheServerSeesExactlyOneAuthorizationHeader` / `TheCredentialFormFollowsTheProvider` (theory: GitHub, GitLab job and access tokens, Azure DevOps PAT and JWT)
+  - `TheServerSeesExactlyOneAuthorizationHeader`
+  - `TheCredentialFormFollowsTheProvider` (theory over Spec 010's readers and chosen writers: GitHub job and app installation tokens, GitLab job and project access tokens, Azure DevOps `SYSTEM_ACCESSTOKEN` and an Entra token; and an Azure DevOps PAT), in `Xping.Cli.Tests`: the real adapters through `HistoryStores`, comparing the read and write `Header`. That the header reaches the server exactly as built is `TheServerSeesExactlyOneAuthorizationHeader`'s job, so this one needs no server.
 - Remote and guard (`Xping.Providers.*.Tests`, `Xping.Cli.Tests`):
   - `CloneUrlsPerProvider` (theory: GitHub, GitLab MR uses the target project, Azure DevOps with spaces and non-ASCII names; `ServerUrl` with and without a trailing `/`) / `AzureDevOpsBuildingAGitHubRepoHasNoRemote`
   - `APullRequestContextRefusesToWrite` / `AnUnknownDefaultBranchRefusesToWrite` / `WritesNeverUseTheApiOrJobToken` / `AGitLabForkPipelineReadsAnonymously` / `AGitLabForkPipelineRunInTheParentReadsWithTheJobToken`
-  - `AHistoryRefEqualToTheDefaultOrCurrentBranchIsXPD043` (CI and local, where `origin/HEAD` → `origin/main` compares as `main`) / `APullRequestHeadBranchNamedLikeTheRefIsNotRefused` / `VerifyOutsideCiIsRefused` / `NoContextReadsOnlyTheLocalRef` / `NoContextNeverWrites`
+  - `AHistoryRefEqualToTheDefaultOrCurrentBranchIsXPD043` (CI and local, where `origin/HEAD` → `origin/main` compares as `main`) / `APullRequestHeadBranchNamedLikeTheRefIsNotRefused` / `VerifyOutsideCiIsRefused` / `NoContextReadsOnlyTheLocalRef` / `NoContextNeverWrites` / `CheckLocalInCiReadsTheLocalRef` (moved from phase 1)
 
 ## 13. Code changes
 
@@ -401,15 +418,15 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - The `record`, `compact`, `backfill`, `history verify` and `stats` commands (Specs 040, 041, 052, 084, 083) and wiring into `check` (Specs 038, 039).
 - Compaction policy (Spec 041); other stores (Spec 069).
 - Provider setup: the writer credential, branch protection, permissions (Specs 010, 043).
-- An SSH transport, unless Spec 010 picks a deploy key (§4.2).
+- An SSH transport: Spec 010 picked no deploy key (§4.2).
 
 ## 14. Risks
 
-- **Provider behaviour.** The read credential, batch fetch, credential form, push options and `[skip ci]` are *provisional* until Spec 010 §11. A wrong guess fails visibly (XPD042, or a write error), never silently.
+- **Provider behaviour.** The read credential, batch fetch, credential form, push options and `[skip ci]` are as Spec 010 §11 found them on 2026-12-07, on the hosted services only. A provider that changes (or a self-managed server that differs) fails visibly (XPD042, or a write error), never silently.
 - **History poisoning** by anyone with the writer credential (Q7). Out of reach here: Spec 010's protection, Spec 084's detection, and history never lowering a finding (Spec 004 §8).
 - **A forged huge blob** is downloaded before the size check, within the 120 s fetch timeout. It is never read into memory (§5.3).
 - **Commit rules on the server** (GitLab push rules on author email, GitHub rulesets on commit metadata) can refuse the fixed identity. That is `RefProtected` with the server's message; Spec 043 documents the exception to add.
-- **Clone growth and `check`'s read time.** A repacked year adds 1 002 MB to a full clone, on the 1 GB budget, and `check`'s read misses its 3 s share on latency (Spec 010 §11.5). Follow-up FU-006-0001 targets this spec: phase 3 measures the split between run files and shards, proposes the shrink (leaner run files, fewer pending runs through a shorter settle time) as a Spec 006 change, cuts `check`'s read to two requests, and remeasures on real providers.
+- **Clone growth and `check`'s read time.** A repacked year adds 1 002 MB to a full clone, on the 1 GB budget, and `check`'s read misses its 3 s share on latency (Spec 010 §11.5). Phase 3 took the first steps of follow-up FU-006-0001: it cut `check`'s read to two requests (fold markers) and the pending runs by half (a 6 h settle time, Spec 006 §7.6). The rest is not this spec's: FU-006-0001 stays open with no target (a person has to run it) for measuring the split between run files and shards (the size generator reports it; `TheFullSizeEstimate` not rerun), shrinking whichever dominates, and remeasuring p95 on real providers. Until then the miss stands.
 - **Self-hosted runners** with proxies or private CAs need their git config. System and global config still apply; only extra headers, helpers and hooks are overridden. Settings passed only through environment config (`GIT_CONFIG_*`) don't reach history calls (§4.3).
 
 ## 15. Conflicts found while writing this spec
@@ -433,5 +450,6 @@ Built on `feat/spec-026-git-history-store` off `main`, one branch per phase (`ph
 | Phase | Branch suffix | Covers | Tests from §12 | Depends on |
 |---|---|---|---|---|
 | 1. Store | `1-store` | §2, §4.3, §4.4, §5, §6, §8 (`Xping.Core/Git`, `Xping.History/Git`), `AppendRunsAsync`, `GitRunOptions`, `HistoryRefGuard`, XPD042–XPD044: the read and write paths against `file://` and loopback HTTP remotes. | Contract, reading, writing, credentials except `TheCredentialFormFollowsTheProvider`. | — |
+| | | Built in phase 1 without two parts that belong to specs not built yet: the outputs overload of `AppendRunsAsync` and output writes in compactions (Spec 087 §6.3, draft), and `record`'s change file and `changes/` deletes (Spec 083 §5.4). `IHistoryStore` has neither, so the store doesn't either; the tree builder, rebuild and landed check take any path, and those specs add the checks and tests (`OutputsReplaceTheTipsBlobs`, `ALandedPushIsDetectedWithOutputs`, `ARebuiltAppendRewritesOutputs`, `ABadgeOnlyCompactionPushes`). `CheckLocalInCiReadsTheLocalRef` is about `HistoryStores` and moves to phase 2. | | |
 | 2. Remote and guard | `2-wiring` | §3.1, §4.1, §4.2, §7: adapters' `HistoryRemote`, `ProviderSecrets.HistoryReader`, `HistoryStores`, `docs/reference/history.md`. | Remote and guard; `TheCredentialFormFollowsTheProvider`. | 1 |
-| 3. Provider record | `3-providers` | Apply Spec 010 §11: read credential, batch method, git floor, credential form, `[skip ci]` and push options, an SSH path if a deploy key won. Clear every *provisional* mark. Then FU-006-0001: the repacked size is measured (1 002 MB, Spec 010 §11.5); record the split between run files and shards, shrink, and bring `check`'s read under 3 s at p95 (Spec 010 S1). | Updated theories; the size record. | 2 (Spec 010 done) |
+| 3. Provider record | `3-providers` | Apply Spec 010 §11: read credential, batch method, git floor, credential form, `[skip ci]` and push options, an SSH path if a deploy key won. Clear every *provisional* mark. Then the first steps of FU-006-0001 (the repacked year is 1 002 MB, Spec 010 §11.5): fold markers so `check` reads in two requests, and a 6 h settle time. The split, the shrink and the S1 remeasure stay in FU-006-0001, open with no target. | Updated theories; fold-marker and settle-time tests. | 2 (Spec 010 done) |

@@ -39,7 +39,10 @@ public sealed class HistoryView
     /// </summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
-    /// <summary>Reads and folds a history (§9.1) in two batches, three when a pending alias needs an FQN shard not requested.</summary>
+    /// <summary>
+    /// Reads and folds a history (§9.1) in one batch; one more when the fold markers hid a pending run,
+    /// and one more when a pending alias needs an FQN shard not requested.
+    /// </summary>
     /// <param name="snapshot">The history.</param>
     /// <param name="options">The window and the keys to load.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -51,9 +54,21 @@ public sealed class HistoryView
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Window, 1);
 
-        (HistoryRead<HistoryMeta>? meta, HistoryRead<StatsState>? stateRead) =
-            await HistoryFiles.ReadHeadAsync(snapshot, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> shardPaths = HistoryFiles.Shards(snapshot);
+        HashSet<string>? requested = options.DeclarationKeys is { } keys ? new(keys, StringComparer.Ordinal) : null;
+        var existingShards = new HashSet<string>(shardPaths, StringComparer.Ordinal);
+        List<string> wanted = requested is null
+            ? [.. shardPaths]
+            : [.. requested.Select(HistoryPaths.Shard).Where(existingShards.Contains).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
+        // One batch for everything the tree names (§9.1): the head, the shards, and the run files
+        // without a fold marker, which are the pending runs whenever the markers match state.folded.
+        IReadOnlyList<string> guessed = HistoryFiles.Unmarked(snapshot);
+        var files = new Dictionary<string, ReadOnlyMemory<byte>>(
+            await snapshot.ReadManyAsync([HistoryPaths.Meta, HistoryPaths.State, .. wanted, .. guessed], cancellationToken).ConfigureAwait(false),
+            StringComparer.Ordinal);
+
+        (HistoryRead<HistoryMeta>? meta, HistoryRead<StatsState>? stateRead) = HistoryFiles.Head(files);
         if (Newer(meta?.Diagnostic, stateRead?.Diagnostic) is { } newerHead)
             return Unusable(newerHead);
         if (meta is { IsValid: false })
@@ -62,7 +77,6 @@ public sealed class HistoryView
             return Unusable(stateRead.Diagnostic!);
 
         StatsState? state = stateRead?.Value;
-        IReadOnlyList<string> shardPaths = HistoryFiles.Shards(snapshot);
         if (state is null && shardPaths.Count > 0)
         {
             return Unusable(DiagnosticCodes.Create(
@@ -71,15 +85,18 @@ public sealed class HistoryView
                 HistoryPaths.State));
         }
 
-        HashSet<string>? requested = options.DeclarationKeys is { } keys ? new(keys, StringComparer.Ordinal) : null;
-        var existingShards = new HashSet<string>(shardPaths, StringComparer.Ordinal);
-        List<string> wanted = requested is null
-            ? [.. shardPaths]
-            : [.. requested.Select(HistoryPaths.Shard).Where(existingShards.Contains).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-
+        // state.folded decides. A pending run the markers hid (a marker without its folded entry: a
+        // forged or hand-edited tree) costs one more batch; a guessed run that is folded is ignored.
         IReadOnlyList<string> runPaths = HistoryFiles.Pending(snapshot, state);
-        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> files =
-            await snapshot.ReadManyAsync([.. wanted, .. runPaths], cancellationToken).ConfigureAwait(false);
+        var guessedSet = new HashSet<string>(guessed, StringComparer.Ordinal);
+        string[] missed = [.. runPaths.Where(p => !guessedSet.Contains(p))];
+        if (missed.Length > 0)
+        {
+            IReadOnlyDictionary<string, ReadOnlyMemory<byte>> more =
+                await snapshot.ReadManyAsync(missed, cancellationToken).ConfigureAwait(false);
+            foreach (KeyValuePair<string, ReadOnlyMemory<byte>> file in more)
+                files[file.Key] = file.Value;
+        }
 
         List<Diagnostic> diagnostics = [];
         List<PendingRun> pending = [];
