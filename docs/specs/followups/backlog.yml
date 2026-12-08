@@ -41,7 +41,7 @@
   target_spec: 038
   target_phase: null
   depends_on: []
-  status: open
+  status: scheduled
   needs_human: false
   summary: Map an import error diagnostic (ImportResult.HasErrors) to exit code 2 (ExitCodes.InputError)
     in xping check, and print the diagnostics. Spec 001 §7 requires it; no command imports yet.
@@ -80,9 +80,9 @@
     S1). Spec 026 phase 3 cut the read to two requests (fold markers) and halved the pending runs (6 h
     settle time). Still to do, before the history schema becomes a public contract at first release -
     rerun TheFullSizeEstimate (~1.5 h) and record in Spec 006 §12.1 how the repacked year splits between
-    run files (583 KB each) and shards; shrink whichever dominates (coarser duration rounding, leaner run
-    lines, a per-shard run table, a smaller default window); and rerun Spec 010 S1 on GitHub, GitLab and
-    Azure DevOps to show check's read meets 3 s at p95, which needs a person with provider access.
+    run files (583 KB each) and shards; shrink whichever dominates (coarser duration rounding, leaner
+    run lines, a per-shard run table, a smaller default window); and rerun Spec 010 S1 on GitHub, GitLab
+    and Azure DevOps to show check's read meets 3 s at p95, which needs a person with provider access.
   created: '2026-12-01'
 - id: FU-006-0002
   from:

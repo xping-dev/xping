@@ -29,11 +29,20 @@ public sealed class CheckResultOutputTests : IDisposable
 
     public void Dispose() => _repo.Dispose();
 
+    // Committed: check reads the head config from the commit (Spec 038 §4.3). With --base HEAD the
+    // diff is empty and the head file is the one that fails.
     private async Task InitRepoWithInvalidConfigAsync()
     {
         _repo.Write(".xping.yml", InvalidConfig);
+        await CommitAllAsync();
+    }
+
+    private async Task CommitAllAsync()
+    {
         await XpingProcess.GitAsync(_repo.Path, "init", "-q");
         await XpingProcess.GitAsync(_repo.Path, "add", "-A");
+        await XpingProcess.GitAsync(
+            _repo.Path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "init");
     }
 
     private static (int ExitCode, string Output, string Error) RunInProcess(
@@ -65,7 +74,7 @@ public sealed class CheckResultOutputTests : IDisposable
     {
         await InitRepoWithInvalidConfigAsync();
 
-        var (exitCode, output, error) = await XpingProcess.RunAsync(_repo.Path, "check", "--format", "json");
+        var (exitCode, output, error) = await XpingProcess.RunAsync(_repo.Path, "check", "--base", "HEAD", "--format", "json");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         JsonElement result = ParseOne(output);
@@ -83,7 +92,7 @@ public sealed class CheckResultOutputTests : IDisposable
         await InitRepoWithInvalidConfigAsync();
 
         var (exitCode, output, _) = await XpingProcess.RunAsync(
-            _repo.Path, "check", "--format", "json", "--output", "result.json");
+            _repo.Path, "check", "--base", "HEAD", "--format", "json", "--output", "result.json");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Empty(output);
@@ -140,10 +149,9 @@ public sealed class CheckResultOutputTests : IDisposable
     {
         // The unknown key is quoted in the diagnostic, so the result holds non-ASCII text.
         _repo.Write(".xping.yml", "polcé→: {}\n");
-        await XpingProcess.GitAsync(_repo.Path, "init", "-q");
-        await XpingProcess.GitAsync(_repo.Path, "add", "-A");
+        await CommitAllAsync();
 
-        var (exitCode, output, _) = await XpingProcess.RunAsync(_repo.Path, "check", "--format", "json");
+        var (exitCode, output, _) = await XpingProcess.RunAsync(_repo.Path, "check", "--base", "HEAD", "--format", "json");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains(
@@ -178,7 +186,7 @@ public sealed class CheckResultOutputTests : IDisposable
     {
         await InitRepoWithInvalidConfigAsync();
 
-        var (exitCode, output, _) = await XpingProcess.RunAsync(_repo.Path, "check", "--format", "json");
+        var (exitCode, output, _) = await XpingProcess.RunAsync(_repo.Path, "check", "--base", "HEAD", "--format", "json");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.NotEmpty(output);
@@ -207,9 +215,9 @@ public sealed class CheckResultOutputTests : IDisposable
     [InlineData(null, ReportFormat.Text)]
     public void FormatAcceptsTextJsonAndSarifOnly(string? value, ReportFormat expected)
     {
-        _repo.Write(".xping.yml", InvalidConfig);
         var reporter = new FakeReporter();
 
+        // No provider and no --base: an error result (Spec 038 §3).
         var (exitCode, _, _) = RunInProcess(
             new StubWorkspace(_repo.Path), reporter, value is null ? ["check"] : ["check", "--format", value]);
 
@@ -217,7 +225,7 @@ public sealed class CheckResultOutputTests : IDisposable
         Assert.Equal(expected, reporter.Format);
         CheckResult result = Assert.Single(reporter.Results);
         Assert.Equal(CheckOutcome.Error, result.Outcome);
-        Assert.Equal(DiagnosticCodes.ConfigInvalid, Assert.Single(result.Diagnostics).Code);
+        Assert.Equal(DiagnosticCodes.DiffBaseNotFound, Assert.Single(result.Diagnostics).Code);
     }
 
     [Theory]
@@ -239,23 +247,23 @@ public sealed class CheckResultOutputTests : IDisposable
     public void AWorkspaceFailureIsAnErrorResultWithACode()
     {
         var reporter = new FakeReporter();
-        var workspace = new StubWorkspace(_repo.Path) { Failure = new WorkspaceException("git ls-files failed with exit code 128") };
+        var workspace = new StubWorkspace(_repo.Path) { Failure = new WorkspaceException("git rev-parse --show-toplevel failed with exit code 128") };
 
-        var (exitCode, _, error) = RunInProcess(workspace, reporter, "check", "--local");
+        var (exitCode, _, error) = RunInProcess(workspace, reporter, "check", "--base", "main");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
-        Assert.Contains("cannot locate .xping.yml: git ls-files failed", error, StringComparison.Ordinal);
+        Assert.Contains("cannot locate the git repository: git rev-parse --show-toplevel failed", error, StringComparison.Ordinal);
         CheckResult result = Assert.Single(reporter.Results);
-        Assert.Equal(CheckMode.Local, result.Mode);
+        Assert.Equal(CheckMode.Ci, result.Mode);
         Assert.Equal(DiagnosticCodes.WorkspaceUnavailable, Assert.Single(result.Diagnostics).Code);
     }
 
     [Fact]
-    public void ACheckThatGetsPastConfigWritesNoResultYet()
+    public void CheckLocalWritesNoResultYet()
     {
         var reporter = new FakeReporter();
 
-        var (exitCode, _, _) = RunInProcess(new StubWorkspace(_repo.Path), reporter, "check", "--format", "json");
+        var (exitCode, _, _) = RunInProcess(new StubWorkspace(_repo.Path), reporter, "check", "--local", "--format", "json");
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Empty(reporter.Results);
@@ -314,23 +322,19 @@ public sealed class CheckResultOutputTests : IDisposable
     [Fact]
     public void CheckWithFormatJsonWritesOneJsonDocument()
     {
-        _repo.Write(".xping.yml", InvalidConfig);
-
         var (exitCode, output, error) = RunInProcess(new StubWorkspace(_repo.Path), null, "check", "--format", "json");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
-        Assert.Equal([DiagnosticCodes.ConfigInvalid], Codes(ParseOne(output)));
+        Assert.Equal([DiagnosticCodes.DiffBaseNotFound], Codes(ParseOne(output)));
         Assert.EndsWith("}\n", output, StringComparison.Ordinal);
 
         // The diagnostic is on stderr, not mixed into the JSON.
-        Assert.Contains("unknown key 'polcy'", error, StringComparison.Ordinal);
+        Assert.Contains("Pass `--base <ref>`", error, StringComparison.Ordinal);
     }
 
     [Fact]
     public void CheckWithFormatSarifWritesOneLog()
     {
-        _repo.Write(".xping.yml", InvalidConfig);
-
         var (exitCode, output, error) = RunInProcess(new StubWorkspace(_repo.Path), null, "check", "--format", "sarif");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
@@ -343,12 +347,12 @@ public sealed class CheckResultOutputTests : IDisposable
         JsonElement invocation = Assert.Single(run.GetProperty("invocations").EnumerateArray());
         Assert.False(invocation.GetProperty("executionSuccessful").GetBoolean());
         Assert.StartsWith(
-            "XPD009 ",
+            "XPD024 ",
             Assert.Single(invocation.GetProperty("toolExecutionNotifications").EnumerateArray()).GetProperty("message").GetProperty("text").GetString(),
             StringComparison.Ordinal);
         Assert.EndsWith("}\n", output, StringComparison.Ordinal);
 
-        Assert.Contains("unknown key 'polcy'", error, StringComparison.Ordinal);
+        Assert.Contains("Pass `--base <ref>`", error, StringComparison.Ordinal);
     }
 
     [Theory]

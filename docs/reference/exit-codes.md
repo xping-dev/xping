@@ -12,3 +12,27 @@
 | 69 | `NotImplemented` | The command exists but is not implemented yet. |
 | 70 | `InternalError` | Xping failed unexpectedly. Please report it. |
 | 130 | `Cancelled` | The run was cancelled with Ctrl+C. |
+
+## `xping check`
+
+Only invalid input makes `check` exit 2. A missing token, history ref or result file is a note or a warning in the result, never an exit code.
+
+Exit 2 means one of these:
+
+- `.xping.yml` in the head commit is invalid (XPD009) or of another major `schemaVersion` (XPD003);
+- the current directory is not in a git repository (XPD017);
+- several CI providers are detected with `--provider auto` (XPD019);
+- no diff base: a pull request or merge-queue run with no base, `--provider none` (or no CI detected) without `--base`, a base or head that isn't a commit, no merge base after deepening, or a base commit missing when its config is read (XPD024);
+- `history.ref` is the default or the current branch (XPD043);
+- a result file that matched or was named can't be read or imported;
+- the `--format` output can't be written (XPD046).
+
+When several codes apply, the first of these wins:
+
+1. `130`: the run was cancelled. No result is written.
+2. `64`: the command line can't be parsed. Nothing runs.
+3. `2` when the `--format` output can't be written, even after an internal error.
+4. `70` over `2`: a bug is reported as a bug.
+5. Otherwise the result's own code: `1` for any `block` finding, else `0`.
+
+Time never changes the code: a check over its 30 s budget only says so in `timing`.
