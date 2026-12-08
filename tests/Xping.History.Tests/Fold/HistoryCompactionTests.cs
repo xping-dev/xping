@@ -196,6 +196,11 @@ public sealed class HistoryCompactionTests
         IReadOnlyList<string> Markers() => [.. history.Files.Keys.Where(k => k.StartsWith(HistoryPaths.Folded, StringComparison.Ordinal))];
     }
 
+    // The other settle tests are relative to SettleTime; this pins the value Specs 006 §7.6, 041, 052
+    // and 066 state, so check's pending-run read can't quietly grow again.
+    [Fact]
+    public void TheSettleTimeIsSixHours() => Assert.Equal(TimeSpan.FromHours(6), HistoryCompaction.SettleTime);
+
     [Fact]
     public async Task RunsInsideTheSettleTimeStayPending()
     {
