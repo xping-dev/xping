@@ -1,6 +1,6 @@
 {"schemaVersion":"1.0","kind":"run","producer":{"name":"xping","version":"0.3.0"},"run":{"provider":"gitHub","repository":"acme/shop","runId":"1002","runAttempt":1,"jobAttempt":"1","commitSha":"2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e","branch":"main","startedAt":"2026-11-28T10:00:00.000Z","recordedAt":"2026-11-28T10:07:12.000Z"},"environment":{"key":"linux-x64/test","keySource":"auto","runnerClass":{"os":"linux","arch":"x64","image":"ubuntu24"},"job":{"name":"test"},"runner":{"type":"hosted","cpuCount":4}},"aliases":[
 {"from":"fqn:Acme.Shop.Tests.CartTests.AddsItem","to":"fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93"}
 ],"tests":[
-{"key":"fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93","outcome":"pass","durationMs":13.02},
-{"key":"fqn:Acme.Shop.Tests.CartTests.RemovesItem","target":"net8.0","outcome":"flaky","durationMs":40.1,"timeoutBudget":{"kind":"declared","ms":5000},"attempts":[{"number":1,"origin":"initial","outcome":"timeout","durationMs":5001,"signature":{"version":1,"hash":"9c1e8d4a4f6b9a0c","dialect":"dotnet","quality":"full","exceptionType":"System.TimeoutException","site":"testBody"}},{"number":2,"origin":"frameworkRetry","outcome":"pass","durationMs":40.1}]}
+{"key":"fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93","outcome":"pass","durationMs":13},
+{"key":"fqn:Acme.Shop.Tests.CartTests.RemovesItem","target":"net8.0","outcome":"flaky","durationMs":40,"timeoutBudget":{"kind":"declared","ms":5000},"attempts":[{"number":1,"origin":"initial","outcome":"timeout","durationMs":5001,"signature":{"version":1,"hash":"9c1e8d4a4f6b9a0c","dialect":"dotnet","quality":"full","exceptionType":"System.TimeoutException","site":"testBody"}},{"number":2,"origin":"frameworkRetry","outcome":"pass","durationMs":40}]}
 ]}

@@ -33,7 +33,7 @@ Rules of thumb behind every choice: **history holds no text a test or a machine 
 | Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
 | Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded`, `state.aliases`, a change file's `findings` and `state.changeTotals.findings` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded`, `aliases` and `findings` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
 | Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
-| Durations | Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
+| Durations | Milliseconds, rounded half away from zero. A measured duration (a test's or attempt's `durationMs`, a window sample's) keeps 0.1 ms below 10 ms and whole milliseconds from there, decided on the value rounded to 0.1 ms (9.94 → 9.9, 9.95 → 10, 236.46 → 236): the precision Spec 025 §8.4's text shows, and finer digits are noise that git can't compress away (FU-006-0001, §12.1). A declared timeout budget (`timeoutBudget.ms`) keeps 0.01 ms: it is configuration, the same in every run. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
 | Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
 | Order | Lists are sorted ordinal unless a section says otherwise. |
 
@@ -86,14 +86,14 @@ One file per job and environment key on the default branch (Q25): `record` write
     { "from": "fqn:Acme.Shop.Tests.CartTests.AddsItem", "to": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93" }
   ],
   "tests": [
-    { "key": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", "outcome": "pass", "durationMs": 12.5 },
-    { "key": "fqn:Acme.Shop.Tests.CartTests.RemovesItem", "target": "net8.0", "outcome": "flaky", "durationMs": 40.1,
+    { "key": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", "outcome": "pass", "durationMs": 8.5 },
+    { "key": "fqn:Acme.Shop.Tests.CartTests.RemovesItem", "target": "net8.0", "outcome": "flaky", "durationMs": 40,
       "timeoutBudget": { "kind": "declared", "ms": 5000 },
       "attempts": [
         { "number": 1, "origin": "initial", "outcome": "fail", "durationMs": 5001,
           "signature": { "version": 1, "hash": "9c1e8d4a4f6b9a0c", "dialect": "dotnet", "quality": "full",
                          "exceptionType": "System.TimeoutException", "site": "testBody" } },
-        { "number": 2, "origin": "frameworkRetry", "outcome": "pass", "durationMs": 40.1 }
+        { "number": 2, "origin": "frameworkRetry", "outcome": "pass", "durationMs": 40 }
       ] }
   ]
 }
@@ -131,7 +131,7 @@ The projection takes one environment of the assembled run (Spec 023's `Environme
 6. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
 7. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
 8. Copies `timeoutBudget` from the last attempt.
-9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3). Durations are rounded to 0.01 ms (§2); a negative one, or one over the 1e14 bound, is left out as unknown.
+9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3). Durations are rounded as §2 says (0.1 ms below 10 ms, whole milliseconds from there); a negative one, or one over the 1e14 bound, is left out as unknown.
 
 ### 5.3 Failure message excerpt
 
@@ -433,7 +433,7 @@ Back-of-envelope for 5 000 tests × 3 environments, one target, 10 default-branc
 
 | Item | Size |
 |---|---|
-| Window sample | ~35 bytes (`[1764500000000,"pass",123.45,1]`) |
+| Window sample | ~35 bytes (`[1764500000000,"pass",123.45,1]`; ~32 with whole milliseconds since FU-006-0001) |
 | Entry | ~3.7 KB (100 samples + ~200 bytes of counters) |
 | All shards (15 000 entries) | ~55 MB plain, ~8 MB as git compresses it |
 | Run file | ~350 KB (5 000 lines of ~70 bytes) |
@@ -559,6 +559,7 @@ The follow-up stays open, with no target spec or phase, for the shrink the split
 - Schema and JSON (phase 1):
   - `TheSampleHistoryValidates` (`samples/history/`) / `EveryFileKindHasSchemaVersionAndKind`
   - `WritingIsCanonical` (same model → same bytes; round-trip equal) / `NoNullIsWrittenOutsideWindowSamples`
+  - `DurationsKeepATenthOfAMillisecondBelowTenAndWholeMillisecondsAbove` (theory, 9.94 → 9.9, 9.95 → 10, 12.5 → 13) / `ADeclaredTimeoutBudgetKeepsAHundredthOfAMillisecond`
   - `ANewerMajorMakesHistoryUnavailable` (`XPD014`, `check` goes on) / `ANewerMinorWithUnknownPropertiesReads`
   - `OversizedFilesAreInvalid` / `WritersRefuseFilesReadersWouldReject` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
 - Projection (phase 2):
