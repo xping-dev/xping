@@ -313,6 +313,59 @@ public sealed class GitHistoryStoreWritingTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task CommitsAreNeverForced()
+    {
+        HistoryRemote remote = _f.Remote();
+        GitHistoryStore store = _f.Store(remote);
+        List<string> tips = [];
+
+        await store.AppendRunAsync(RunA, GitFixture.Bytes("a"), Ct);
+        tips.Add(remote.Tip()!);
+        await store.AppendRunAsync(RunB, GitFixture.Bytes("b"), Ct);
+        tips.Add(remote.Tip()!);
+        Assert.Equal(CompactResult.Committed, await store.CommitCompactionAsync((await store.OpenAsync(Ct))!, Changes((HistoryPaths.State, "s"), (RunA, null)), Ct));
+        tips.Add(remote.Tip()!);
+        GitHistoryClone clone = (await store.FetchFullAsync(Ct))!;
+        Assert.True(await store.PushFromCloneAsync(clone, Git(clone.Path, "commit-tree", "-p", clone.Tip, "-m", "rollback", clone.Tip + "^{tree}"), Ct));
+        tips.Add(remote.Tip()!);
+
+        // receive.denyNonFastForwards and denyDeletes never fired: each write fast-forwarded the last.
+        Assert.Equal(4, _f.Git.Count("push"));
+        Assert.Equal(4, remote.Commits());
+        for (int i = 1; i < tips.Count; i++)
+            Assert.Equal(tips[i - 1], remote.TextOf("rev-parse", tips[i] + "^").Trim());
+        AssertNeverForced(_f.Git);
+    }
+
+    [Fact]
+    public async Task AnAppendKeepsNamesThatAreNotUtf8ByteForByte()
+    {
+        HistoryRemote remote = _f.Remote();
+        remote.SeedHistory();
+        // Two names that decode to the same string with replacement characters.
+        byte[][] names = [[(byte)'x', 0xFF, (byte)'.', (byte)'j'], [(byte)'x', 0xFE, (byte)'.', (byte)'j']];
+        string blob = remote.TryRun(Encoding.UTF8.GetBytes("forged"), "hash-object", "-w", "--stdin").FirstLine;
+        using MemoryStream runs = new();
+        foreach (byte[] name in names)
+        {
+            runs.Write(Encoding.ASCII.GetBytes($"100644 blob {blob}\t"));
+            runs.Write(name);
+            runs.WriteByte(0);
+        }
+
+        string runsTree = remote.TryRun(runs.ToArray(), "mktree", "-z").FirstLine;
+        string meta = remote.Run("rev-parse", HistoryRemote.RefName + ":" + HistoryPaths.Meta);
+        string root = remote.TryRun(Encoding.ASCII.GetBytes($"100644 blob {meta}\tmeta.json\0040000 tree {runsTree}\truns\0"), "mktree", "-z").FirstLine;
+        string forged = Git(remote.Root, "commit-tree", "-p", remote.Tip()!, "-m", "forged", root);
+        remote.Run("update-ref", HistoryRemote.RefName, forged);
+
+        Assert.Equal(AppendResult.Added, await _f.Store(remote).AppendRunAsync(RunA, GitFixture.Bytes("a"), Ct));
+
+        Assert.Equal(forged, remote.TextOf("rev-parse", HistoryRemote.RefName + "^").Trim());
+        Assert.Equal(RunA, remote.TextOf("diff-tree", "-r", "--name-only", forged, HistoryRemote.RefName).Trim());
+    }
+
+    [Fact]
     public async Task ABranchWithoutMetaIsNeverWritten()
     {
         HistoryRemote remote = _f.Remote();

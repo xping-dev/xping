@@ -206,7 +206,7 @@ public sealed partial class GitHistoryStore
             }
 
             string? root = fetch.Tip is { } tip ? TreeOf(tip, cancellationToken) : null;
-            if (root is not null && !ListFolder(root, cancellationToken).Any(e => e.Name == HistoryPaths.Meta && e.IsRegularFile))
+            if (root is not null && !ListFolder(root, cancellationToken).Any(e => e.Key == HistoryPaths.Meta && e.IsRegularFile))
                 throw NotHistory();
 
             WriteStep<T> step = build(fetch.Tip, root, mayHaveLanded);
@@ -312,7 +312,8 @@ public sealed partial class GitHistoryStore
         string tree = root;
         for (int i = 0; i < segments.Length; i++)
         {
-            TreeEntry? entry = ListFolder(tree, cancellationToken).FirstOrDefault(e => e.Name == segments[i]);
+            string key = TreeEntry.KeyOf(segments[i]);
+            TreeEntry? entry = ListFolder(tree, cancellationToken).FirstOrDefault(e => e.Key == key);
             if (entry is null || i == segments.Length - 1)
                 return entry;
             if (!entry.IsTree)
@@ -331,19 +332,21 @@ public sealed partial class GitHistoryStore
 
     private string? BuildFolder(string? tree, IReadOnlyList<KeyValuePair<string, string?>> edits, CancellationToken cancellationToken)
     {
+        // Keyed by the raw name: every entry of a changed folder is written again, byte for byte (§6.6).
         Dictionary<string, TreeEntry> entries = tree is null
             ? new(StringComparer.Ordinal)
-            : ListFolder(tree, cancellationToken).ToDictionary(e => e.Name, StringComparer.Ordinal);
+            : ListFolder(tree, cancellationToken).ToDictionary(e => e.Key, StringComparer.Ordinal);
 
         foreach (IGrouping<string, KeyValuePair<string, string?>> group in edits.GroupBy(e => e.Key.Split('/', 2)[0], StringComparer.Ordinal))
         {
             string name = group.Key;
+            string key = TreeEntry.KeyOf(name);
             foreach (KeyValuePair<string, string?> leaf in group.Where(e => !e.Key.Contains('/', StringComparison.Ordinal)))
             {
                 if (leaf.Value is { } blob)
-                    entries[name] = new TreeEntry(TreeEntry.FileMode, "blob", blob, name);
-                else if (entries.TryGetValue(name, out TreeEntry? existing) && !existing.IsTree)
-                    entries.Remove(name);
+                    entries[key] = TreeEntry.Named(TreeEntry.FileMode, "blob", blob, name);
+                else if (entries.TryGetValue(key, out TreeEntry? existing) && !existing.IsTree)
+                    entries.Remove(key);
             }
 
             List<KeyValuePair<string, string?>> nested = [.. group
@@ -352,11 +355,11 @@ public sealed partial class GitHistoryStore
             if (nested.Count == 0)
                 continue;
 
-            string? childBase = entries.TryGetValue(name, out TreeEntry? folder) && folder.IsTree ? folder.Id : null;
+            string? childBase = entries.TryGetValue(key, out TreeEntry? folder) && folder.IsTree ? folder.Id : null;
             if (BuildFolder(childBase, nested, cancellationToken) is { } child)
-                entries[name] = new TreeEntry("040000", "tree", child, name);
+                entries[key] = TreeEntry.Named("040000", "tree", child, name);
             else if (childBase is not null)
-                entries.Remove(name);
+                entries.Remove(key);
         }
 
         // Folders that become empty are dropped (§6.5).

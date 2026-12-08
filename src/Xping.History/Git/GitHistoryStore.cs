@@ -330,6 +330,8 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
             }
 
             repo = FetchBlobs(repo, [.. ids.Where(id => !sizes.ContainsKey(id))], cancellationToken);
+            if (repo == _wholeTipRepo)
+                EnsureCommit(repo, snapshot.Version, cancellationToken);
             sizes = BlobSizes(repo, ids, cancellationToken);
             if (sizes.Count < ids.Length)
             {
@@ -449,11 +451,36 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
         return whole;
     }
 
-    private Fetch FetchRef(string repo, bool shallow, bool filter, TimeSpan timeout, CancellationToken cancellationToken)
+    // The whole-tip repo holds the tip as it was when it was filled. A snapshot opened before the
+    // ref moved is pinned to its own commit (§5.4): history only fast-forwards, so that commit is
+    // an ancestor of the new tip, and deepening the repo brings it with its blobs.
+    private void EnsureCommit(string repo, string commit, CancellationToken cancellationToken)
+    {
+        if (HasCommit(repo, commit, cancellationToken))
+            return;
+
+        bool shallow = RunChecked(repo, ["rev-parse", "--is-shallow-repository"], LocalOptions(), cancellationToken).FirstLine == "true";
+        Fetch fetch = FetchRef(repo, shallow: false, filter: false, _limits.FullFetchTimeout, cancellationToken, unshallow: shallow);
+        if (fetch.Failure is { } failure)
+            throw Fail(failure, $"Fetching all of {_historyRef} from {_url} failed", fetch.Error);
+        if (!HasCommit(repo, commit, cancellationToken))
+        {
+            throw Fail(
+                HistoryStoreFailure.Unreadable,
+                $"refs/heads/{_historyRef} at {_url} moved to {fetch.Tip ?? "nothing"} and no longer holds {commit}, and the server refuses to send history files by ID");
+        }
+    }
+
+    private bool HasCommit(string repo, string commit, CancellationToken cancellationToken) =>
+        Run(repo, ["cat-file", "-e", commit + "^{commit}"], LocalOptions(), cancellationToken).Succeeded;
+
+    private Fetch FetchRef(string repo, bool shallow, bool filter, TimeSpan timeout, CancellationToken cancellationToken, bool unshallow = false)
     {
         List<string> arguments = ["fetch", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no"];
         if (shallow)
             arguments.Add("--depth=1");
+        if (unshallow)
+            arguments.Add("--unshallow");
         if (filter)
             arguments.Add("--filter=blob:none");
         arguments.AddRange([RemoteName, $"+refs/heads/{_historyRef}:{TipRef}"]);

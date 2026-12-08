@@ -109,6 +109,25 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ASnapshotStaysPinnedWhenTheServerRefusesBlobsByIdAndTheRefMoved()
+    {
+        HistoryRemote remote = _f.Remote(allowAnyId: false);
+        remote.SeedHistory(("runs/a.json", "a"), (HistoryPaths.State, "old"));
+        _f.Git.SetGlobal("protocol.version", "0");
+        GitHistoryStore store = _f.Store(remote, writable: false);
+        IHistorySnapshot snapshot = (await store.OpenAsync(Ct))!;
+        remote.Seed((HistoryPaths.State, "new"));
+
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> read = await snapshot.ReadManyAsync(["runs/a.json", HistoryPaths.State], Ct);
+        ReadOnlyMemory<byte>? later = await (await store.OpenAsync(Ct))!.ReadAsync(HistoryPaths.State, Ct);
+
+        Assert.Equal("old", GitFixture.Text(read[HistoryPaths.State]));
+        Assert.Equal("a", GitFixture.Text(read["runs/a.json"]));
+        Assert.Equal("new", GitFixture.Text(later!.Value));
+        Assert.Equal(DiagnosticCodes.HistoryPartialCloneUnsupported, Assert.Single(store.Diagnostics).Code);
+    }
+
+    [Fact]
     public async Task AReadOverTheTotalLimitIsXPD042()
     {
         HistoryRemote remote = _f.Remote();
