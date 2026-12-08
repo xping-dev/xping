@@ -1,0 +1,54 @@
+# Spec 010 spike, phase 2: F1-F3, F5, M1-M5 from a same-repo PR job.
+# Build validation on main; the PR's branch is `measure`. 20 jobs: 10 with the
+# pipeline's default checkout, 10 with fetchDepth 0 (F5). The free tier runs
+# one job at a time. In the test repo's `measure` branch this file replaces
+# .azure-pipelines/probe.yml, the build validation pipeline.
+trigger: none
+pr: none
+
+pool:
+  vmImage: ubuntu-24.04
+
+jobs:
+  - job: default
+    timeoutInMinutes: 60
+    strategy:
+      parallel: 10
+    steps:
+      - checkout: self
+      - bash: bash scripts/measure.sh checkout .
+        displayName: F5
+        env:
+          M_JOB: default-$(System.JobPositionInPhase)
+          M_VARIANT: default
+      - bash: M_EXTRA=$([ "$M_POS" = 1 ] && echo 1 || echo 0) bash scripts/measure.sh all
+        displayName: measure
+        env:
+          HR_URL: $(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)
+          HR_AUTH: basic
+          HR_USER: build
+          HR_SECRET: $(System.AccessToken)
+          M_JOB: default-$(System.JobPositionInPhase)
+          M_POS: $(System.JobPositionInPhase)
+  - job: full
+    timeoutInMinutes: 60
+    strategy:
+      parallel: 10
+    steps:
+      - checkout: self
+        fetchDepth: 0
+      - bash: bash scripts/measure.sh checkout .
+        displayName: F5
+        env:
+          M_JOB: full-$(System.JobPositionInPhase)
+          M_VARIANT: full
+      - bash: git update-ref -d refs/remotes/origin/xping-history 2>/dev/null; git gc -q --prune=now || true
+        displayName: Free the checkout's history (keeps the disk for M1)
+      - bash: bash scripts/measure.sh all
+        displayName: measure
+        env:
+          HR_URL: $(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)
+          HR_AUTH: basic
+          HR_USER: build
+          HR_SECRET: $(System.AccessToken)
+          M_JOB: full-$(System.JobPositionInPhase)

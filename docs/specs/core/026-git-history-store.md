@@ -201,7 +201,7 @@ The porcelain status of the ref decides:
 | Status | Meaning | Action |
 |---|---|---|
 | `*` or ` ` | Created or updated | Done |
-| `!` with `[rejected]` (`fetch first`, `non-fast-forward`), or `[remote rejected]` with a ref-update reason (`failed to update ref`, `cannot lock ref`, `incorrect old value`, `reference already exists`) | Another job pushed first, or won the server's ref lock, or created the branch meanwhile | Back off, then from §6.1 step 1 on the new tip |
+| `!` with `[rejected]` (`fetch first`, `non-fast-forward`), or `[remote rejected]` with a ref-update reason (`failed to update ref`, `cannot lock ref`, `incorrect old value`, `reference already exists`, and Azure DevOps' `TF401028` "has already been updated by another client", Spec 010 F4) | Another job pushed first, or won the server's ref lock, or created the branch meanwhile | Back off, then from §6.1 step 1 on the new tip |
 | `!` with any other `[remote rejected]` | A server rule refused it (protected branch, ruleset, hook, permissions) | `HistoryStoreFailure.RefProtected`, no retry. The message names the ref and points at the Spec 043 setup steps. |
 | No status, stderr matches an auth failure | The credential is wrong, expired or lacks rights | `AuthenticationFailed`, no retry |
 | No status otherwise | Network error, HTTP 5xx, timeout | Retried like a rejection; after the last try `Unreachable` or `Timeout` (the call's timeout fired) |
@@ -322,7 +322,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 
 ## 10. Performance
 
-- `check`'s read: one tip fetch, then two or three blob fetches (§5.3). Spec 006's local measurement: 2.6 MB downloaded and 1.36 s to load 20 declarations with pending runs. Spec 010 S1 sets the bar on real providers: p95 ≤ 3 s and ≤ 20 MB, inside the 5 s history stage (Q24, Spec 038).
+- `check`'s read: one tip fetch, then two or three blob fetches (§5.3). Spec 006's local measurement: 2.6 MB downloaded and 1.36 s to load 20 declarations with pending runs. Spec 010 S1 sets the bar on real providers: p95 ≤ 3 s and ≤ 20 MB, inside the 5 s history stage (Q24, Spec 038). **Measured (Spec 010 §11.5): it misses.** Three fetches download 4.3 MB, with p95 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s when no outlier hits). GitHub serves the pending run files at about 1 MB/s; GitLab costs about 0.8 s per request. FU-006-0001 (phase 3) works on both: fewer and smaller pending run files, and `state.json` with the shards in one request.
 - `record`: one tip fetch, a few local plumbing calls, one push; more only on a race.
 - Every process starts from the temp repo, so nothing scales with the size of the customer's checkout.
 
@@ -364,7 +364,7 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
   - `TheFirstAppendCreatesAnOrphanWithMeta` / `TwoFirstAppendsBothLand`
   - `ConcurrentAppendsAllLand` (eight stores, each its own temp repo and git processes, appending different files at once; all land in one linear history)
   - `AnAppendAfterAnotherPushRebuildsOnTheNewTip` / `AnAppendOfAPathAddedMeanwhileIsAlreadyExists`
-  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `ATransientPushFailureIsRetried` (fake runner: one network error, then success) / `AnAuthFailureIsNotRetried` (theory over the stderr patterns) / `APushThatLandedWithoutAStatusIsAdded` / `ACompactionThatLandedWithoutAStatusIsCommitted` / `ALostRefLockIsRetried` (a `[remote rejected] (failed to update ref)` status from a fake runner) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
+  - `AServerRuleRejectionIsNotRetried` (pre-receive hook refuses → `RefProtected`) / `AnAzureDevOpsRefRaceIsRetried` (`[remote rejected] … (TF401028: …)` → rebuild on the new tip, not `RefProtected`) / `ATransientPushFailureIsRetried` (fake runner: one network error, then success) / `AnAuthFailureIsNotRetried` (theory over the stderr patterns) / `APushThatLandedWithoutAStatusIsAdded` / `ACompactionThatLandedWithoutAStatusIsCommitted` / `ALostRefLockIsRetried` (a `[remote rejected] (failed to update ref)` status from a fake runner) / `RetriesStopAtTheBound` (a hook that moves the ref on every push) / `TheBackOffGrowsAndIsCapped` (fixed jitter) / `APushTimeoutIsTimeout`
   - `EveryCommitMessageCarriesSkipCi` / `GitLabPushesCarryCiSkip` / `CommitsAreNeverForced` (the remote's deny settings never fire) / `AppendNeverChangesAnExistingFile`
   - `ABranchWithoutMetaIsNeverWritten` (`NotHistory`)
   - `ACompactionAfterARecordKeepsTheRun` / `ACompactionAfterAnotherCompactionConflicts` / `ACompactionDeletingAMissingRunCommits`
@@ -409,7 +409,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 - **History poisoning** by anyone with the writer credential (Q7). Out of reach here: Spec 010's protection, Spec 084's detection, and history never lowering a finding (Spec 004 §8).
 - **A forged huge blob** is downloaded before the size check, within the 120 s fetch timeout. It is never read into memory (§5.3).
 - **Commit rules on the server** (GitLab push rules on author email, GitHub rulesets on commit metadata) can refuse the fixed identity. That is `RefProtected` with the server's message; Spec 043 documents the exception to add.
-- **Clone growth.** A year may add up to 2.75 GB to a full clone (Spec 006 §12, upper bound). Follow-up FU-006-0001 targets this spec: phase 3 reruns the size estimate with a full repack and, if it still misses 1 GB, proposes the shrink as a Spec 006 change.
+- **Clone growth and `check`'s read time.** A repacked year adds 1 002 MB to a full clone, on the 1 GB budget, and `check`'s read misses its 3 s share on latency (Spec 010 §11.5). Follow-up FU-006-0001 targets this spec: phase 3 measures the split between run files and shards, proposes the shrink (leaner run files, fewer pending runs through a shorter settle time) as a Spec 006 change, cuts `check`'s read to two requests, and remeasures on real providers.
 - **Self-hosted runners** with proxies or private CAs need their git config. System and global config still apply; only extra headers, helpers and hooks are overridden. Settings passed only through environment config (`GIT_CONFIG_*`) don't reach history calls (§4.3).
 
 ## 15. Conflicts found while writing this spec
@@ -434,4 +434,4 @@ Built on `feat/spec-026-git-history-store` off `main`, one branch per phase (`ph
 |---|---|---|---|---|
 | 1. Store | `1-store` | §2, §4.3, §4.4, §5, §6, §8 (`Xping.Core/Git`, `Xping.History/Git`), `AppendRunsAsync`, `GitRunOptions`, `HistoryRefGuard`, XPD042–XPD044: the read and write paths against `file://` and loopback HTTP remotes. | Contract, reading, writing, credentials except `TheCredentialFormFollowsTheProvider`. | — |
 | 2. Remote and guard | `2-wiring` | §3.1, §4.1, §4.2, §7: adapters' `HistoryRemote`, `ProviderSecrets.HistoryReader`, `HistoryStores`, `docs/reference/history.md`. | Remote and guard; `TheCredentialFormFollowsTheProvider`. | 1 |
-| 3. Provider record | `3-providers` | Apply Spec 010 §11: read credential, batch method, git floor, credential form, `[skip ci]` and push options, an SSH path if a deploy key won. Clear every *provisional* mark. Then FU-006-0001: rerun Spec 006's full size estimate with the repack and record the split. | Updated theories; the size record. | 2 (Spec 010 done) |
+| 3. Provider record | `3-providers` | Apply Spec 010 §11: read credential, batch method, git floor, credential form, `[skip ci]` and push options, an SSH path if a deploy key won. Clear every *provisional* mark. Then FU-006-0001: the repacked size is measured (1 002 MB, Spec 010 §11.5); record the split between run files and shards, shrink, and bring `check`'s read under 3 s at p95 (Spec 010 S1). | Updated theories; the size record. | 2 (Spec 010 done) |

@@ -1,0 +1,20 @@
+# Spec 010 spike, Azure DevOps: runs on every push and, through the build
+# validation policy on main, on every PR.
+trigger:
+  branches:
+    include: ['*']
+pr: none
+
+pool:
+  vmImage: ubuntu-24.04
+
+jobs:
+  - job: token
+    steps:
+      - checkout: self
+        persistCredentials: true
+      - bash: bash scripts/az-probe.sh
+        displayName: probe
+        env:
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          XPING_HISTORY_TOKEN: $(XPING_HISTORY_TOKEN)

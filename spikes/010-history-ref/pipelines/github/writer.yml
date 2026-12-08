@@ -1,0 +1,68 @@
+# Spec 010 spike: the writer (record/compact/backfill stand-in).
+# Runs only on the default branch, inside the xping-history environment.
+name: writer
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        type: choice
+        options: [g1, g2]
+        required: true
+      action:
+        type: choice
+        options: [append, force, delete, read, f4]
+        default: append
+      check:
+        type: string
+        default: T1
+      message:
+        type: string
+        default: 'xping record: spike [skip ci]'
+      jobs:
+        description: parallel jobs, as a JSON list (F4 uses [1,2,3,4,5])
+        type: string
+        default: '[1]'
+permissions:
+  contents: read
+jobs:
+  write:
+    runs-on: ubuntu-24.04
+    environment: xping-history
+    strategy:
+      fail-fast: false
+      matrix:
+        p: ${{ fromJSON(inputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Mint the app token (G1)
+        id: app
+        if: inputs.candidate == 'g1'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.XPING_APP_ID }}
+          private-key: ${{ secrets.XPING_APP_KEY }}
+      - name: Writer (G1, HTTPS)
+        if: inputs.candidate == 'g1'
+        env:
+          HR_URL: https://github.com/${{ github.repository }}.git
+          HR_AUTH: basic
+          HR_USER: x-access-token
+          HR_SECRET: ${{ steps.app.outputs.token }}
+          HR_CHECK: ${{ inputs.check }}
+          HR_MESSAGE: ${{ inputs.message }}
+          ACTION: ${{ inputs.action }}
+          F4_TAG: ${{ github.run_id }}-${{ matrix.p }}
+          HR_FILTER: ${{ inputs.action == 'f4' && 'blob:none' || '' }}
+        run: bash scripts/hr.sh "$ACTION"
+      - name: Writer (G2, SSH deploy key)
+        if: inputs.candidate == 'g2'
+        env:
+          HR_URL: git@github.com:${{ github.repository }}.git
+          HR_AUTH: ssh
+          HR_SSH_KEY: ${{ secrets.XPING_DEPLOY_KEY }}
+          HR_CHECK: ${{ inputs.check }}
+          HR_MESSAGE: ${{ inputs.message }}
+          ACTION: ${{ inputs.action }}
+        run: bash scripts/hr.sh "$ACTION"

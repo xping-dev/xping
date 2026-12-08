@@ -216,9 +216,9 @@ Details:
 
 Details:
 
-- `checkout: self` with `persistCredentials: true` on `check` and `record` only (Spec 011 §16: `check` deepens with it). The `test` job keeps the default (`false`), so test code can't read the build token from `.git/config`.
+- `checkout: self` with `fetchDepth: 1` on every job, explicit: a pipeline created through the REST API (as `init` creates it) doesn't get the UI's shallow default and fetches every branch, the whole history branch included (Spec 010 F5). `persistCredentials: true` on `check` and `record` only (Spec 011 §16: `check` deepens with it). The `test` job keeps the default (`false`), so test code can't read the build token from `.git/config`.
 - Xping is installed with Spec 058's task, referenced by fully qualified name and the version form Spec 058 §5 settles (exact if organizations keep older task versions, else the major), from `pins.json` (`<publisher>.xping.xping-install.XpingInstall@<version>`) with `inputs: { version: <CLI version> }` and no `env:`, in every job, right after checkout and, when present, `UseDotNet@2`, and before any step that runs repository code; a template test checks the order. `SYSTEM_ACCESSTOKEN: $(System.AccessToken)` is mapped on `check` and `record` steps (Spec 008 §7).
-- The writer credential comes from the variable group `xping-history`, referenced only in the `Record` stage and the compact pipeline, and mapped as `XPING_HISTORY_TOKEN: $(XPING_HISTORY_TOKEN)` on the `xping` step only. A separate stage, because a protected resource's checks run when its stage starts, and a PR run must skip the stage, not fail it.
+- The writer credential comes from the service connection `xping-history` (§10.3), used only in the `Record` stage and the compact pipeline. The `xping` step is an `AzureCLI@2` task with `azureSubscription: xping-history`, `scriptType: bash` and an inline script that sets `XPING_HISTORY_TOKEN` from `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv`, masks it with `##vso[task.setsecret]` (a mask only, not a variable, so no later step sees it) and runs `xping`. Nothing is stored (Spec 010 A2). A self-hosted agent needs the Azure CLI. A separate stage, because a protected resource's checks run when its stage starts, and a PR run must skip the stage, not fail it.
 - Artifacts: `PublishPipelineArtifact` with `condition: succeededOrFailed()`, `DownloadPipelineArtifact` in `check` and `record`.
 - Azure DevOps creates no pipeline from a file. The setup steps say to create one per file (§10.3).
 
@@ -264,7 +264,7 @@ results:
 ```
 
 - `results` only when `init` picked a .NET test command (§5.3): the pattern its TRX logger writes to. With `--test-command`, a commented-out `results` line says to set it. Written from stage 1, though only `capture` reads it (`init`'s fan-in jobs pass `--results`, §7.1), so the file is the same in every stage except for stage 2's retention line below; it is never replaced (§6.4).
-- From stage 2, `history.retainDays: 7` with a comment (``# this provider has no partial clone; a short retention keeps check's history fetch small (XPD044)``) only for a provider Spec 010 §11 finds without partial clone (Spec 026 §11, Spec 006 §12: about 7–10 days stays under ~20 MB). `TODO(spec)`: the per-provider table, filled from Spec 010 §11. Until then no provider gets it. A `.xping.yml` written by stage 1 lacks the line; stage 2's report says to add it where the provider needs it.
+- No `history.retainDays` line. Spec 010 found partial clone on GitHub.com, gitlab.com and Azure DevOps Services (§11.4 there), so `check`'s read stays small at the default 90 days on every provider `init` writes for. A self-managed server without partial clone reports XPD044 at run time (Spec 026 §11), and `docs/reference/ci.md` says to lower `history.retainDays` to about 7 there (Spec 006 §12).
 - Every other key keeps its default (Spec 005 §6). The file validates with Spec 005's loader with no diagnostic (a test checks it, §14).
 
 ## 9. Other files
@@ -307,12 +307,12 @@ Printed after the files, per provider, numbered. `init` can't do them: they are 
 
 Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: GitHub steps 5 and 6 (renumbered 1 and 2) and the plan tiers' ruleset line (Spec 010 §13, from GitHub's docs). Stage 2 adds the rest.
 
-**Provisional.** Spec 010 picks the writer credential per provider and records each step's plan (§11 there), and it hasn't run. The steps below follow Spec 010 §5's proposed candidates with its tie-break (token over HTTPS): G1, L1, A1. `TODO(spec)`: Spec 010 §11 replaces them, and if it picks a deploy key anywhere, §7 changes to `XPING_HISTORY_SSH_KEY` there (Spec 008 §7).
+The writer steps are Spec 010 §11.2's chosen candidates, tested on GitHub.com, gitlab.com and Azure DevOps Services: G1 (a GitHub App), L1 (a project access token, Premium) and A2 (an Entra service principal through a workload-identity service connection). Every writer is a token over HTTPS; there is no deploy key and no SSH variable (Spec 008 §7).
 
 ### 10.1 GitHub
 
-1. Create a GitHub App with one permission, Contents: read and write. Install it on this repository only.
-2. Create the environment `xping-history`. Deployment branches: the default branch only. Add the variable `XPING_APP_ID` and the secret `XPING_APP_KEY` (the app's private key).
+1. Create a GitHub App with one permission, Repository → Contents: Read and write, and the webhook off. Install it on this repository only. Generate a private key.
+2. Create the environment `xping-history`. Deployment branches: the default branch only. Add the variable `XPING_APP_ID` and the secret `XPING_APP_KEY` (the app's private key). The `xping` step gets a one-hour token from `actions/create-github-app-token`; the key itself doesn't expire.
 3. Ruleset on `<history ref>`: restrict creations and updates, bypass list = the app.
 4. Ruleset on `<history ref>`: block force pushes and deletions, no bypass list.
 5. Ruleset on the default branch: require the status check `xping check` (Q27). A PR that deletes or edits out the Xping workflow then can't merge.
@@ -320,8 +320,8 @@ Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: Git
 
 ### 10.2 GitLab
 
-1. Create a project access token, role Maintainer, scope `write_repository`. Add it as the CI/CD variable `XPING_HISTORY_TOKEN`: masked, protected, environment scope `xping-history`.
-2. Protect `<history ref>`: allowed to push = the token's bot user (Premium) or Maintainers (Free), allowed to merge = no one, force push off.
+1. Create a project access token, role Maintainer, scope `write_repository` only (Premium or higher on gitlab.com). Add it as the CI/CD variable `XPING_HISTORY_TOKEN`: Protect variable, Masked and hidden, environment scope `xping-history`. It expires after at most 365 days on gitlab.com: rotate it yearly. (The environment scope was not part of Spec 010's tested setup; it only narrows which jobs get the variable.)
+2. Protect `<history ref>`: allowed to push and merge = the token's bot user only, allowed to merge = no one, force push off. Choosing a user needs Premium; on Free see §10.4.
 3. Settings → CI/CD → Job token permissions: turn off Git push for the job token.
 4. Create a pipeline schedule on the default branch, cron `<m> <h> * * *`, timezone UTC, variable `XPING_COMPACT` = `1`. The schedule runs every job whose rules match a default-branch pipeline, not only `xping-compact`: add `- if: $XPING_COMPACT == "1"` with `when: never` first in the rules of jobs that shouldn't run nightly (deploys, the full suite).
 5. Optional, for MR notes: a project access token with scope `api` in the masked variable `XPING_GITLAB_TOKEN`, environment scope `xping-comment` (Q5). It can't be protected: MR pipelines run on unprotected branches.
@@ -331,11 +331,15 @@ Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: Git
 
 1. An organization admin installs the Xping extension from the Marketplace (Spec 058 §5). Organization settings → Pipelines → Settings → "Disable Marketplace tasks" must be off.
 2. Create a pipeline from `.azure-pipelines/xping.yml` and one from `.azure-pipelines/xping-compact.yml`.
-3. A service user with Basic access, in no group that step 5 denies. A PAT of that user with Code: read and write.
-4. Variable group `xping-history` with the secret `XPING_HISTORY_TOKEN`. Pipeline permissions: the two Xping pipelines only. Approvals and checks: branch control, allowed branch `refs/heads/<default>`, verify branch protection.
-5. Repository security on `<history ref>`: deny Contribute, Create branch and Force push to the build service identities and Contributors; allow Read, Create branch and Contribute to the service user.
-6. Allow "Contribute to pull requests" on the repository to the identity the pipeline runs as: `<Project> Build Service (<org>)` when "Limit job authorization scope to current project" is on (the default for new projects), otherwise `Project Collection Build Service (<org>)`. That is the PR comment.
-7. Branch policy on the default branch: Build validation with the Xping pipeline, required (Q27).
+3. Register an app in Microsoft Entra ID: no client secret, no Azure role.
+4. Project settings → Service connections → New → Azure Resource Manager → Workload identity federation (manual). Scope level: Management group (the tenant root group), so the task logs in without a subscription (with scope Subscription the login fails when the app has no role there). Name it `xping-history`. Add the connection's issuer and subject identifier to the app as a federated credential.
+5. Organization settings → Users: add the app's service principal with access level Basic, to the project's Readers group.
+6. On the service connection: Security → Pipeline permissions: the two Xping pipelines only. Approvals and checks: Branch control, allowed branches `refs/heads/<default>`, verify branch protection.
+7. Repository security on `<history ref>` (create the branch filter first: Repositories → the repo → Security → the branch): deny Contribute, Create branch and Force push to Contributors and to both build service identities (`<Project> Build Service (<org>)`, `Project Collection Build Service (<org>)`); allow Read, Contribute and Create branch to the service principal. Project admins are in Contributors through the default team, so the deny covers them too.
+8. After the first `record` run has created `<history ref>`: deny the service principal Force push and Manage permissions on `<history ref>`. The creator of a branch gets both automatically, replacing what step 7 set, so until this step the writer could rewrite history.
+9. Organization settings → Pipelines → Settings: "Disable creation of classic build pipelines" on (§10.4, contexts that can read the writer).
+10. Allow "Contribute to pull requests" on the repository to the identity the pipeline runs as: `<Project> Build Service (<org>)` when "Limit job authorization scope to current project" is on (the default for new projects), otherwise `Project Collection Build Service (<org>)`. That is the PR comment.
+11. Branch policy on the default branch: Build validation with the Xping pipeline, required (Q27).
 
 ### 10.4 Every provider
 
@@ -345,9 +349,17 @@ Stage 1 prints only what needs no history and nothing Spec 010 §11 decides: Git
   - Azure DevOps: nothing beyond Basic access.
   - Then, per provider, what is left on the lower plan:
     - GitHub private repository on Free: no environments, so no secret only default-branch jobs can read. A repository secret works, but any same-repository PR can read it by editing the workflow. `init` says so and leaves the choice to the team; the safe choice is not to record until the plan allows it.
-    - gitlab.com Free: no project access token, so step 1 can't be done. A deploy key (Spec 010 L2) is the only non-personal writer; until Spec 010 §11 settles it, `record` and `compact` refuse there (XPD056, no writer credential) and `check` runs without history.
+    - gitlab.com Free: no project access token, and a protected branch can't name a user, so history writes are **unprotected** (Spec 010 §11.2). The only writer Xping can use is a Maintainer's personal access token with `write_repository` in `XPING_HISTORY_TOKEN` (no deploy key: Xping has no SSH path). Protect `<history ref>` for Maintainers with force push off and keep job-token Git push off (§10.2 step 3, the default): with it on, a Maintainer's MR pipeline can write history, and any Maintainer can always push it from a laptop. Without a token `record` and `compact` refuse (XPD056) and `check` runs without history.
+    - GitLab self-managed: not tested (Spec 010 §11.1). L1 on Premium is expected to behave as on gitlab.com.
     - Everywhere: without branch protection and the required check, any pipeline that can push may write history and a change can remove Xping's check unseen. Spec 084's verification still detects edits to history after the fact.
-- **Developer clones** (Q15): `git config --add remote.origin.fetch '^refs/heads/<history ref>'` keeps the history branch out of `git fetch`. Printed unless Spec 010 S3 finds the provider ignores it (`TODO(spec)`, Spec 010 §11).
+- **Contexts that can read the writer** (Spec 010 T8). Printed per provider, always:
+  - GitHub: `pull_request_target` and `workflow_run` run on the default branch and pass the environment's branch rule. A workflow on either trigger must never check out or run PR code in a job that declares `xping-history`.
+  - GitLab: protected variables reach every protected branch and protected tag. Anyone allowed to push such a branch or create such a tag can read `XPING_HISTORY_TOKEN`; keep the list of protected refs short.
+  - Azure DevOps: a classic build pipeline ignores pipeline permissions (the branch control check still applies to it). Keep "Disable creation of classic build pipelines" on (§10.3 step 9). Other YAML pipelines get the service connection only if an admin permits them.
+- **Developer clones** (Q15), printed on every provider (Spec 010 S3: the branch then adds under 2 KB). The history branch is about 1 GB a year (Spec 010 §11.5):
+  - A new clone: `git init <dir> && cd <dir> && git remote add origin <url> && git config --add remote.origin.fetch '^refs/heads/<history ref>' && git fetch origin && git checkout <default>`. Not `git clone -c remote.origin.fetch=…`: git ignores it for the initial fetch (2.47–2.56 tested) and downloads the branch anyway.
+  - An existing clone: `git config --add remote.origin.fetch '^refs/heads/<history ref>'`. That stops future fetches only; to drop what is already there: `git update-ref -d refs/remotes/origin/<history ref> && git reflog expire --expire=now --all && git gc --prune=now`.
+- **Full-depth CI checkouts** (Spec 010 F5): a job with `fetch-depth: 0` (GitHub), `GIT_DEPTH: 0` (GitLab) or `fetchDepth: 0` or no `fetchDepth` on an API-created pipeline (Azure DevOps) downloads the whole history branch, about 1 GB a year, on every run. `init`'s templates don't; the report says so for the team's own jobs.
 - **README badge** (Spec 087 §8), printed from stage 2 (history) on, like the developer-clone hint: ``README badge (public repositories): see https://docs.xping.io/reference/badge.html``. `init` doesn't edit the README.
 - **Optional SARIF** (Spec 037 §10): a pointer to `docs/reference/sarif.md`.
 - **Coding agents**: `xping skills install --target claude|copilot|cursor` (Spec 044; detection finds nothing in a repository with only AGENTS.md). `TODO(spec)`: printed only once Spec 044 ships (M4, stage 3); `init` stage 1 ships in M2.
@@ -447,7 +459,6 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 | `rerun` | `after/` of `github-dotnet` as `before/`: every file `Unchanged`, no write, the codemod (from stage 3) adds nothing. |
 | `unknown` | Two solutions, no `origin/HEAD`, CI files for two providers: three XPD064, exit 2, nothing written. |
 | `no-fingerprints` | `--no-fingerprints`: no source file changes. |
-| `retain-days` | A provider marked without partial clone in a test double of the table (§8): `history.retainDays: 7`. |
 | `upgrade` / `upgrade-force` | The previous stage's `github-dotnet` `after/` as `before/` (refreshed by each stage's PR): pipeline files and the AGENTS.md block `Kept` / replaced, the new stage's files created, `.xping.yml` `Unchanged` in both. |
 
 ### 14.2 Tests
@@ -459,7 +470,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 - `OneSolutionGivesDotnetTest` / `MtpGivesReportTrx` / `TwoSolutionsAreXPD064`
 - `EveryRenderedFileParsesAsYaml` (YamlDotNet, every provider and option set) / `TheTestCommandLandsOnlyInABlockScalar` (a command with `: # ' " & *` renders and parses back to the same string) / `ExpressionSyntaxInTheTestCommandIsAUsageError` (`${{`, `$(`, `$[`) / `BranchNamesLikeOnStayStrings` (`on`, `1.0`)
 - `EveryUsesIsPinnedBySha` / `EveryPinInTemplatesIsInPinsJson`
-- `TheWriterCredentialIsOnlyInTheXpingStep` (parsed GitHub and Azure DevOps files: `XPING_HISTORY_TOKEN` appears in no other step's env; GitLab: only jobs with the `xping-history` environment)
+- `TheWriterCredentialIsOnlyInTheXpingStep` (parsed GitHub file: `XPING_HISTORY_TOKEN` appears in no other step's env; Azure DevOps: the service connection `xping-history` is used by the `xping` step only; GitLab: only jobs with the `xping-history` environment)
 - `RecordAndCheckRunWhenTestsFail` (each provider's condition) / `OnlyPullRequestRunsShareAConcurrencyGroup` (the group is `run_id` for every other event)
 - `TheRenderedConfigLoadsWithoutDiagnostics` (Spec 005's loader, each variant)
 - `TheScheduleIsStableAndNeverOnTheHour` (fixed URLs → fixed times; HTTPS, SSH, `.git`, user-info, case and every Azure DevOps form of one URL → one time; 10 000 URLs: minute ≠ 0, hour 1–5)
@@ -514,7 +525,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 | Fingerprints | Run by default with `--attribute`; `--no-fingerprints` skips (§9.3). |
 | `.gitignore` | `.xping/` appended when not ignored (§9.2). |
 | Compact time | Derived from `origin`'s URL: stable, off the hour, spread across teams (§7.5). |
-| Lower retention | Written only for a provider Spec 010 finds without partial clone (§8). |
+| Lower retention | Never written: every hosted provider has partial clone (Spec 010 §11.4). A self-managed server without it gets XPD044 at run time and a docs line (§8). |
 | `--env` on matrix jobs | Documented rule (§7.7); `init`'s own job has no matrix. |
 | SARIF | Not written; printed as optional (§10.4). |
 | New exit code | None (§12.1). |
@@ -523,7 +534,7 @@ As Spec 042 §14.1: one folder per case with `before/`, `after/`, `args.txt`, `s
 ## 17. Risks
 
 - **Tests run twice.** `init`'s workflow runs the tests next to the team's existing test job. Teams fold the steps into their job by hand, from the docs. An edit mode that does this (parsing a team's YAML) is out of scope.
-- **Spec 010 hasn't run.** The setup steps, the GitHub token step and the GitLab environment scope are provisional (§10). If a deploy key wins, the templates change.
+- **Setup steps are tested on hosted providers only.** Spec 010 ran the writer steps on GitHub.com, gitlab.com and Azure DevOps Services; self-managed GitLab, GHES and Azure DevOps Server are untested, and the GitLab environment scope of step 1 was not part of the tested setup (§10). Provider settings move; the steps carry the date of Spec 010's runs (2026-12).
 - **Pins go stale.** `pins.json` is updated per release; between releases a pinned action may get a security fix. Dependabot updates the team's copy once committed.
 - **The GitLab compact schedule runs the team's default-branch jobs** too, unless they exclude `$XPING_COMPACT` (§10.2 step 4). `init` can't edit their jobs.
 - **GitLab `stage: test`** fails on a project whose `stages:` omit it; the template comment says what to change.
@@ -561,7 +572,7 @@ Built interactively by the user, not by spec-runner (see the note at the top). B
 |---|---|---|---|---|
 | 1. Files (stage 1) | `1-files` | §1.1's provider gate, §3–§6, §8 without `retainDays`, §9.1 (stage 1 bullets), §9.2, §11–§13 without provider templates: detection, `.xping.yml`, AGENTS.md, `.gitignore`, `AtomicFileWriter`, writing, XPD064, XPD065. | All but the template, setup, fingerprint and stage tests. | — (Spec 005) |
 | 2. GitHub templates (stage 1) | `2-github` | §7.1's stage 1 layout, §7.2 (`test` and `check`), §7.6 with `pins.json`; §10.1 steps 5–6 and the ruleset tier line; `docs/reference/ci.md`; fixtures `github-dotnet`, `github-mtp`, `custom-command`, `existing-files`, `force`, `rerun`, `unknown`. | GitHub template and golden tests; `TheSetupStepsMatchTheCiReferencePage`, the `check` half of `RecordAndCheckRunWhenTestsFail`; `EachStageWritesOnlyItsJobs`, `BeforeCaptureTheFanInJobsReadTheResultArtifact`, `TheAgentsBlockNamesOnlyCommandsTheReleaseHas`, `AProviderWithoutTemplatesIsXPD064`. | 1 (Specs 038, 047; Spec 056's inputs, not its release) |
-| 3. History (stage 2) | `3-history` | `record` and `xping-compact.yml` (§7.1, §7.2, §7.5); §8's retention table and §10's remaining steps and refspec hint from Spec 010 §11; the `TODO(spec)`s go. | `TheWriterCredentialIsOnlyInTheXpingStep`, the `record` half of `RecordAndCheckRunWhenTestsFail`, `TheScheduleIsStableAndNeverOnTheHour`, `retain-days`, `TheSetupStepsMatchTheCiReferencePage` again, `upgrade`. | 2 (Specs 040, 041; Spec 010 §11) |
+| 3. History (stage 2) | `3-history` | `record` and `xping-compact.yml` (§7.1, §7.2, §7.5); §10's remaining steps and the developer-clone hint from Spec 010 §11; the `TODO(spec)`s go. | `TheWriterCredentialIsOnlyInTheXpingStep`, the `record` half of `RecordAndCheckRunWhenTestsFail`, `TheScheduleIsStableAndNeverOnTheHour`, `retain-days`, `TheSetupStepsMatchTheCiReferencePage` again, `upgrade`. | 2 (Specs 040, 041; Spec 010 §11) |
 | 4. Capture (stage 3) | `4-capture` | The capture step, §7.1's session artifact under §7.2's per-job-and-leg names with `overwrite: true` and their downloads (Spec 082 phase 2 adds per-attempt names later, §1.1), `record --fan-in`, §7.7, §9.1's full block, §9.3 and `--no-fingerprints`, §10.4's skills hint when Spec 044 is in. | Every GitHub test of §14.2 but `TheGitHubArtifactIsNamedPerJobLegAndAttempt` and `FanInJobsDownloadEveryAttempt`, which Spec 082 phase 2 adds (this phase asserts the per-job-and-leg name with `overwrite: true` instead), and the `no-fingerprints` and `upgrade` fixtures. | 3 (Spec 080, Spec 042 phase 2, Spec 039) |
 | 5. GitLab and Azure DevOps (stage 4) | `5-gitlab-azure` | §7.3, §7.4, §10.2, §10.3 in stage 3's layout; the provider gate goes. | The GitLab and Azure DevOps template, golden and setup tests; fixtures `gitlab-new`, `gitlab-existing`, `azure-devops`. | 4 (Specs 048, 049, 057, 058) |
 

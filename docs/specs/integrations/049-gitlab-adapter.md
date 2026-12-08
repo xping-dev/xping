@@ -34,7 +34,7 @@ Version notes below are GitLab's docs as of 2026-12 (GitLab 19.x).
 
 ### 3.1 What is recorded
 
-Merged results pipelines, merge trains and project access tokens on gitlab.com need Premium, so the recordings run in a throwaway gitlab.com group on a free 30-day Ultimate trial, with a public project, a fork of it by a throwaway "contributor" account, and a second, private project for §10 item 8. The Free-tier and oldest-version checks run on Spec 010's self-managed CE instance (Docker, one shell runner, the oldest minor still getting security fixes; its version goes into §16). **The group and the contributor's fork are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
+Merged results pipelines, merge trains and project access tokens on gitlab.com need Premium, so the recordings run in a throwaway gitlab.com group on a free 30-day Ultimate trial, with a public project, a fork of it by a throwaway "contributor" account, and a second, private project for §10 item 8. The Free-tier and oldest-version checks run on a self-managed CE instance this spec sets up (Docker, one shell runner, the oldest minor still getting security fixes; its version goes into §16). Spec 010 had none (§11.1 there), so nothing on self-managed GitLab is verified yet. **The group and the contributor's fork are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
 
 | Fixture | Trigger | Checks |
 |---|---|---|
@@ -169,9 +169,9 @@ So `GitLabAdapter.CreateApi` returns `NoProviderApi`, `ApiLookups` is `NotNeeded
 
 **The read credential changes.** Spec 026 §4.1 gave no read credential to any fork MR pipeline (`IsFork == true`), because in the fork the job token is the fork's and may not read the target. A fork MR pipeline run in the parent has the parent's job token, which reads the target like any MR pipeline; leaving it out makes a private project's history unreadable there. So `GitLabAdapter.ReadSecrets` gives `CI_JOB_TOKEN` as `HistoryReader` unless the pipeline runs in the fork (`CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` both set and different; on push, tag and schedule pipelines the second is unset, so they read with the token). In the fork the token goes into `RedactOnly` instead, so it is still registered with `Redaction` (Spec 008 §7) and never printed. Reading is harmless: the token reads only, and history is data. Spec 008 §4 and Spec 026 §4.1 updated.
 
-**The job token posts no notes.** GitLab's docs list only `GET` notes endpoints for `CI_JOB_TOKEN`, so it can't post an MR note on any version. Spec 010 T9 records what GitLab answers (§8, `job-token-note`). Without `XPING_GITLAB_TOKEN`, `Comment` is `NoToken` and Spec 038's note names the variable.
+**The job token posts no notes.** GitLab's docs list only `GET` notes endpoints for `CI_JOB_TOKEN`, so it can't post an MR note on any version. Spec 010 T9 confirmed it on gitlab.com: the `POST` answers HTTP 401. Phase 3 records the response as a fixture (§8, `job-token-note`). Without `XPING_GITLAB_TOKEN`, `Comment` is `NoToken` and Spec 038's note names the variable.
 
-**Job token push.** GitLab 18.4 made "Allow Git push requests to the repository" generally available for the job token (off by default; pushes it makes trigger no pipeline). Xping never pushes with it (Q7); Spec 010 T3 tests that the history branch's protection refuses it when a team turns it on.
+**Job token push.** GitLab 18.4 made "Allow Git push requests to the repository" generally available for the job token (off by default; pushes it makes trigger no pipeline). Xping never pushes with it (Q7). Spec 010 T3, with it on: the history branch protected for the project access token's bot user only (Premium) refuses it; protected for Maintainers (all Free allows) a Maintainer's MR job token appends, so on Free history writes are unprotected and Spec 043 warns (Spec 010 §11.2).
 
 ## 7. Requests
 
@@ -271,7 +271,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 | Question | Decision |
 |---|---|
 | How to verify Spec 008's GitLab reader | Recorded env per pipeline kind and job shape, scrubbed, with an expected context each (§3). Hand-written only for what a real run can't produce. |
-| Where to record | A throwaway gitlab.com group on an Ultimate trial (merged results, merge trains, project access tokens), plus Spec 010's self-managed CE for Free and the oldest version (§3.1). |
+| Where to record | A throwaway gitlab.com group on an Ultimate trial (merged results, merge trains, project access tokens), plus a self-managed CE this spec sets up for Free and the oldest version (§3.1; Spec 010 had none). |
 | Provider API | None: everything is in env (§5). No XPD021 on GitLab. |
 | A truncated description | Used as is; no call to read the rest (§4.2). |
 | Child pipelines | With MR variables, as their MR; otherwise `Other`, never writing history (§4.1). |

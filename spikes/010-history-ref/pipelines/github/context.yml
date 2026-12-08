@@ -1,0 +1,40 @@
+# Spec 010 spike, T8: runs in the default branch's context though someone
+# else triggered them. Never checks out PR code.
+name: context
+on:
+  pull_request_target:
+  workflow_run:
+    workflows: [probe]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  plain:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: T8 writer secrets without the environment
+        env:
+          APP_KEY: ${{ secrets.XPING_APP_KEY }}
+          DEPLOY_KEY: ${{ secrets.XPING_DEPLOY_KEY }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          for v in APP_KEY DEPLOY_KEY; do
+            if [ -n "${!v}" ]; then o=present; else o=absent; fi
+            echo "RESULT T8-$EVENT-noenv-$v | $o | ref=$REF" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+  environment:
+    runs-on: ubuntu-24.04
+    environment: xping-history
+    steps:
+      - name: T8 writer secrets inside the environment
+        env:
+          APP_KEY: ${{ secrets.XPING_APP_KEY }}
+          DEPLOY_KEY: ${{ secrets.XPING_DEPLOY_KEY }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          for v in APP_KEY DEPLOY_KEY; do
+            if [ -n "${!v}" ]; then o=present; else o=absent; fi
+            echo "RESULT T8-$EVENT-env-$v | $o | ref=$REF" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
