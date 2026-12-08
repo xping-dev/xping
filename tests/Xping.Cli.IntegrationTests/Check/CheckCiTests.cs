@@ -3,6 +3,7 @@
 
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xping.Cli.Analysis;
 using Xping.Core;
 using Xping.Core.Diagnostics;
@@ -311,6 +312,30 @@ public sealed class CheckCiTests : IDisposable
     }
 
     [Fact]
+    public void AnInternalErrorAfterTheRulesKeepsTheirDiagnostics()
+    {
+        (TempGitRepo repo, _, _) = Weakened();
+        string[] args = ["check", "--base", "main", "--format", "json", "--verbose"];
+        string[] expected = [.. Codes(Read(Check(repo.Root, args[1..]).Output)), DiagnosticCodes.InternalError];
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exitCode = TestCli.Run(
+            args,
+            output,
+            error,
+            configureServices: services => services
+                .AddSingleton<Hosting.IWorkspace>(new StubWorkspace(repo.Root))
+                .AddSingleton<ILoggerProvider>(new ThrowingStageLoggerProvider()));
+
+        // §6.2 and §4.7: the evaluation ran, so its diagnostics (the rules' and policy's) stay in
+        // the error result, not only the diff's.
+        Assert.Equal(ExitCodes.InternalError, exitCode);
+        Assert.Equal(expected.Order(StringComparer.Ordinal), Codes(Read(output.ToString())).Order(StringComparer.Ordinal));
+        Assert.Contains("stage log failed", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void StageTimingsAreInTheVerboseLog()
     {
         (TempGitRepo repo, _, _) = Weakened();
@@ -346,6 +371,35 @@ public sealed class CheckCiTests : IDisposable
             using var stream = new MemoryStream();
             CheckResultJson.Write(CheckResultJson.ForComparison(Read(json)), stream);
             return Encoding.UTF8.GetString(stream.ToArray());
+        }
+    }
+
+    // Throws on the first rules-stage log line, which CheckPipeline writes after CheckEvaluation
+    // returns; once only, so the error result's own stage log goes through.
+    private sealed class ThrowingStageLoggerProvider : ILoggerProvider
+    {
+        private int _thrown;
+
+        public ILogger CreateLogger(string categoryName) => new ThrowingStageLogger(this);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class ThrowingStageLogger(ThrowingStageLoggerProvider provider) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                ArgumentNullException.ThrowIfNull(formatter);
+                if (formatter(state, exception).StartsWith("stage rules ", StringComparison.Ordinal)
+                    && Interlocked.Exchange(ref provider._thrown, 1) == 0)
+                    throw new InvalidOperationException("stage log failed");
+            }
         }
     }
 

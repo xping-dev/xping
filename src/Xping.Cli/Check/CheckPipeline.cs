@@ -97,7 +97,7 @@ internal sealed partial class CheckPipeline
             try
             {
                 ReportOutcome outcome = await ReportErrorAsync(
-                        run, ExitCodes.InternalError, [.. run.Diff?.Diagnostics ?? [], internalError], writeStderr: false, cancellationToken)
+                        run, ExitCodes.InternalError, [.. run.Evaluation?.Diagnostics ?? run.Diff?.Diagnostics ?? [], internalError], writeStderr: false, cancellationToken)
                     .ConfigureAwait(false);
 
                 // §6.3 rule 3: XPD046 wins over 70. XPD018 is already on stderr; the stack trace
@@ -254,6 +254,10 @@ internal sealed partial class CheckPipeline
             clock.AddSince(CheckStages.Rules, evaluationStarted);
             throw;
         }
+
+        // §4.7: once evaluated, its diagnostics (they start with the diff's) stand for the diff's,
+        // also in an internal-error result from a later stage.
+        run.Evaluation = evaluation;
 
         // The diff's stages are already in: only rules and policy, so nothing counts twice.
         foreach (StageTiming stage in evaluation.Stages.Where(stage => stage.Name is CheckStages.Rules or CheckStages.Policy))
@@ -450,6 +454,9 @@ internal sealed partial class CheckPipeline
         public string? Root { get; set; }
 
         public DiffAnalysis? Diff { get; set; }
+
+        /// <summary>The rules' and policy's outcome; null until <c>CheckEvaluation</c> returns.</summary>
+        public Evaluation? Evaluation { get; set; }
 
         /// <summary>
         /// Set once the result is built: an exception from the <c>--format</c> reporter is XPD018 on
