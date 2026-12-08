@@ -21,7 +21,7 @@ Check each provider has tip `771336e1faf5…` after the push. GitHub queued Acti
 
 ## 2. Update the measure branches
 
-In each test repo, copy this folder's `scripts/measure.sh` over `scripts/measure.sh` on the `measure` branch (and on `measure-alone` on Azure DevOps). Nothing else changes.
+In each test repo, copy `spikes/010-history-ref/scripts/measure.sh` (from this branch) over `scripts/measure.sh` on the `measure` branch (and on `measure-alone` on Azure DevOps). Nothing else changes.
 
 ## 3. Run
 
