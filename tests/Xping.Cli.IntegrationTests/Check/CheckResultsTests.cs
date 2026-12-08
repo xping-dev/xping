@@ -224,6 +224,41 @@ public sealed class CheckResultsTests : IDisposable
         Assert.Contains("xping: internal error: importer broke", error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void EnvReachesTheImportAsItsOverride()
+    {
+        TempGitRepo repo = Repo();
+        string junit = Place(repo, JUnit, "out/junit.xml");
+        CapturingImporter capturing = new();
+        ResultServices services = ResultServices.Default with { Importers = [capturing] };
+
+        var (exitCode, _, _) = Check(repo.Root, services, "--env", "windows-pg16", "--results", junit);
+
+        // Spec 024 §7: the leg goes in as the override, not into the captured environment.
+        Assert.Equal(ExitCodes.Success, exitCode);
+        ImportContext context = Assert.Single(capturing.Contexts);
+        Assert.Equal("windows-pg16", context.EnvOverride);
+        Assert.NotEqual("windows-pg16", context.Environment.Job?.MatrixLeg);
+        Assert.Equal("windows-pg16", context.JobEnvironment.Job?.MatrixLeg);
+    }
+
+    private sealed class CapturingImporter : IEvidenceImporter
+    {
+        private readonly Xping.Evidence.JUnit.JUnitImporter _inner = new(XpingApp.Version);
+
+        public List<ImportContext> Contexts { get; } = [];
+
+        public EvidenceFormat Format => _inner.Format;
+
+        public bool CanRead(string path, ReadOnlyMemory<byte> head) => _inner.CanRead(path, head);
+
+        public Task<ImportResult> ImportAsync(string path, ImportContext context, CancellationToken cancellationToken)
+        {
+            Contexts.Add(context);
+            return _inner.ImportAsync(path, context, cancellationToken);
+        }
+    }
+
     private sealed class CountingScanner : IIdentityScanner
     {
         private readonly CSharpIdentityScanner _inner = new();
