@@ -155,7 +155,7 @@ public sealed class CheckCiTests : IDisposable
         var (_, output, _) = Check(repo.Root, "--base", "main", "--format", "json");
 
         CheckResult result = Read(output);
-        Assert.Equal(["startup", "provider", "git", "analysis", "rules", "policy"], Stages(result));
+        Assert.Equal(["startup", "provider", "git", "analysis", "import", "rules", "policy"], Stages(result));
         Assert.True(result.Timing!.DurationMs >= result.Timing.Stages.Sum(stage => stage.DurationMs) - result.Timing.Stages.Count);
     }
 

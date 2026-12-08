@@ -10,13 +10,18 @@ using Xping.Core;
 using Xping.Core.Changes;
 using Xping.Core.Config;
 using Xping.Core.Diagnostics;
+using Xping.Core.Facts;
 using Xping.Core.Git;
 using Xping.Core.Policy;
 using Xping.Core.Results;
 using Xping.Core.Rules;
 using Xping.Core.Rules.Inputs;
 using Xping.Core.Runs;
+using Xping.Evidence;
+using Xping.Evidence.Results;
 using Xping.Providers;
+using Xping.Session.Identity;
+using Xping.Session.Models.Environments;
 
 namespace Xping.Cli.Check;
 
@@ -26,8 +31,7 @@ namespace Xping.Cli.Check;
 /// <c>check</c> and <c>analyze</c> run the same code.
 /// </summary>
 /// <remarks>
-/// TODO(spec 038 phase 2): results (§4.4), the identity scan, <c>--env</c>. TODO(spec 038 phase 3):
-/// provider lookups and capability notes (§4.2, §5.2), history (§4.5), posting (§4.8), and the
+/// TODO(spec 038 phase 3): provider lookups and capability notes (§4.2, §5.2), history (§4.5), posting (§4.8), and the
 /// exception containment of those stages (§6.2).
 /// </remarks>
 internal sealed partial class CheckPipeline
@@ -39,6 +43,8 @@ internal sealed partial class CheckPipeline
     private readonly GitRunner _gitRunner;
     private readonly GitChangeSource _git;
     private readonly DiffPipeline _diff;
+    private readonly ResultReader _results;
+    private readonly IReadOnlySet<string> _languages;
     private readonly TimeProvider _time;
     private readonly DateTimeOffset _processStart;
 
@@ -53,6 +59,10 @@ internal sealed partial class CheckPipeline
         _gitRunner = gitRunner;
         _git = new GitChangeSource(gitRunner);
         _diff = new DiffPipeline(_git, cli.Analyzers.Analyzers, cli.Analyzers.Readers, cli.Time);
+        _results = cli.Results.Reader();
+
+        // As DiffPipeline classifies: a run without a diff lists the scan's test files the same way.
+        _languages = cli.Analyzers.Analyzers.SelectMany(analyzer => analyzer.Languages).ToHashSet(StringComparer.Ordinal);
         _time = cli.Time;
         _processStart = processStart;
     }
@@ -240,14 +250,21 @@ internal sealed partial class CheckPipeline
                 () => FingerprintSearches.Create(
                     diff, _gitRunner, root, _cli.Analyzers.MarkerReaders, _time, noLazyFetch: !allowFetch, cancellationToken)).Search;
 
-        // TODO(spec 038 phase 2): results (§4.4). TODO(spec 038 phase 3): history baselines (§4.5).
+        // §4.4: an import error is exit 2 with every diagnostic, the listing's included (FU-001-0003).
+        ConfigSides sides = diff?.Sides ?? single!;
+        ClassificationOptions classification = diff?.Classification ?? new ClassificationOptions(sides.Analysis, _languages);
+        (TestRun? results, bool importFailed) = await ReadResultsAsync(run, root, sides, classification, cancellationToken).ConfigureAwait(false);
+        if (importFailed)
+            return await ReportErrorAsync(run, ExitCodes.InputError, diff?.Diagnostics ?? [], cancellationToken).ConfigureAwait(false);
+
+        // TODO(spec 038 phase 3): history baselines (§4.5).
         // TODO(spec 050): authorship from the change set's commits and the context (§4.6).
         long evaluationStarted = clock.Start(CheckStages.Rules);
         Evaluation evaluation;
         try
         {
             evaluation = CheckEvaluation.Evaluate(
-                diff, single, results: null, baselines: null, fingerprints, AuthorshipVerdict.Unknown, _time, cancellationToken);
+                diff, single, results, baselines: null, fingerprints, AuthorshipVerdict.Unknown, _time, cancellationToken);
         }
         catch
         {
@@ -330,6 +347,95 @@ internal sealed partial class CheckPipeline
 
         return outcome;
     }
+
+    /// <summary>
+    /// §4.4: list, scan when JUnit or TRX is listed, import, assemble. Every diagnostic goes to
+    /// <see cref="Run.Own"/> as it is found, so an exception later still reports the listing's.
+    /// </summary>
+    /// <returns>The run, null without sessions; and whether an error makes the exit 2.</returns>
+    private async Task<(TestRun? Results, bool Failed)> ReadResultsAsync(
+        Run run, string root, ConfigSides sides, ClassificationOptions classification, CancellationToken cancellationToken)
+    {
+        StageClock clock = run.Clock;
+        ProviderContext? context = run.Context;
+        ResultPatterns patterns = ConfigPrecedence.Results(run.Options.Results, sides.Results, root, _cli.Workspace.CurrentDirectory);
+        ResultListing listing = await clock.RunAsync(
+                CheckStages.Import,
+                () => _results.ListAsync(patterns, _cli.Workspace.CurrentDirectory, explicitStore: null, cancellationToken))
+            .ConfigureAwait(false);
+        run.Own.AddRange(listing.Diagnostics);
+
+        // Spec 012 §9.1: only JUnit and TRX carry no fingerprints. After a listing error the exit is
+        // 2 whatever the keys are, so the scan is skipped; the import still runs for its diagnostics.
+        FingerprintLookup? lookup = null;
+        if (listing.HasJUnitOrTrx && !listing.Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
+            lookup = clock.Run(CheckStages.Analysis, () => ScanIdentities(run, root, classification, cancellationToken));
+
+        ImportContext import = new(
+            context is null ? null : ProviderStamping.Run(context),
+            ProviderStamping.Environment(context, HostFacts.Current, envOverride: null),
+            root,
+            _time,
+            lookup,
+            run.Options.Env);
+        ResultRead read = await clock.RunAsync(CheckStages.Import, () => _results.ImportAsync(listing, import, cancellationToken))
+            .ConfigureAwait(false);
+
+        // ResultRead.Diagnostics start with the listing's, already added.
+        run.Own.AddRange(read.Diagnostics.Skip(listing.Diagnostics.Count));
+        run.Inputs = run.Inputs with { Results = [.. read.Files.Select(ResultInput).OrderBy(file => file.Path, StringComparer.Ordinal)] };
+        if (read.HasErrors)
+            return (null, true);
+
+        // "Results: none." (Spec 034 §6.1): rules that need results skip with XPD029.
+        if (read.Inputs.Count == 0)
+            return (null, false);
+
+        RunAssembly assembly = clock.Run(CheckStages.Import, () => RunAssembler.Assemble(read.Inputs));
+        run.Own.AddRange(assembly.Diagnostics);
+        return (assembly.Run, false);
+    }
+
+    // Spec 012 §9: every test file of the working tree, each scanner over its languages. A throw is a
+    // bug (§6.2); the expected problems are XPD027.
+    private FingerprintLookup ScanIdentities(Run run, string root, ClassificationOptions classification, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<IIdentityScanner> scanners = _cli.Results.Scanners;
+        HashSet<string> languages = new(scanners.SelectMany(scanner => scanner.Languages), StringComparer.Ordinal);
+        TestFileListing files = TestFiles.List(_gitRunner, root, classification, languages, cancellationToken);
+
+        List<IdentityScanEntry> entries = [];
+        List<string> unparsed = [];
+        foreach (IIdentityScanner scanner in scanners)
+        {
+            SourceFile[] own = [.. files.Files.Where(file => scanner.Languages.Contains(FileClassifier.LanguageOf(file.Path), StringComparer.Ordinal))];
+            if (own.Length == 0)
+                continue;
+
+            IdentityScan scan = scanner.Scan(own, cancellationToken);
+            entries.AddRange(scan.Entries);
+            unparsed.AddRange(scan.Unparsed);
+        }
+
+        if (TestFiles.IncompleteDiagnostic(files.Skipped, unparsed) is { } incomplete)
+            run.Own.Add(incomplete);
+
+        return FingerprintLookup.From(entries.Select(entry => (entry.RunName, entry.Entry)));
+    }
+
+    // Spec 007 §3.2: repo-relative, or only the file name for a file outside the repository.
+    private static ResultFileInput ResultInput(ResultFile file) => new(
+        Path.IsPathRooted(file.Path) ? Path.GetFileName(file.Path) : file.Path,
+        file.Format switch
+        {
+            EvidenceFormat.JUnit => ResultFormats.JUnit,
+            EvidenceFormat.Trx => ResultFormats.Trx,
+            EvidenceFormat.XpingSession => ResultFormats.XpingSession,
+            _ => throw new ArgumentOutOfRangeException(nameof(file), file.Format, "No importer reads this format."),
+        },
+        file.State == Xping.Evidence.Results.ResultFileState.Failed ? Xping.Core.Results.ResultFileState.Failed : Xping.Core.Results.ResultFileState.Imported,
+        file.Sessions,
+        file.Executions);
 
     private static CheckInputs FromContext(ProviderContext? context)
     {
