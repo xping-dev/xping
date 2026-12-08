@@ -501,10 +501,29 @@ So `FU-006-0001` then: measures the split between run files and shards in the re
 **FU-006-0001: partly done in Spec 026 phase 3, not closed.**
 
 - Done: fold markers (§6.4) let `check` read `state.json`, its shards and the pending runs in one batch, so a read is a tip fetch plus one blob fetch: two requests, not three (GitLab's lever). The settle time is 6 h, not 24 h (§7.6 step 2), so a daily compaction leaves about one day of pending runs, not two (GitHub's lever).
-- Not measured: the split. The generator now reports the repacked repository's bytes by run files, shards, `state.json`, trees and commits, but `TheFullSizeEstimate` (~1.5 h) wasn't rerun in this phase, so this section has no split yet and nothing was shrunk on its evidence. Run files stay 583 KB each and the default window stays 100.
+- Measured since (below): the split. Nothing was shrunk in phase 3: run files stay 583 KB each and the default window stays 100.
 - Not verified: `check`'s p95 under 3 s. The two changes above cut one request and about half the pending-run bytes, but only a remeasure on the real providers (Spec 010 S1) can show the share is met. Until it is, the 5.5–7.3 s above stands.
 
-The follow-up stays open, with no target spec or phase, for the split, the shrink it points to, and the remeasure (a person with provider access runs Spec 010 S1 again). It must close before the history schema becomes a public contract at first release.
+**The split (FU-006-0001, 2026-12-08).** `TheFullSizeEstimate` rerun on the format of Spec 026 phase 3 (fold markers, 6 h settle time), Apple M5 Pro, git 2.50.1, .NET 10: 2 h 23 min (6 799 s generation, 6 159 s of it compaction; the machine was shared with other builds, so times are slower than on 2026-12-01). The same scenario as above.
+
+| Measure | 2026-12-08 | 2026-12-01 |
+|---|---|---|
+| Run files written | 7 830, 4 566 MB plain, 583 KB each | the same |
+| Run files on the branch at the end | 1 950 (30 pending), ~1 137 MB plain | the same |
+| Entries | 15 000, 52.2 MB plain in shards, 3.5 KB each | the same |
+| Fetch `--depth=1`: shards and `state.json` / run files (each packed alone) | 120.9 MB: 8.9 MB / 111.9 MB | 120.7 MB: 8.9 / 111.7 MB |
+| Blobs `check` reads (`state.json`, 20 declarations' shards, 30 pending runs) | 2.5 MB packed, 21.8 MB plain; 2.6 MB with the blobless fetch | the same |
+| Load 20 declarations and pending runs / all shards and pending runs | 1 585 ms / 9 773 ms | 1 360 / 8 533 ms |
+| **Repository after `git repack -a -d -f --window=250 --depth=50`, one year** | **1 001.9 MB** | ≤ 2 753 MB (fast-import's packing); 1 002 MB in Spec 010 §11.5 |
+| … **shards** | **537.6 MB** (54 %) | |
+| … **run files** | **448.9 MB** (45 %) | |
+| … `state.json` / trees / commits / other files | 0.5 / 13.3 / 1.6 / 0.0 MB | |
+
+- **Shards dominate the year, run files come close.** Shards are 8.9 MB packed at any one time, but every daily compaction rewrites nearly all 256 of them, and the year keeps all 260 versions. Both parts grow by about the same thing: every test result of the year, once as a run-file line and once as a window sample. Over 39.2 M test results (7 830 runs × 5 000 tests), that is about 13.7 bytes per sample in shards and 11.5 bytes per line in run files after delta compression.
+- **Pending runs with the 6 h settle time.** The generator compacts at 02:00 and its jobs start 07:00–16:00. At 6 h every run of a day is folded by the next night's compaction, so `check` reads at most one day of pending runs, 30 files, at its worst point (just before compaction). At 24 h a day's runs waited one more night, up to 60 files, which is what Spec 010's M4 read. The tip here is a Monday with its 30 runs pending, the same count under either settle time, so the bytes above (2.5 MB packed for 30 runs and 20 shards) are also the worst point at 6 h. Spec 010 S1 measured 3.4 MB packed for 60 runs on GitHub.
+- The loading times are slower than on 2026-12-01 because the machine was busy. The format `HistoryView` loads didn't change in phase 3, beyond one batch instead of two.
+
+The follow-up stays open, with no target spec or phase, for the shrink the split points to, and the remeasure (a person with provider access runs Spec 010 S1 again). It must close before the history schema becomes a public contract at first release.
 
 ## 13. Decisions
 
