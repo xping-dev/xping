@@ -42,7 +42,10 @@ public sealed record TestSession
     /// <summary>Where the session came from in CI. Absent for local runs.</summary>
     public RunContext? Run { get; init; }
 
-    /// <summary>The environment the run belongs to. Absent only in files the SDK wrote outside CI.</summary>
+    /// <summary>
+    /// The environment the run belongs to. Every importer sets it, and the SDK always writes it,
+    /// host-only outside CI (Spec 061 §4). Optional for other producers.
+    /// </summary>
     public SessionEnvironment? Environment { get; init; }
 
     /// <summary>The executions, one per attempt of each test. May be empty.</summary>

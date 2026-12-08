@@ -230,7 +230,7 @@ internal static class LocalStorePathResolver
     /// <summary>
     /// Returns whether a store can actually be created and written at the given path.
     /// </summary>
-    private static bool IsWritable(string storeRoot)
+    internal static bool IsWritable(string storeRoot)
     {
         try
         {

@@ -48,6 +48,23 @@ public sealed class SessionImporterTests : IDisposable
             SessionDocument.Write(session, indented: true) + "\n");
     }
 
+    /// <summary>
+    /// Writes each SDK sample's expected session beside it. Run by hand after the SDK fixtures are
+    /// written again (Spec 061 §10), and review the diff.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public async Task RegenerateSdkSessions()
+    {
+        foreach (string name in SessionSamples.Cases())
+        {
+            TestSession session = await SessionAsync(SessionSamples.InputOf(name));
+            await File.WriteAllTextAsync(
+                SessionSamples.ExpectedOf(name),
+                SessionDocument.Write(session, indented: true) + "\n",
+                TestContext.Current.CancellationToken);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Cases))]
     public async Task EveryExpectedSdkSessionMatchesTheSchema(string name)
@@ -168,18 +185,21 @@ public sealed class SessionImporterTests : IDisposable
     {
         TestSession session = await SessionAsync(SessionSamples.InputOf("parameterized"));
 
-        // The display name would parse to 1.5,"EUR"; the SDK's own case ID stays.
+        // The display name would parse to 1.5d,"EUR"; the SDK's own case ID, from the real arguments, stays.
         TestIdentity prices = session.Executions[0].Identity;
-        Assert.Equal("Prices(amount: 1.5, currency: \"EUR\")", prices.DisplayName);
-        Assert.Equal("row-1", prices.CaseId);
+        Assert.Equal("Prices(1.5d,\"EUR\")", prices.DisplayName);
+        Assert.Equal("1.5,\"EUR\"", prices.CaseId);
         Assert.Equal(CaseIdSource.Producer, prices.CaseIdSource);
-        Assert.Equal("fp:cart-prices#row-1", prices.Key);
+        Assert.Equal("fqn:Shop.Tests.PriceTests.Prices#1.5,\"EUR\"", prices.Key);
 
-        // A displayName case ID the SDK wrote is kept too, though the builder would give "currency: \"EUR\"" no ID.
-        TestIdentity completes = session.Executions[2].Identity;
-        Assert.Equal("\"EUR\"", completes.CaseId);
-        Assert.Equal(CaseIdSource.DisplayName, completes.CaseIdSource);
-        Assert.Equal("fqn:Shop.Tests.CheckoutTests.Completes#\"EUR\"", completes.Key);
+        // A displayName case ID the SDK wrote (an xUnit v2 row it could not pre-enumerate) is kept too,
+        // though the builder would read xUnit's "Customer { Id = 7, Name = \"Ann\" }" differently.
+        TestSession xunit = await SessionAsync(RepositoryPaths.Combine("samples", "identity", "xunit-v2", "sdk.json"));
+        TestIdentity customer = xunit.Executions.Select(e => e.Identity)
+            .Single(i => i.DisplayName == "Acme.Shop.Tests.ParamTests.Customers(value: Customer { Id = 7, Name = \"Ann\" })");
+        Assert.Equal("Customer{Id=7,Name=\"Ann\"}", customer.CaseId);
+        Assert.Equal(CaseIdSource.DisplayName, customer.CaseIdSource);
+        Assert.Equal("fqn:Acme.Shop.Tests.ParamTests.Customers#Customer{Id=7,Name=\"Ann\"}", customer.Key);
     }
 
     [Fact]
@@ -190,13 +210,13 @@ public sealed class SessionImporterTests : IDisposable
         TestSession session = await SessionAsync(SessionSamples.InputOf("retry"), context);
 
         TestExecution failed = session.Executions[0];
-        Assert.Equal("00000000c0ffee00", failed.Failure!.Signature!.Hash);
+        Assert.Equal("501a90dea60f65c3", failed.Failure!.Signature!.Hash);
         Assert.Equal("fp:orders-ship", failed.Identity.Key);
         Assert.Equal(
             [(1, AttemptOrigin.Initial), (2, AttemptOrigin.FrameworkRetry)],
             session.Executions.Select(e => (e.Attempt.Number, e.Attempt.Origin)));
 
-        // Two tests printing alike stay indistinct, as the SDK resolved them; no XPD006.
+        // One generic test run per type argument stays indistinct, as the SDK resolved them; no XPD006.
         ImportResult indistinct = await SessionSamples.ImportAsync(SessionSamples.InputOf("indistinct"));
         Assert.All(indistinct.Sessions[0].Executions, e => Assert.Equal(true, e.Identity.Indistinct));
         Assert.DoesNotContain(indistinct.Diagnostics, d => d.Code == DiagnosticCodes.CaseIdUnsafe);
@@ -214,7 +234,7 @@ public sealed class SessionImporterTests : IDisposable
         ImportResult result = await SessionSamples.ImportAsync(SessionSamples.InputOf("keys"), SessionSamples.Context() with { Fingerprints = lookup });
 
         Assert.Equal(
-            ["fp:cart-adds-item", "fp:cart-removes@Shop.Tests.SqlCartTests", "fqn:Shop.Tests.CartTests.Empties"],
+            ["fp:cart-adds-item", "fqn:Shop.Tests.CartTests.Empties", "fp:cart-removes@Shop.Tests.SqlCartTests"],
             result.Sessions[0].Executions.Select(e => e.Identity.Key));
         Assert.Contains(result.Diagnostics, d => d.Code == DiagnosticCodes.TestsWithoutFingerprint);
     }
@@ -224,30 +244,31 @@ public sealed class SessionImporterTests : IDisposable
     {
         TestSession session = await SessionAsync(SessionSamples.InputOf("ci"), CiContext("999", 4));
 
-        Assert.Equal(new Guid("5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d05"), session.SessionId);
+        Assert.Equal(new Guid("d639696b-91c2-4751-9d10-4dea543ed48e"), session.SessionId);
     }
 
     [Fact]
     public async Task TheFilesEnvironmentWinsAndTheContextsRunIsStamped()
     {
         // The same run, a later attempt: the file's attempt and environment are kept.
-        TestSession same = await SessionAsync(SessionSamples.InputOf("ci"), CiContext("12345678901", 2));
-        Assert.Equal("12345678901", same.Run!.RunId);
+        TestSession same = await SessionAsync(SessionSamples.InputOf("ci"), CiContext("9876543710", 2));
+        Assert.Equal("9876543710", same.Run!.RunId);
         Assert.Equal(1, same.Run.RunAttempt);
         Assert.Equal("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", same.Run.CommitSha);
-        Assert.Equal("acme/shop", same.Run.Repository);
-        Assert.Equal("windows-x64/test[net9.0]", same.Environment!.Key);
-        Assert.Equal("GitHub Actions 3", same.Environment.Runner!.Name);
+        Assert.Equal("linux-x64/image:ubuntu24/job:ci.yml:test", same.Environment!.Key);
+        Assert.Equal("runner", same.Environment.Runner!.Name);
 
         // Another run: the context's run whole, attempt included; the file's environment still wins.
         TestSession other = await SessionAsync(SessionSamples.InputOf("ci"), CiContext("999", 4));
         Assert.Equal("999", other.Run!.RunId);
         Assert.Equal(4, other.Run.RunAttempt);
-        Assert.Equal("windows-x64/test[net9.0]", other.Environment!.Key);
+        Assert.Equal("linux-x64/image:ubuntu24/job:ci.yml:test", other.Environment!.Key);
 
-        // A local file has neither: it takes the context's.
+        // A local file has no run: it takes the context's. Its host-only key has no job, so in CI the
+        // context's environment replaces it (Spec 024 §7.1).
         TestSession local = await SessionAsync(SessionSamples.InputOf("local"), CiContext("999", 4));
         Assert.Equal("999", local.Run!.RunId);
+        Assert.Equal("macos-arm64", (await SessionAsync(SessionSamples.InputOf("local"))).Environment!.Key);
         Assert.Equal("linux-x64/test", local.Environment!.Key);
     }
 

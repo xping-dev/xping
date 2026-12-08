@@ -37,6 +37,10 @@ public sealed class JsonSessionStoreTests : IDisposable
         }
     }
 
+    // Tests that keep the default retention go through the public store; those that set options
+    // construct the internal one.
+    private LocalSessionStore OpenStore() => LocalSessionStore.Open(NullLogger.Instance, storePath: _root);
+
     private JsonSessionStore CreateStore(LocalStoreOptions? options = null) =>
         new(options ?? new LocalStoreOptions(), NullLogger.Instance, storePath: _root);
 
@@ -125,7 +129,7 @@ public sealed class JsonSessionStoreTests : IDisposable
         string bin = Path.Combine(repo, "tests", "MyTests", "bin", "Release", "net10.0");
         Directory.CreateDirectory(bin);
 
-        var store = new JsonSessionStore(new LocalStoreOptions(), NullLogger.Instance, startDirectory: bin, storePath: ".xping-ci");
+        var store = LocalSessionStore.Open(NullLogger.Instance, startDirectory: bin, storePath: ".xping-ci");
 
         Assert.Equal(Path.Combine(repo, ".xping-ci"), store.StorePath);
     }
@@ -139,7 +143,7 @@ public sealed class JsonSessionStoreTests : IDisposable
         string repo = Path.Combine(_root, "repo");
         Directory.CreateDirectory(Path.Combine(repo, ".git"));
         string fixture = Path.Combine(_root, "fixture");
-        var store = new JsonSessionStore(new LocalStoreOptions(), NullLogger.Instance, startDirectory: repo);
+        var store = LocalSessionStore.Open(NullLogger.Instance, startDirectory: repo);
 
         System.Environment.SetEnvironmentVariable(LocalSessionStore.StoreVariable, fixture);
         try
@@ -159,7 +163,7 @@ public sealed class JsonSessionStoreTests : IDisposable
     [Fact]
     public void AWrittenSessionReadsBackWhole()
     {
-        JsonSessionStore store = CreateStore();
+        LocalSessionStore store = OpenStore();
         TestSession written = BuildSession(new DateTime(2026, 8, 1, 9, 0, 0, DateTimeKind.Utc));
 
         Assert.True(store.Write(written));
@@ -206,7 +210,7 @@ public sealed class JsonSessionStoreTests : IDisposable
     {
         // Three test projects sharing one store must each keep their own history: a store-wide count
         // of 50 would leave each with a third of it.
-        JsonSessionStore store = CreateStore();
+        LocalSessionStore store = OpenStore();
         var baseTime = DateTime.UtcNow.AddHours(-6);
         string[] assemblies = ["Alpha.Tests", "Beta.Tests", "Gamma.Tests"];
 
@@ -280,7 +284,7 @@ public sealed class JsonSessionStoreTests : IDisposable
     [Fact]
     public void RetentionDeletesATempFileAKilledWriteLeftBehind()
     {
-        JsonSessionStore store = CreateStore();
+        LocalSessionStore store = OpenStore();
 
         store.Write(BuildSession(DateTime.UtcNow.AddHours(-2)));
         string orphan = Assert.Single(Directory.GetFiles(SessionsDirectory)) + ".tmp";
@@ -296,7 +300,7 @@ public sealed class JsonSessionStoreTests : IDisposable
     [Fact]
     public void AWriteThatFailsRemovesItsTempFile()
     {
-        JsonSessionStore store = CreateStore();
+        LocalSessionStore store = OpenStore();
         TestSession session = BuildSession(DateTime.UtcNow.AddHours(-1));
         store.Write(BuildSession(DateTime.UtcNow.AddHours(-2)));
 
@@ -330,7 +334,7 @@ public sealed class JsonSessionStoreTests : IDisposable
     [Fact]
     public void RetentionLeavesATempFileThatMayStillBeAnotherHostsWriteInProgress()
     {
-        JsonSessionStore store = CreateStore();
+        LocalSessionStore store = OpenStore();
 
         store.Write(BuildSession(DateTime.UtcNow.AddHours(-2)));
         string pending = Assert.Single(Directory.GetFiles(SessionsDirectory)) + ".tmp";
@@ -414,7 +418,7 @@ public sealed class JsonSessionStoreTests : IDisposable
     [Fact]
     public void WriteNamesTheFileAfterTheAssembliesItsExecutionsCover()
     {
-        JsonSessionStore store = CreateStore();
+        LocalSessionStore store = OpenStore();
 
         store.Write(BuildMixedSession(
             new DateTime(2026, 8, 1, 9, 0, 0, DateTimeKind.Utc), ("Beta.Tests", 1), ("Alpha.Tests", 1)));

@@ -33,10 +33,23 @@ public sealed record IdentityCase(
     string? Edge,
     CaseSource Source,
     CaseExpectation Expected,
-    IReadOnlyList<CaseReports> Reports)
+    IReadOnlyList<CaseReports> Reports,
+    IReadOnlyList<SdkReport>? SdkReports)
 {
     public override string ToString() => Framework + ": " + Name;
 }
+
+/// <summary>
+/// One execution of the case in a session the SDK wrote (Spec 061 §10), named as Spec 002 §4.2 names
+/// an execution: its declaring name, the class it ran on when that differs, and its case ID.
+/// </summary>
+public sealed record SdkReport(string File, string FullyQualifiedName, string? ConcreteClass, string? CaseId)
+{
+    public override string ToString() => File + ": " + (ConcreteClass ?? FullyQualifiedName) + (CaseId is null ? "" : "#" + CaseId);
+}
+
+/// <summary>A session file the SDK wrote, listed in <c>cases.json</c>.</summary>
+public sealed record SdkFile(string Writer);
 
 /// <summary>A report file listed in <c>cases.json</c>.</summary>
 public sealed record ReportFile(string Writer, string Escaping, string Culture);
@@ -51,11 +64,14 @@ internal static class IdentitySamples
 
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    private static readonly Lazy<(IReadOnlyDictionary<string, ReportFile> Files, IReadOnlyList<IdentityCase> Cases)> Table = new(Load);
+    private static readonly Lazy<(IReadOnlyDictionary<string, ReportFile> Files, IReadOnlyDictionary<string, SdkFile> SdkFiles, IReadOnlyList<IdentityCase> Cases)> Table = new(Load);
 
     public static IReadOnlyDictionary<string, ReportFile> Files => Table.Value.Files;
 
     public static IReadOnlyList<IdentityCase> Cases => Table.Value.Cases;
+
+    /// <summary>The SDK's session files (Spec 061 §10); never in <see cref="Files"/>, which are reports.</summary>
+    public static IReadOnlyDictionary<string, SdkFile> SdkFiles => Table.Value.SdkFiles;
 
     /// <summary>Every record of one report file, in file order.</summary>
     public static IReadOnlyList<ReportRecord> Records(string file)
@@ -125,12 +141,13 @@ internal static class IdentitySamples
         return (claimed, missing, [.. unclaimed.Values.SelectMany(r => r)]);
     }
 
-    private static (IReadOnlyDictionary<string, ReportFile>, IReadOnlyList<IdentityCase>) Load()
+    private static (IReadOnlyDictionary<string, ReportFile>, IReadOnlyDictionary<string, SdkFile>, IReadOnlyList<IdentityCase>) Load()
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllText(Path.Combine(Directory, "cases.json")));
         JsonElement root = document.RootElement;
         return (
             root.GetProperty("reports").Deserialize<Dictionary<string, ReportFile>>(Options)!,
+            root.GetProperty("sdkFiles").Deserialize<Dictionary<string, SdkFile>>(Options)!,
             root.GetProperty("cases").Deserialize<List<IdentityCase>>(Options)!);
     }
 }
