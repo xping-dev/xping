@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Core.Git;
+using Xping.History.Git;
 using Xping.History.Stores;
 using Xping.History.Verification;
 
@@ -22,31 +24,31 @@ internal interface IHistoryVerifier
     /// <param name="now">The pipeline's clock, so a fixed test clock reaches Spec 084 §4.3 step 2.</param>
     /// <param name="cancellationToken">Cancels the fetch and the walk.</param>
     /// <returns>The report; null when the ref is gone.</returns>
-    /// <exception cref="Xping.History.Git.HistoryStoreException">The full fetch failed.</exception>
+    /// <exception cref="HistoryStoreException">The full fetch, or a read of the clone, failed.</exception>
     Task<HistoryVerification?> VerifyAsync(IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// Phase 1's stand-in: passes every history without fetching it. The feature branch merges into
-/// <c>main</c> only with the real one (Spec 041 §15).
+/// Spec 084's verifier over a full fetch (Spec 041 §4.5): every commit of the ref into a fresh bare
+/// repo, then <see cref="HistoryVerifier"/> up to the snapshot's commit, not the clone's tip.
 /// </summary>
-// TODO(spec 041): phase 2 replaces this with Spec 084's HistoryVerifier over FetchFullAsync (§4.5, §8).
-internal sealed class UnverifiedHistoryVerifier : IHistoryVerifier
+/// <param name="git">Runs the clone's reads.</param>
+internal sealed class FullFetchHistoryVerifier(GitRunner git) : IHistoryVerifier
 {
-    /// <summary>The one instance.</summary>
-    public static UnverifiedHistoryVerifier Instance { get; } = new();
-
     /// <inheritdoc/>
-    public Task<HistoryVerification?> VerifyAsync(
+    /// <exception cref="InvalidOperationException"><paramref name="store"/> isn't a git store: only it fetches the whole ref.</exception>
+    public async Task<HistoryVerification?> VerifyAsync(
         IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(upTo);
-        return Task.FromResult<HistoryVerification?>(Passed(upTo.Version));
-    }
+        if (store is not GitHistoryStore gitStore)
+            throw new InvalidOperationException("compact needs a git history store: only it fetches the whole ref.");
 
-    /// <summary>A passing report for <paramref name="commit"/>.</summary>
-    /// <param name="commit">The verified commit.</param>
-    /// <returns>The report.</returns>
-    public static HistoryVerification Passed(string commit) =>
-        new(Passed: true, NewerMajor: false, commit, LastGood: null, Commits: 0, Compactions: 0, Rebuilt: 0, Files: 0, [], [], []);
+        // The clone belongs to the store, which deletes it when compact disposes the store.
+        if (await gitStore.FetchFullAsync(cancellationToken).ConfigureAwait(false) is not { } clone)
+            return null;
+
+        GitHistoryLog log = new(git, clone);
+        return await HistoryVerifier.VerifyAsync(log, clone.Tip, upTo.Version, now, cancellationToken).ConfigureAwait(false);
+    }
 }

@@ -233,7 +233,7 @@ internal interface IHistoryVerifier
 }
 ```
 
-`HistoryVerification` is Spec 084 §11's (`Xping.History/Verification`): `Passed`, `NewerMajor` (a file of a newer major; `compact` then says "upgrade", §4.5), `Diagnostics` and the report. The real `IHistoryVerifier` runs `HistoryVerifier.VerifyAsync(new GitHistoryLog(git, clone), clone.Tip, upTo.Version, now, ct)`; exit 4 is `ExitCodes.HistoryVerificationFailed`.
+`HistoryVerification` is Spec 084 §11's (`Xping.History/Verification`): `Passed`, `NewerMajor` (a file of a newer major; `compact` then says "upgrade", §4.5), `Diagnostics` and the report. The real `IHistoryVerifier`, `FullFetchHistoryVerifier(GitRunner)`, runs `HistoryVerifier.VerifyAsync(new GitHistoryLog(git, clone), clone.Tip, upTo.Version, now, ct)`; exit 4 is `ExitCodes.HistoryVerificationFailed`.
 
 ```csharp
 // Xping.Cli/Pipeline: Spec 040's shared parts, moved out of RecordRefusals and RecordPipeline §4.2.
@@ -322,7 +322,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store; a fake verifier that waits until both have opened their snapshots forces the race: one commit, both exit 0, the loser prints the conflict line).
 - `ADryRunWritesNothing` (same stdout as a real run with "Would", the remote's tip unchanged).
 - `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaFailsVerification` **(real verifier)** (XPD061, exit 4).
-- **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged).
+- **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged) / `AVerifiedHistoryCompacts` (an untampered history with an earlier compaction passes and folds).
 - `VerificationStopsAtTheSnapshot` (a recording fake verifier gets the snapshot; a run appended after it is outside it) / `VerificationRunsWhenThePlanIsEmpty`.
 - `AnInvalidRunFileBlocksTheCompaction` **(real verifier)** (XPD061, the tip unchanged) / `ThePlanGuardsAnInvalidRunFile` (fake verifier passing: the plan's XPD013 warning, the file still on the tip, the rest folded) / `ThePlanGuardsADamagedState` (fake verifier passing, invalid `state.json`: XPD056, exit 2).
 - `ARefDeletedDuringTheRunIsXPD061` (fake verifier returns `null`) / `AFailedFullFetchIsXPD061AndExit2` / `ANewerRunFileSaysUpgrade` **(real verifier)** (a run file of major 2: XPD014, XPD056, exit 2, no XPD061).
@@ -394,7 +394,7 @@ Built on `feat/spec-041-compact` off `main`, one branch per phase (`phase/spec-0
 | 1. Compact | `1-compact` | §3, §4 with a passing `IHistoryVerifier`, §5–§8 except the Spec 084 verifier, `WriteGate` and `WriteRefusals`, XPD056 rename, the docs, `samples/compact/`. | All but the real-verifier tests. | — (Spec 026 phase 2, Spec 040 merged into `main`) |
 | 2. Verify | `2-verify` | §4.5 with Spec 084's verifier, XPD061, §6.2. | The real-verifier tests. | 1 (Spec 084) |
 
-The feature branch merges into `main` only after phase 2: `compact` never ships without verification. Phase 1's `CompactPipeline.Create` wires `UnverifiedHistoryVerifier`, a stand-in that passes without fetching (a `TODO(spec 041)`); phase 2 replaces it.
+The feature branch merges into `main` only after phase 2: `compact` never ships without verification. Phase 1's `CompactPipeline.Create` wires `UnverifiedHistoryVerifier`, a stand-in that passes without fetching (a `TODO(spec 041)`); phase 2 replaces it with `FullFetchHistoryVerifier` (§8) and deletes the stand-in.
 
 Waiting for other specs, as `TODO(spec)` markers (Specs 083 and 087 are not built when phase 1 is):
 

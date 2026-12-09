@@ -281,6 +281,23 @@ internal sealed class HistoryBranch : IDisposable
         seed.Run("push", "-q", "--force", Url.AbsoluteUri, $"HEAD:refs/heads/{CheckHarness.HistoryRef}");
     }
 
+    /// <summary>A commit on the tip made by hand, as someone with the writer credential could push it.</summary>
+    /// <returns>The pushed commit.</returns>
+    public string PushEdits(params (string Path, string Text)[] files) => PushCommit(work => work.Commit("edit", files));
+
+    /// <summary>A commit on the tip made by hand; <paramref name="change"/> makes exactly one commit.</summary>
+    /// <returns>The pushed commit.</returns>
+    public string PushCommit(Action<TempGitRepo> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        using TempGitRepo work = TempGitRepo.Init();
+        work.Run("fetch", "-q", Url.AbsoluteUri, $"refs/heads/{CheckHarness.HistoryRef}:refs/heads/edit");
+        work.Run("checkout", "-q", "edit");
+        change(work);
+        work.Run("push", "-q", Url.AbsoluteUri, $"edit:refs/heads/{CheckHarness.HistoryRef}");
+        return work.Head();
+    }
+
     public void Dispose() => _folder.Dispose();
 
     private static void Run(string directory, params string[] args)

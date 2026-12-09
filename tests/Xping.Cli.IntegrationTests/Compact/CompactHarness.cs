@@ -233,8 +233,12 @@ internal sealed class FakeVerifier(Func<IHistorySnapshot, Task<HistoryVerificati
         IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken cancellationToken)
     {
         Calls.Add(upTo);
-        return verify is null ? UnverifiedHistoryVerifier.Passed(upTo.Version) : await verify(upTo);
+        return verify is null ? Passed(upTo.Version) : await verify(upTo);
     }
+
+    /// <summary>A passing report for <paramref name="commit"/>.</summary>
+    public static HistoryVerification Passed(string commit) =>
+        new(Passed: true, NewerMajor: false, commit, LastGood: null, Commits: 0, Compactions: 0, Rebuilt: 0, Files: 0, [], [], []);
 }
 
 /// <summary>

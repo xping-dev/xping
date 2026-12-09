@@ -81,7 +81,7 @@ internal sealed partial class CompactPipeline
         ArgumentNullException.ThrowIfNull(cli);
         GitRunner git = new();
         return new CompactPipeline(
-            cli, new ProviderStage(cli), git, new GitChangeSource(git), cli.History, UnverifiedHistoryVerifier.Instance, cli.Time);
+            cli, new ProviderStage(cli), git, new GitChangeSource(git), cli.History, new FullFetchHistoryVerifier(git), cli.Time);
     }
 
     /// <summary>Every diagnostic raised so far, in order, as printed.</summary>
