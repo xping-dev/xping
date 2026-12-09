@@ -1,0 +1,156 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_09bdb5d25878306d",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_2064d65a23f6089e",
+      "ruleId": "XP009",
+      "slug": "expectation-changed",
+      "title": "Expected value changed",
+      "category": "review",
+      "level": "info",
+      "message": "Expected value on `fee` changed from `42.5` to `40` with no change to `FeeCalculator`. Was the old value wrong?",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 34
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 17,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 16,
+            "column": 9,
+            "endLine": 16,
+            "endColumn": 34
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "expectedChanged",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "newExpected": "40",
+            "newLine": 16,
+            "newMatcher": "xunit:Assert.Equal",
+            "newText": "Assert.Equal(40.00m, fee)",
+            "oldExpected": "42.5",
+            "oldLine": 16,
+            "oldMatcher": "xunit:Assert.Equal",
+            "oldText": "Assert.Equal(42.50m, fee)",
+            "root": "fee"
+          },
+          "text": "Expected value on `fee` changed from `42.5` to `40`."
+        },
+        {
+          "kind": "classUnderTest",
+          "source": "diff",
+          "data": {
+            "changed": false,
+            "classUnderTest": "FeeCalculator"
+          },
+          "text": "Class under test `FeeCalculator` didn't change."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}
