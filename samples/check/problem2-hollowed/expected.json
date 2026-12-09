@@ -1,0 +1,426 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "ci",
+  "outcome": "block",
+  "exitCode": 1,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/billing",
+    "event": "pullRequest",
+    "run": {
+      "id": "5120",
+      "attempt": 1
+    },
+    "pullRequest": {
+      "number": 88,
+      "baseBranch": "main",
+      "headBranch": "agent/fix-fee-tests"
+    },
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "agent/fix-fee-tests"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": [],
+    "history": {
+      "state": "available",
+      "ref": "xping-history",
+      "runs": 40
+    }
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_4343f5bc4ae55a43",
+      "ruleId": "XP001",
+      "slug": "assertion-removed",
+      "title": "Assertion removed or weakened",
+      "category": "weakening",
+      "level": "block",
+      "message": "3 assertions removed: `Assert.Equal(8.93m, breakdown.Tax)` and 2 more.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 19,
+            "column": 9,
+            "endLine": 19,
+            "endColumn": 43
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 20,
+            "column": 9,
+            "endLine": 20,
+            "endColumn": 46
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 21,
+            "column": 9,
+            "endLine": 21,
+            "endColumn": 48
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "assertionCount",
+          "source": "diff",
+          "data": {
+            "newCount": 1,
+            "newSwallowed": 0,
+            "newTrivial": 0,
+            "oldCount": 4
+          },
+          "text": "Assertions that can fail: 4 before, 1 now."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 19,
+            "root": "breakdown.Tax",
+            "text": "Assert.Equal(8.93m, breakdown.Tax)"
+          },
+          "text": "Removed: `Assert.Equal(8.93m, breakdown.Tax)` (line 19)."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 20,
+            "root": "breakdown.Total",
+            "text": "Assert.Equal(51.43m, breakdown.Total)"
+          },
+          "text": "Removed: `Assert.Equal(51.43m, breakdown.Total)` (line 20)."
+        },
+        {
+          "kind": "assertionRemoved",
+          "source": "diff",
+          "data": {
+            "aspect": "value",
+            "level": "exact",
+            "matcher": "xunit:Assert.Equal",
+            "oldLine": 21,
+            "root": "breakdown.Currency",
+            "text": "Assert.Equal(\"EUR\", breakdown.Currency)"
+          },
+          "text": "Removed: `Assert.Equal(\"EUR\", breakdown.Currency)` (line 21)."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_31f4bae8560c19cc",
+      "ruleId": "XP003",
+      "slug": "test-skipped",
+      "title": "Test skipped, disabled or deleted",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Test skipped as flaky, but 0 failures in 40 runs on `main`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 6,
+            "endLine": 21,
+            "endColumn": 26
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 29,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "testSkipped",
+          "source": "diff",
+          "data": {
+            "change": "added",
+            "conditional": false,
+            "how": "attribute",
+            "newLine": 21,
+            "reason": "flaky",
+            "scope": "test"
+          },
+          "text": "Skip added by an attribute: `flaky`."
+        },
+        {
+          "kind": "flakinessClaim",
+          "source": "diff",
+          "data": {
+            "excerpt": "flaky",
+            "from": "skipReason",
+            "keyword": "flaky",
+            "namesTest": false,
+            "targeted": false
+          },
+          "text": "The skip reason says flaky: `flaky`."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64/test",
+            "finalFailures": 0,
+            "firstAttemptFailures": 0,
+            "flakyRuns": 0,
+            "rate": 0.0,
+            "rateHigh": 0.08762453925039232,
+            "rateLow": 0.0,
+            "runs": 40,
+            "runsSinceLastFailure": 40,
+            "test": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
+          },
+          "text": "0 failures in 40 runs on `main`."
+        },
+        {
+          "kind": "flakinessVerdict",
+          "source": "verdict",
+          "data": {
+            "environmentKey": "linux-x64/test",
+            "firstAttemptFailures": 0,
+            "runs": 40,
+            "verdict": "notFlaky"
+          },
+          "text": "History doesn't back the claim: 0 failures in 40 runs on `main`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "medium",
+        "runs": 40
+      }
+    },
+    {
+      "id": "xf_05c584e5796f5ef0",
+      "ruleId": "XP004",
+      "slug": "sut-mocked",
+      "title": "Class under test mocked",
+      "category": "weakening",
+      "level": "block",
+      "message": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`, and the test asserts the mock's own return.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 52
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "base",
+          "span": {
+            "line": 12,
+            "column": 26,
+            "endLine": 12,
+            "endColumn": 61
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "mockReplacedReal",
+          "source": "diff",
+          "data": {
+            "library": "moq",
+            "mockText": "new Mock<IFeeCalculator>()",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 12,
+            "oldLine": 12,
+            "oldVariable": "calculator",
+            "partial": false,
+            "type": "FeeCalculator",
+            "via": "new"
+          },
+          "text": "Real `FeeCalculator` replaced by a mock of `IFeeCalculator`: `new Mock<IFeeCalculator>()`."
+        },
+        {
+          "kind": "mockReturnAsserted",
+          "source": "diff",
+          "data": {
+            "expectsSetupReturn": true,
+            "library": "moq",
+            "member": "Calculate",
+            "mockType": "IFeeCalculator",
+            "mockVariable": "calculator",
+            "newLine": 18,
+            "returns": "42.5",
+            "root": "fee",
+            "setupLine": 13,
+            "text": "Assert.Equal(42.50m, fee)"
+          },
+          "text": "`Assert.Equal(42.50m, fee)` checks `fee`, which comes from mock `calculator`, and expects what its setup returns: `42.5`."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_6a09374068a995d3",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 9,
+            "column": 5,
+            "endLine": 19,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 9
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_f29c013cd2132df5",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+        "origin": "facts",
+        "name": "Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.cs",
+          "side": "head",
+          "span": {
+            "line": 21,
+            "column": 5,
+            "endLine": 29,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 21
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

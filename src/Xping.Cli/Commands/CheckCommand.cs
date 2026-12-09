@@ -2,17 +2,14 @@
 // Copyright (c) Xping
 
 using System.CommandLine;
+using Xping.Cli.Check;
 using Xping.Cli.Hosting;
-using Xping.Core;
-using Xping.Core.Diagnostics;
-using Xping.Core.Results;
-using Xping.Providers;
+using Xping.Core.Git;
 using Xping.Reporters;
 
 namespace Xping.Cli.Commands;
 
 /// <summary><c>xping check</c>: analyse a pull/merge request, or the working tree with <c>--local</c>.</summary>
-/// <remarks>TODO(spec): diff, analyzers, evidence import, history baselines, rules, policy, side reporters (Spec 038).</remarks>
 internal static class CheckCommand
 {
     public static Command Create(CliContext context)
@@ -46,8 +43,6 @@ internal static class CheckCommand
         };
 
         var provider = CommonOptions.Provider();
-
-        // TODO(spec 038): passed to ProviderStamping.Environment and the import context once check imports evidence.
         var env = CommonOptions.Env();
 
         var command = new Command("check", "Check a pull/merge request (or the working tree with --local) for weakened tests.")
@@ -56,114 +51,25 @@ internal static class CheckCommand
         };
 
         // No --history-ref: a PR controls its own workflow and must not point its check at a branch it
-        // controls (Spec 005 §9). TODO(spec): on a PR, read the base side too (Spec 038, ConfigSides).
-        command.SetAction((parseResult, cancellationToken) => RunAsync(
-            context,
-            new Reporting(
+        // controls (Spec 005 §9).
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            // TODO(spec 039): the local path through the same pipeline.
+            if (parseResult.GetValue(local))
+                return Task.FromResult(NotImplemented.Report(context, "check --local"));
+
+            // Read first: startup ends where the command action starts (Spec 038 §4.1).
+            DateTimeOffset processStart = ProcessStart.Read(context.Time);
+            CheckOptions options = new(
+                parseResult.GetValue(baseRef),
+                parseResult.GetValue(results) ?? [],
+                parseResult.GetValue(env),
+                parseResult.GetValue(provider),
                 parseResult.GetValue(format),
                 parseResult.GetValue(output),
-                parseResult.GetValue(local) ? CheckMode.Local : CheckMode.Ci,
-                parseResult.GetValue(noComment)),
-            parseResult.GetValue(provider),
-            cancellationToken));
+                parseResult.GetValue(noComment));
+            return new CheckPipeline(context, new GitRunner(), processStart).RunAsync(options, cancellationToken);
+        });
         return command;
     }
-
-    private static async Task<int> RunAsync(
-        CliContext context, Reporting reporting, ProviderChoice providerChoice, CancellationToken cancellationToken)
-    {
-        DateTimeOffset startedAt = context.Time.GetUtcNow();
-        long started = context.Time.GetTimestamp();
-
-        // First, so the job's tokens are known to redaction before anything is written.
-        // TODO(spec): the context feeds inputs, the diff base, capabilities and XPD053 (Spec 038).
-        if (ProviderStep.TryResolve(context, providerChoice, out ProviderResolution providers) is { } providerExit)
-        {
-            return await ReportErrorAsync(
-                    context, reporting, providerExit, providers.Diagnostics, null, Timing(), cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        string? root = null;
-        RepoConfigLoad load;
-        try
-        {
-            load = RepoConfig.Load(context, ref root);
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            // The result gets the type and message, scrubbed by the builder; no stack trace (§7).
-            Diagnostic internalError = DiagnosticCodes.Create(
-                DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}");
-            try
-            {
-                await ReportErrorAsync(
-                        context, reporting, ExitCodes.InternalError, [internalError], root, Timing(), cancellationToken, writeProblems: false)
-                    .ConfigureAwait(false);
-            }
-#pragma warning disable CA1031 // Any failure to report (a closed pipe, a refused model) must not replace the bug that got here.
-            catch (Exception)
-#pragma warning restore CA1031
-            {
-                // The original exception is rethrown below; stderr and --verbose describe it, not this.
-                // A failure the reporter returns rather than throws is dropped the same way (writeProblems).
-            }
-
-            // XpingApp writes stderr's line (and the stack trace with --verbose) and exits 70, as for any command.
-            throw;
-        }
-
-        // On stderr whatever the format: with json, stdout carries only the JSON (§7).
-        RepoConfig.WriteDiagnostics(context, load.Diagnostics);
-        if (load.Config is null)
-        {
-            // The provider's XPD020 belongs in the result too: an agent reads only the JSON.
-            return await ReportErrorAsync(
-                    context, reporting, ExitCodes.InputError, [.. providers.Diagnostics, .. load.Diagnostics], root, Timing(), cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        // No result yet: exit 69 writes none (§7).
-        return NotImplemented.Report(context, "check");
-
-        // TODO(spec): the stages (Spec 038 §7.1).
-        CheckTiming Timing() => new(
-            startedAt.ToUniversalTime(),
-            (long)context.Time.GetElapsedTime(started).TotalMilliseconds,
-            []);
-    }
-
-    /// <summary>Hands an error result (§7) to the <c>--format</c> reporter.</summary>
-    /// <returns>The exit code: the result's, or <see cref="ExitCodes.InputError"/> when the output couldn't be written.</returns>
-    private static async Task<int> ReportErrorAsync(
-        CliContext context,
-        Reporting reporting,
-        int exitCode,
-        IReadOnlyList<Diagnostic> diagnostics,
-        string? root,
-        CheckTiming timing,
-        CancellationToken cancellationToken,
-        bool writeProblems = true)
-    {
-        // writeProblems false: on the way to an internal error, which XpingApp alone reports on stderr.
-        var scrubber = new MessageScrubber(
-            root ?? context.Workspace.CurrentDirectory,
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            Redaction.Snapshot());
-        CheckResult result = CheckResults.Error(
-            exitCode, reporting.Mode, CheckInputs.Empty, diagnostics, timing, ProducerInfo.Xping(XpingApp.InformationalVersion), scrubber);
-
-        // TODO(spec 038): side reporters (comment, summary) run first, so the result holds their
-        // diagnostics and the posting stage (Spec 007 §11).
-        return await ResultReporting.ReportAsync(
-                context, reporting.Format, reporting.OutputPath, result, scrubber, writeProblems, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// How the result is reported: <c>--format</c>, <c>--output</c>, the mode it records, and
-    /// <c>--no-comment</c>. TODO(spec 038): the posting stage passes <see cref="NoComment"/> to
-    /// <c>PrCommentReporter</c>.
-    /// </summary>
-    private sealed record Reporting(ReportFormat Format, string? OutputPath, CheckMode Mode, bool NoComment);
 }

@@ -21,6 +21,14 @@ internal sealed record HistorySizeScenario(
     public static HistorySizeScenario Full { get; } = new(5000, 3, 10, 100, 90, 365, 20);
 
     /// <summary>
+    /// <see cref="Full"/>, cut to 99 days: past the 90-day retention and the settle time, so the tip a
+    /// depth-1 fetch reads (shards with full windows, the retained run files, Monday's pending runs)
+    /// is the year's steady state, generated in a quarter of the time. Spec 038's CI benchmark reads
+    /// only that tip; the year itself overruns a hosted runner's job limit. Ends on a Monday.
+    /// </summary>
+    public static HistorySizeScenario Steady { get; } = Full with { Days = 99 };
+
+    /// <summary>
     /// The same shape, small enough for every test run. Ends on a Friday, so Thursday's and Friday's
     /// runs are pending.
     /// </summary>
