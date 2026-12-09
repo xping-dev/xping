@@ -52,6 +52,10 @@ internal sealed class TempGitRepo : IDisposable
                 new("commit.gpgsign", "false"),
                 new("core.autocrlf", "false"),
                 new("protocol.file.allow", "always"),
+
+                // A throwaway repo needs no durability. Without this, git syncs every loose object
+                // to disk, which makes staging hundreds of files about ten times slower.
+                new("core.fsync", "none"),
             ],
         };
     }
