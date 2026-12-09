@@ -93,10 +93,6 @@ internal static class AssertionPairs
     /// Whether two assertions expect the same thing (Spec 085 §5.1): the same expected value, or one
     /// that can't be compared, and the same exact count.
     /// </summary>
-    /// <remarks>
-    /// TODO(spec): Spec 085 §5.2 adds <c>expected.resolved</c>; until then the effective value is
-    /// the fingerprint.
-    /// </remarks>
     /// <param name="a">One assertion.</param>
     /// <param name="b">The other.</param>
     /// <returns>True when the expectations are the same or not comparable.</returns>
@@ -105,20 +101,45 @@ internal static class AssertionPairs
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
 
-        bool expected = (a.Expected, b.Expected) switch
-        {
-            (null, null) => true,
-            ({ } x, { } y) => string.Equals(x.Fingerprint, y.Fingerprint, StringComparison.Ordinal)
-                || IsIdentifier(x) || IsIdentifier(y),
-            _ => false,
-        };
-        if (!expected)
-            return false;
-
-        double? oldCount = ExactCount(a);
-        double? newCount = ExactCount(b);
-        return oldCount == newCount;
+        bool expected = a.Expected is null && b.Expected is null
+            || a.Expected is not null && b.Expected is not null && SameExpected(a, b);
+        return expected && ExactCount(a) == ExactCount(b);
     }
+
+    /// <summary>The expected half of <see cref="SameExpectation"/>.</summary>
+    /// <param name="a">One assertion, with an expected value.</param>
+    /// <param name="b">The other, with an expected value.</param>
+    /// <returns>True when the expected values are the same or not comparable.</returns>
+    public static bool SameExpected(AssertionFact a, AssertionFact b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        ExpectedValue x = a.Expected ?? throw new ArgumentException("The assertion has no expected value.", nameof(a));
+        ExpectedValue y = b.Expected ?? throw new ArgumentException("The assertion has no expected value.", nameof(b));
+
+        if (x.Resolved is not null && y.Resolved is not null)
+            return string.Equals(x.Resolved, y.Resolved, StringComparison.Ordinal);
+        if (string.Equals(EffectiveValue(x), EffectiveValue(y), StringComparison.Ordinal)
+            || string.Equals(x.Fingerprint, y.Fingerprint, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // What a throws assertion expects is a type, so a single name there is the value itself.
+        bool types = AspectOf(a) == SubjectAspect.Throws && AspectOf(b) == SubjectAspect.Throws;
+        return !types && (IsUnreadName(x) || IsUnreadName(y));
+    }
+
+    /// <summary>The literal an expected value's name folds to, else the expression (Spec 085 §5.1).</summary>
+    /// <param name="value">The expected value.</param>
+    /// <returns>The effective value.</returns>
+    public static string EffectiveValue(ExpectedValue value) => value.Resolved ?? value.Fingerprint;
+
+    /// <summary>An assertion's <c>exactCount</c> parameter; null when it has none.</summary>
+    /// <param name="assertion">The assertion.</param>
+    /// <returns>The count.</returns>
+    public static double? ExactCount(AssertionFact assertion) =>
+        assertion.Parameters.FirstOrDefault(p => p.Role == ParameterRole.ExactCount)?.Value;
 
     /// <summary>Whether an assertion sits in a catch that hides its failure.</summary>
     /// <param name="assertion">The assertion.</param>
@@ -160,15 +181,12 @@ internal static class AssertionPairs
     private static bool SameMatcher(AssertionFact a, AssertionFact b) =>
         string.Equals(a.Matcher, b.Matcher, StringComparison.Ordinal);
 
-    private static double? ExactCount(AssertionFact assertion) =>
-        assertion.Parameters.FirstOrDefault(p => p.Role == ParameterRole.ExactCount)?.Value;
-
     // A single name, not a literal: a local, a parameter or a field whose value isn't known here,
     // so it can't be compared with another expected value (Spec 085 §5.1).
-    private static bool IsIdentifier(ExpectedValue value)
+    private static bool IsUnreadName(ExpectedValue value)
     {
         string text = value.Fingerprint;
-        if (value.Literal || text.Length == 0 || !(char.IsLetter(text[0]) || text[0] is '_' or '$' or '@'))
+        if (value.Literal || value.Resolved is not null || text.Length == 0 || !(char.IsLetter(text[0]) || text[0] is '_' or '$' or '@'))
             return false;
         for (int i = 1; i < text.Length; i++)
         {

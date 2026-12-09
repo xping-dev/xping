@@ -32,13 +32,14 @@ internal static class Xp001
         bool swallowed = false,
         bool inLoop = false,
         string? viaHelper = null,
-        string? text = null) =>
+        string? text = null,
+        string? resolved = null) =>
         new()
         {
             Matcher = matcher,
             Level = level,
             Subject = root is null ? null : new AssertionSubject { Root = root, Aspect = aspect },
-            Expected = expected is null ? null : new ExpectedValue { Fingerprint = expected, Literal = literal },
+            Expected = expected is null ? null : new ExpectedValue { Fingerprint = expected, Literal = literal, Resolved = resolved },
             Parameters = parameters ?? [],
             Site = swallowed || inLoop || viaHelper is not null
                 ? new AssertionSite { Swallowed = swallowed, InLoop = inLoop, ViaHelper = viaHelper }

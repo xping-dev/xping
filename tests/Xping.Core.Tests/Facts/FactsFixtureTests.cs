@@ -19,7 +19,8 @@ public sealed partial class FactsFixtureTests
     {
         string[] listed =
         [
-            "bound-loosened", "catalog", "disabled", "equal-strength-rewrite", "expectation-unchanged", "helper-moved",
+            "bound-loosened", "catalog", "disabled", "equal-strength-rewrite", "expectation-unchanged",
+            "expected-local-changed", "helper-moved",
             "jest-weakened", "not-analyzed", "problem1-timeout", "problem2-hollowed", "q10-dependency-mocked",
             "q17-expected-changed", "q9-count-to-not-empty", "q9-exact-to-positive", "q9-throws-to-throwsany",
             "q9-tolerance", "renamed-reformatted", "suppressed",
@@ -186,6 +187,20 @@ public sealed partial class FactsFixtureTests
             // Each test did change: the quoting of the literal, or a local added to the body.
             Assert.True(oldAssertion.Text != newAssertion.Text || before.Body!.Hash != after.Body!.Hash);
         }
+    }
+
+    [Theory]
+    [InlineData("Fee_StandardOrder_IsCharged", "want", "42.5", "40")]
+    [InlineData("Currency_NewInvoice_IsTheDefault", "Currency", "\"EUR\"", "\"USD\"")]
+    public void TheLocalExpectationFixtureKeepsTheFingerprintAndChangesResolved(string test, string fingerprint, string oldValue, string newValue)
+    {
+        FileFacts file = Assert.Single(FactsFixtures.Read("expected-local-changed").Files);
+
+        ExpectedValue? Expected(FactsSide? side) =>
+            Assert.Single(Assert.Single(side!.Tests, t => t.Name.EndsWith("." + test, StringComparison.Ordinal)).Assertions).Expected;
+
+        Assert.Equal(new ExpectedValue { Fingerprint = fingerprint, Resolved = oldValue }, Expected(file.Old));
+        Assert.Equal(new ExpectedValue { Fingerprint = fingerprint, Resolved = newValue }, Expected(file.New));
     }
 
     [Fact]
