@@ -107,7 +107,7 @@ Members of the kept `Xping.Session/Diagnostics` files are all in use: `StackFram
 | `Xping.Session/SessionSchema.cs`, `Serialization/SessionDocument.cs`, `docs/reference/diagnostics.md` (XPD003), `schema/README.md` | "the pilot SDK's files", "the pilot's `0.1`". | Name what a reader can check: files written by `Xping.Sdk.*` 1.0.0-rc packages (no `schemaVersion`, or `0.1`). "Pilot" is internal vocabulary; these texts are read by SDK users. |
 | `Xping.Providers.Abstractions/Comments/VcsCredential.cs` ("The dashboard's version also carried a kind…"), `Xping.Providers.AzureDevOps/AzureDevOpsCommentOptions.cs` ("Replaces the dashboard's `PrReportOptions.AzureDevOps` section") | Explained by the dashboard's types. | What the type is for here. Both types survive Spec 035. |
 | `tests/Xping.Session.Tests/Store/LocalStorePathResolverTests.cs` comment on `WithoutARepositoryTheSdkAndTheCliShareTheProjectsFallback` | "`xping report` and `xping where` never found what the SDK wrote". | "the CLI never found what the SDK wrote" (Spec 022 reads the store). |
-| `docs/specs/migration-plan.md` Phase 3 follow-up ("Many migrated comments still explain choices in terms of Xping Cloud") and the System.CommandLine deviation ("Upgrade separately") | Open notes. | Point here. |
+| `docs/specs/migration-plan.md` Phase 3 follow-up ("Many migrated comments still explain choices in terms of Xping Cloud") and the System.CommandLine deviation ("Upgrade separately") | Open notes. | The Cloud-era follow-up points here. The System.CommandLine deviation row is removed once the 3.0.0 upgrade (§3.5) lands: it is no longer a deviation. |
 
 Comments that name Xping Cloud, the Portal or the dashboard in doomed files (`EnvironmentDetector`, the PR detectors, `EnvironmentDetectorOptions`, `EnvironmentInfoBuilder`, `PlainTextDialect`, `ICiProviderAdapter`'s `TODO(spec)`, `LocalAnalysisConstants`, `Severity`, `EvidenceLevelResolverTests`, `ReportGlyphs.NotEqual`) are not reworded: their files or members go (§3.6). Generic uses of "report" (a test framework's report, a JUnit report) are not pilot wording and stay.
 
@@ -212,7 +212,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 - **Spec 060 §3.5** deletes `FailureModeProviderTests`, the only user in `Xping.Core.Tests` of `RealFailureSamples.cs`, which `Xping.Core.Tests.csproj` links from `Xping.Session.Tests`. A row now removes the link.
 - **Spec 063** gains the sdk-dotnet cleanup and the deletion of its two drafts once applied (§4.3).
 - **Not edited here:** Specs 056, 057, 058 and 061 (their drafts' deletion, §4.3; the rule is in `followups/README.md`) and the command specs (§4.2: edited once O1 is decided, by the spec that removes the last stub; Spec 042 §13's `VerboseIsAcceptedOnEveryCommand` note then changes too).
-- **Migration plan** follow-ups (Cloud-era comments, System.CommandLine) point here; `followups/README.md` states §4.3 and names Spec 063 for `sdk-dotnet-cleanup.md`.
+- **Migration plan**: the Cloud-era comments follow-up points here; the System.CommandLine deviation row is removed once the upgrade lands; `followups/README.md` states §4.3 and names Spec 063 for `sdk-dotnet-cleanup.md`.
 
 ## 9. Open points
 
