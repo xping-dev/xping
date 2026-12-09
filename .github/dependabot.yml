@@ -12,7 +12,8 @@ updates:
 
   # Runtime packages follow the .NET 10 LTS line too (10.0.x keeps getting security patches).
   # Xping.Session is a published library: an 11.x System.Text.Json or logging package here would be
-  # forced onto every SDK user. Test-only packages still get major updates.
+  # forced onto every SDK user. Test-only packages still get major updates. Only the System.* packages
+  # that ship with the runtime are listed: System.CommandLine has its own release line and gets majors.
   - package-ecosystem: nuget
     directory: /
     schedule:
@@ -20,14 +21,16 @@ updates:
     ignore:
       - dependency-name: 'Microsoft.Extensions.*'
         update-types: ['version-update:semver-major']
-      - dependency-name: 'System.*'
+      - dependency-name: 'System.Text.Json'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'System.Reflection.Metadata'
         update-types: ['version-update:semver-major']
       # 8.0.5 is the last MIT release; 9.0 moved to the OSMF EULA (see Directory.Packages.props).
       - dependency-name: 'JsonSchema.Net'
         update-types: ['version-update:semver-major']
     groups:
       microsoft-extensions:
-        patterns: ['Microsoft.Extensions.*', 'System.*']
+        patterns: ['Microsoft.Extensions.*', 'System.Text.Json', 'System.Reflection.Metadata']
       test:
         patterns: ['xunit*', 'NSubstitute', 'WireMock.Net', 'AwesomeAssertions']
 

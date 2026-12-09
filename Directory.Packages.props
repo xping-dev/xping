@@ -5,8 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="CLI">
-    <!-- Stays on 2.0.x: the CLI plumbing migrated from sdk-dotnet is written against 2.0. -->
-    <PackageVersion Include="System.CommandLine" Version="2.0.15" />
+    <PackageVersion Include="System.CommandLine" Version="3.0.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
   </ItemGroup>
