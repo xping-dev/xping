@@ -485,9 +485,15 @@ public sealed class CompactTests : IDisposable
         }
 
         string? tip = Tip(_history);
+        RecordingVerifier verifier = new(RealVerifier());
 
-        CompactRun run = await CompactAsync(verifier: RealVerifier());
+        CompactRun run = await CompactAsync(verifier: verifier);
 
+        // The plan's guard (§4.6) refuses a newer run file with the same codes; only the verifier's
+        // report shows §4.5's path ran.
+        HistoryVerification report = Assert.Single(verifier.Reports)!;
+        Assert.True(report.NewerMajor);
+        Assert.False(report.Passed);
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal([DiagnosticCodes.HistoryVersionUnsupported, DiagnosticCodes.HistoryWriteRefused], run.Codes);
         Assert.Equal(

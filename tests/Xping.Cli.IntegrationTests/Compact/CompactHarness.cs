@@ -242,6 +242,23 @@ internal sealed class FakeVerifier(Func<IHistorySnapshot, Task<HistoryVerificati
 }
 
 /// <summary>
+/// Wraps a real verifier and keeps its reports, so a test can tell which stage refused: the plan's
+/// guards give the same diagnostics as some verification results (Spec 041 §4.5, §4.6).
+/// </summary>
+internal sealed class RecordingVerifier(IHistoryVerifier inner) : IHistoryVerifier
+{
+    public List<HistoryVerification?> Reports { get; } = [];
+
+    public async Task<HistoryVerification?> VerifyAsync(
+        IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        HistoryVerification? report = await inner.VerifyAsync(store, upTo, now, cancellationToken);
+        Reports.Add(report);
+        return report;
+    }
+}
+
+/// <summary>
 /// A store that fails or acts on cue around the compaction commit. Everything else goes to the inner
 /// store, so the snapshot it returns is the inner store's.
 /// </summary>
