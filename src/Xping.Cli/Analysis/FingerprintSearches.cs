@@ -21,6 +21,10 @@ internal static class FingerprintSearches
     /// <param name="repoRoot">The repository's top-level folder.</param>
     /// <param name="readers">The marker readers.</param>
     /// <param name="time">Measures the prefetch.</param>
+    /// <param name="noLazyFetch">
+    /// True when git may not fetch a missing blob: <c>check</c> without a context (Spec 038 §3).
+    /// A missing blob then fails the search, so only XP006 and XP007 fail (XPD030).
+    /// </param>
     /// <param name="cancellationToken">Kills git and propagates.</param>
     /// <returns>The search, and the prefetch time for the <c>analysis</c> stage.</returns>
     public static PreparedSearch Create(
@@ -29,6 +33,7 @@ internal static class FingerprintSearches
         string repoRoot,
         IReadOnlyList<IFingerprintMarkerReader> readers,
         TimeProvider time,
+        bool noLazyFetch,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(diff);
@@ -37,7 +42,7 @@ internal static class FingerprintSearches
         long started = time.GetTimestamp();
         GitFingerprintSearch search = diff.Changes.Range.Mode == ChangeMode.WorkingTree
             ? GitFingerprintSearch.ForWorkingTree(git, repoRoot, diff.Classification, readers)
-            : GitFingerprintSearch.ForCommit(git, repoRoot, diff.Changes.Range.HeadSha, diff.Classification, readers);
+            : GitFingerprintSearch.ForCommit(git, repoRoot, diff.Changes.Range.HeadSha, diff.Classification, readers, noLazyFetch);
         search.Prefetch(FingerprintValues.Of(diff.TestChanges), cancellationToken);
         return new PreparedSearch(search, (long)time.GetElapsedTime(started).TotalMilliseconds);
     }

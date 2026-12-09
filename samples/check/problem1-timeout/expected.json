@@ -1,0 +1,202 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "ci",
+  "outcome": "warn",
+  "exitCode": 0,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/orders",
+    "event": "pullRequest",
+    "run": {
+      "id": "8812",
+      "attempt": 1
+    },
+    "pullRequest": {
+      "number": 214,
+      "baseBranch": "main",
+      "headBranch": "perf/batch-timeout"
+    },
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "perf/batch-timeout"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 1
+    },
+    "results": [
+      {
+        "path": "out/orders.session.json",
+        "format": "xpingSession",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 1
+      }
+    ],
+    "history": {
+      "state": "available",
+      "ref": "xping-history",
+      "runs": 40
+    }
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_9cd2b155f643a792",
+      "ruleId": "XP002",
+      "slug": "timeout-loosened",
+      "title": "Timeout loosened",
+      "category": "weakening",
+      "level": "warn",
+      "message": "Timeout raised 8× (250 ms → 2000 ms); p99 236 ms over the last 40 runs, within the old limit (low confidence).",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 13,
+            "column": 25,
+            "endLine": 13,
+            "endColumn": 77
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        },
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "base",
+          "span": {
+            "line": 13,
+            "column": 25,
+            "endLine": 13,
+            "endColumn": 84
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "timeoutChange",
+          "source": "diff",
+          "data": {
+            "change": "raised",
+            "newLine": 13,
+            "newMs": 2000.0,
+            "newText": "new CancellationTokenSource(TimeSpan.FromSeconds(2))",
+            "oldLine": 13,
+            "oldMs": 250.0,
+            "oldText": "new CancellationTokenSource(TimeSpan.FromMilliseconds(250))",
+            "ratio": 8.0,
+            "source": "cancellationToken"
+          },
+          "text": "Timeout raised from 250 ms to 2000 ms (8×)."
+        },
+        {
+          "kind": "durationBaseline",
+          "source": "history",
+          "data": {
+            "dispersion": 0.07,
+            "p50Ms": 192.5,
+            "p95Ms": 236.0,
+            "p99Ms": 236.0,
+            "quantile": "p99",
+            "runs": 40,
+            "samples": 40,
+            "window": 40
+          },
+          "text": "p99 236 ms over the last 40 runs on `main`."
+        },
+        {
+          "kind": "timeoutVerdict",
+          "source": "verdict",
+          "data": {
+            "environmentKey": "linux-x64/test",
+            "oldMs": 250.0,
+            "p99Ms": 236.0,
+            "productionChanged": false,
+            "verdict": "limitHeld"
+          },
+          "text": "p99 236 ms on `main` is within the old 250 ms limit."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "low",
+        "runs": 40
+      }
+    },
+    {
+      "id": "xf_371c73e35cd9bd1e",
+      "ruleId": "XP008",
+      "slug": "fingerprint-missing",
+      "title": "Test without a fingerprint",
+      "category": "fingerprint",
+      "level": "info",
+      "message": "No fingerprint, so a rename loses this test's history; run `xping fingerprint add`.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+        "origin": "facts",
+        "name": "Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Orders.Tests/OrderServiceTests.cs",
+          "side": "head",
+          "span": {
+            "line": 8,
+            "column": 5,
+            "endLine": 18,
+            "endColumn": 6
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "fingerprintMissing",
+          "source": "diff",
+          "data": {
+            "change": "modified",
+            "line": 8
+          },
+          "text": "Changed without a fingerprint."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD005",
+      "severity": "info",
+      "message": "1 test has no fingerprint and is keyed by name, so a rename starts a new history: Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms.",
+      "file": "out/orders.session.json"
+    }
+  ]
+}

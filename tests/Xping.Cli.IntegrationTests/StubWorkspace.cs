@@ -11,10 +11,10 @@ internal sealed class StubWorkspace(string repoRoot) : IWorkspace
 {
     public string CurrentDirectory => repoRoot;
 
-    /// <summary>Gets an exception listing the tracked config files throws: the seam for an internal error.</summary>
+    /// <summary>Gets an exception finding the root and listing the tracked config files throw: the seam for an internal error.</summary>
     public Exception? Failure { get; init; }
 
-    public string? FindRepoRoot() => repoRoot;
+    public string? FindRepoRoot() => Failure is null ? repoRoot : throw Failure;
 
     public IReadOnlyList<string> TrackedConfigFiles(string repoRoot) => Failure is null ? [] : throw Failure;
 }

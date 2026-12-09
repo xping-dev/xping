@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Providers\FakeEnvironment.cs" Link="Shared\Providers\FakeEnvironment.cs" />
     <Compile Include="..\Shared\Providers\FakeVcsProvider.cs" Link="Shared\Providers\FakeVcsProvider.cs" />
+    <Compile Include="..\Shared\Providers\FakeProviderAdapter.cs" Link="Shared\Providers\FakeProviderAdapter.cs" />
     <Compile Include="..\Shared\Cli\*.cs" Link="Shared\Cli\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
   </ItemGroup>

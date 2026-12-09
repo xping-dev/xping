@@ -25,8 +25,6 @@ internal sealed class TempGitRepo : IDisposable
         return path;
     });
 
-    private static readonly TimeSpan SetupTimeout = TimeSpan.FromMinutes(5);
-
     private readonly GitRunOptions _options;
 
     private TempGitRepo(string root)
@@ -34,9 +32,9 @@ internal sealed class TempGitRepo : IDisposable
         Root = root;
         _options = new GitRunOptions
         {
-            // GitRunner's 30 s is for a real repository. A test that stages a thousand files can
-            // take longer than that on a Windows runner, and only the setup would fail.
-            Timeout = SetupTimeout,
+            // Fixture setup, not the code under test: committing a few hundred files can pass
+            // GitRunner's 30 s default on a loaded Windows runner (git add, git commit timed out there).
+            Timeout = TimeSpan.FromMinutes(2),
             Environment = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["GIT_CONFIG_GLOBAL"] = EmptyGlobalConfig.Value,
@@ -56,7 +54,7 @@ internal sealed class TempGitRepo : IDisposable
                 new("protocol.file.allow", "always"),
 
                 // A throwaway repo needs no durability. Without this, git syncs every loose object
-                // to disk, which made staging a thousand files exceed the timeout on Windows.
+                // to disk, which makes staging hundreds of files about ten times slower.
                 new("core.fsync", "none"),
             ],
         };

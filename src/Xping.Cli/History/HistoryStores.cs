@@ -9,6 +9,7 @@ using Xping.Core.Results;
 using Xping.Core.Runs;
 using Xping.History.Git;
 using Xping.History.Model;
+using Xping.History.Stores;
 using Xping.Providers;
 
 namespace Xping.Cli.History;
@@ -20,11 +21,8 @@ namespace Xping.Cli.History;
 /// </summary>
 /// <param name="git">Runs every git call.</param>
 /// <param name="time">The clock for <c>meta.json</c>, commit dates and the push back-off.</param>
-internal sealed class HistoryStores(GitRunner git, TimeProvider time)
+internal sealed class HistoryStores(GitRunner git, TimeProvider time) : IHistoryStoreFactory
 {
-    private const string OriginHead = "refs/remotes/origin/HEAD";
-    private const string OriginPrefix = "refs/remotes/origin/";
-
     /// <summary>Opens history for reading: <c>check</c>.</summary>
     /// <param name="provider">The resolved provider; no context outside CI.</param>
     /// <param name="historyRef">The resolved <c>history.ref</c> (config and <c>--history-ref</c>).</param>
@@ -115,12 +113,12 @@ internal sealed class HistoryStores(GitRunner git, TimeProvider time)
         if (CheckRef(provider.Context, historyRef, repoRoot, cancellationToken) is { } refused)
             return HistoryStoreOpening.Refused(HistoryRefusalKind.RefRefused, refused);
 
+        // The message is Spec 026 §3.1's bare reason: the write command words its own refusal around it.
         HistoryRemoteResult remote = provider.Adapter.HistoryRemote(provider.Context, provider.Secrets);
         if (remote.Remote is null)
         {
-            Diagnostic unavailable = Unavailable(remote);
             return HistoryStoreOpening.Refused(
-                HistoryRefusalKind.WriteUnavailable, unavailable.Message, [unavailable], CapabilityReason.UnsupportedRepository);
+                HistoryRefusalKind.NoRemote, remote.UnavailableReason ?? "no history remote", [Unavailable(remote)]);
         }
 
         // The capability says the writer token is set; the writer alone fetches and pushes.
@@ -169,45 +167,8 @@ internal sealed class HistoryStores(GitRunner git, TimeProvider time)
     private static double Jitter() => 0.5 + (Random.Shared.NextDouble() * 0.5);
 #pragma warning restore CA5394
 
-    /// <summary>
-    /// The ref checks (§3.2): in CI the context's default branch, and its branch where it is the one
-    /// being built; outside CI <c>origin/HEAD</c>'s target and the checked-out branch.
-    /// </summary>
-    private Diagnostic? CheckRef(ProviderContext? context, string historyRef, string repoRoot, CancellationToken cancellationToken)
-    {
-        if (context is not null)
-        {
-            string? current = context.Event is RunEvent.Push or RunEvent.Scheduled or RunEvent.Manual ? context.Branch : null;
-            return HistoryRefGuard.Check(historyRef, context.DefaultBranch, current);
-        }
-
-        return HistoryRefGuard.Check(historyRef, LocalDefaultBranch(repoRoot, cancellationToken), LocalBranch(repoRoot, cancellationToken));
-    }
-
-    private string? LocalDefaultBranch(string repoRoot, CancellationToken cancellationToken)
-    {
-        string? target = SymbolicRef(repoRoot, ["symbolic-ref", "--quiet", OriginHead], cancellationToken);
-        return target is not null && target.StartsWith(OriginPrefix, StringComparison.Ordinal) && target.Length > OriginPrefix.Length
-            ? target[OriginPrefix.Length..]
-            : null;
-    }
-
-    private string? LocalBranch(string repoRoot, CancellationToken cancellationToken) =>
-        SymbolicRef(repoRoot, ["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken);
-
-    // Unknown (no origin/HEAD, a detached HEAD, not a repo) isn't checked.
-    private string? SymbolicRef(string repoRoot, string[] arguments, CancellationToken cancellationToken)
-    {
-        try
-        {
-            GitResult result = git.Run(repoRoot, arguments, cancellationToken);
-            return result.Succeeded && result.FirstLine.Length > 0 ? result.FirstLine : null;
-        }
-        catch (GitException)
-        {
-            return null;
-        }
-    }
+    private Diagnostic? CheckRef(ProviderContext? context, string historyRef, string repoRoot, CancellationToken cancellationToken) =>
+        HistoryRefs.Check(git, context, historyRef, repoRoot, cancellationToken);
 }
 
 /// <summary>Why <see cref="HistoryStores"/> refused to open a store.</summary>
@@ -219,12 +180,15 @@ internal enum HistoryRefusalKind
     /// <summary>The command needs CI: a write, or <c>history verify</c> (exit 2 for verify).</summary>
     NotInCi,
 
-    /// <summary><c>history verify</c> in CI with no remote (XPD042 says why).</summary>
+    /// <summary>
+    /// No history remote (Spec 026 §3.1): <c>history verify</c> in CI (XPD042 says why), or a write,
+    /// whose refusal message is the bare reason.
+    /// </summary>
     NoRemote,
 
     /// <summary>
-    /// <see cref="ProviderCapabilities.HistoryWrite"/> is off, or there is no remote to write to: the
-    /// write commands (Specs 040, 041) map the reason to their message and exit code.
+    /// <see cref="ProviderCapabilities.HistoryWrite"/> is off: the write commands (Specs 040, 041) map
+    /// the reason to their message and exit code.
     /// </summary>
     WriteUnavailable,
 }
@@ -244,16 +208,16 @@ internal sealed record HistoryRefusal(HistoryRefusalKind Kind, string Message, C
 
 /// <summary>
 /// What <see cref="HistoryStores"/> opened: a store, or none with XPD042 (a read goes on without
-/// history), or a refusal. The caller disposes the store.
+/// history), or a refusal. The caller disposes the store when it is <see cref="IAsyncDisposable"/>.
 /// </summary>
-/// <param name="Store">The store.</param>
+/// <param name="Store">The store: a <see cref="GitHistoryStore"/>, or a test's (Spec 038 §12.2).</param>
 /// <param name="Remote">The remote it talks to, with only the credential it uses; null for the local ref.</param>
 /// <param name="Diagnostics">XPD042 or XPD043.</param>
 /// <param name="Refusal">Why nothing was opened when the command must stop or decide.</param>
 internal sealed record HistoryStoreOpening(
-    GitHistoryStore? Store, GitHistoryRemote? Remote, IReadOnlyList<Diagnostic> Diagnostics, HistoryRefusal? Refusal)
+    IHistoryStore? Store, GitHistoryRemote? Remote, IReadOnlyList<Diagnostic> Diagnostics, HistoryRefusal? Refusal)
 {
-    public static HistoryStoreOpening Opened(GitHistoryStore store, GitHistoryRemote? remote) => new(store, remote, [], null);
+    public static HistoryStoreOpening Opened(IHistoryStore store, GitHistoryRemote? remote) => new(store, remote, [], null);
 
     public static HistoryStoreOpening WithoutHistory(Diagnostic unavailable) => new(null, null, [unavailable], null);
 
