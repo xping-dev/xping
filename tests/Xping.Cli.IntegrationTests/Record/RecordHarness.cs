@@ -10,6 +10,8 @@ using Xping.Cli.Hosting;
 using Xping.Cli.IntegrationTests.Check;
 using Xping.Cli.Record;
 using Xping.Core.Diagnostics;
+using Xping.Core.Git;
+using Xping.Core.Rules;
 using Xping.Core.Runs;
 using Xping.History.Git;
 using Xping.History.Stores;
@@ -72,6 +74,8 @@ internal static class RecordHarness
         RecordLimits? limits = null,
         ResultServices? results = null,
         SummaryTarget? summary = null,
+        GitRunner? git = null,
+        IReadOnlyList<IRule>? rules = null,
         CancellationToken cancellationToken = default)
     {
         // The adapter stamps its own provider on the context it reads, so it takes the context's.
@@ -93,7 +97,7 @@ internal static class RecordHarness
         };
 
         // Codes aren't printed (Spec 034 §3): the pipeline keeps them.
-        RecordPipeline pipeline = RecordPipeline.Create(cli, limits);
+        RecordPipeline pipeline = RecordPipeline.Create(cli, limits, git, rules);
         int exitCode = await pipeline.RunAsync(options, cancellationToken);
         return new RecordRun(exitCode, output.ToString(), error.ToString(), pipeline.Diagnostics);
     }

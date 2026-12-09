@@ -45,6 +45,7 @@ internal sealed partial class RecordPipeline
     private readonly ResultStage _results;
     private readonly IHistoryStoreFactory _history;
     private readonly TimeProvider _time;
+    private readonly ChangeStage _change;
     private readonly RecordLimits _limits;
     private readonly List<Diagnostic> _raised = [];
     private MessageScrubber _scrubber;
@@ -59,6 +60,7 @@ internal sealed partial class RecordPipeline
     /// <param name="results">The result stage.</param>
     /// <param name="history">Opens the store for writing.</param>
     /// <param name="time">The clock: <c>recordedAt</c> and the stage times.</param>
+    /// <param name="change">Spec 083 §5.2's change stage.</param>
     /// <param name="limits">One append's limits; <see cref="RecordLimits.Store"/> but in tests.</param>
     // TODO(spec 087): BadgeStage joins the constructor with §4.7.2's badge stage.
     public RecordPipeline(
@@ -69,6 +71,7 @@ internal sealed partial class RecordPipeline
         ResultStage results,
         IHistoryStoreFactory history,
         TimeProvider time,
+        ChangeStage change,
         RecordLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(cli);
@@ -79,6 +82,7 @@ internal sealed partial class RecordPipeline
         _results = results;
         _history = history;
         _time = time;
+        _change = change;
         _limits = limits ?? RecordLimits.Store;
         _scrubber = Scrubber(null);
     }
@@ -86,13 +90,24 @@ internal sealed partial class RecordPipeline
     /// <summary>The pipeline over <paramref name="cli"/>'s services, as the command runs it.</summary>
     /// <param name="cli">The CLI context.</param>
     /// <param name="limits">One append's limits; null for the store's.</param>
+    /// <param name="git">Runs git; null for the installed git. Tests pass one that logs its calls.</param>
+    /// <param name="rules">The change stage's rules; null for check's. Tests pass a throwing one.</param>
     /// <returns>The pipeline.</returns>
-    public static RecordPipeline Create(CliContext cli, RecordLimits? limits = null)
+    public static RecordPipeline Create(
+        CliContext cli, RecordLimits? limits = null, GitRunner? git = null, IReadOnlyList<Xping.Core.Rules.IRule>? rules = null)
     {
         ArgumentNullException.ThrowIfNull(cli);
-        GitRunner git = new();
+        git ??= new GitRunner();
         return new RecordPipeline(
-            cli, new ProviderStage(cli), git, new GitChangeSource(git), new ResultStage(cli, git), cli.History, cli.Time, limits);
+            cli,
+            new ProviderStage(cli),
+            git,
+            new GitChangeSource(git),
+            new ResultStage(cli, git),
+            cli.History,
+            cli.Time,
+            new ChangeStage(git, cli.Analyzers, rules, cli.Time, cli.Log),
+            limits);
     }
 
     /// <summary>Every diagnostic raised so far, in order, as printed.</summary>
@@ -366,7 +381,8 @@ internal sealed partial class RecordPipeline
 
             // §4.6.
             HashSet<RunAlias> aliases = [];
-            if (await store.OpenAsync(cancellationToken).ConfigureAwait(false) is { } snapshot)
+            IHistorySnapshot? snapshot = await store.OpenAsync(cancellationToken).ConfigureAwait(false);
+            if (snapshot is not null)
             {
                 looksLikeHistory = snapshot.List(HistoryPaths.Runs).Count > 0 || snapshot.List("stats/").Count > 0;
                 if (await ReadAliasesAsync(snapshot, historyRef, cancellationToken).ConfigureAwait(false) is not { } stored)
@@ -386,7 +402,16 @@ internal sealed partial class RecordPipeline
                 return refused ? ExitCodes.InputError : ExitCodes.Success;
             }
 
-            // TODO(spec 083): §4.7.1's change file joins the append here.
+            // §4.7.1: the change file joins the same append. Its time is `change`, not `history`.
+            clock.AddSince(CheckStages.History, started);
+            ChangeStageResult change = await clock.RunAsync(
+                    CheckStages.Change, () => _change.RunAsync(context, snapshot, setup.Root, cancellationToken))
+                .ConfigureAwait(false);
+            RaiseAll(change.Diagnostics);
+            if (change is { Change: { } changeFile, File: { } changeEntry })
+                files.Add(new Projected(changeEntry.Key, null, changeEntry.Value.ToArray(), changeFile));
+            started = clock.Start(CheckStages.History);
+
             // TODO(spec 087): §4.7.2's badge files go to the append as outputs.
             bool setupFailed = await AppendAsync(store, files, historyRef, looksLikeHistory, cancellationToken).ConfigureAwait(false);
             return refused || setupFailed ? ExitCodes.InputError : ExitCodes.Success;
@@ -514,6 +539,7 @@ internal sealed partial class RecordPipeline
         Projected[] ordered = [.. files.OrderBy(file => file.Path, StringComparer.Ordinal)];
         List<Projected[]> batches = _limits.Split(ordered, file => file.Content.Length);
         int written = 0;
+        string? counted = null;
         foreach (Projected[] batch in batches)
         {
             IReadOnlyList<AppendResult> results;
@@ -531,25 +557,55 @@ internal sealed partial class RecordPipeline
                     return true;
                 }
 
-                // §6.2: after earlier calls landed, the files not written are named.
-                Raise(written == 0
+                // §6.2: after earlier calls landed, the run files not written are named.
+                Projected[] runs = [.. ordered.Where(file => file.File is not null)];
+                string[] missing = [.. ordered.Skip(written).Where(file => file.File is not null).Select(file => file.Path)];
+                Raise(missing.Length == runs.Length
                     ? RecordRefusals.NotWritten(ex.Failure)
-                    : RecordRefusals.NotWritten(ex.Failure, [.. ordered.Skip(written).Select(file => file.Path)], ordered.Length));
-                return false;
+                    : RecordRefusals.NotWritten(ex.Failure, missing, runs.Length));
+                break;
             }
 
             for (int i = 0; i < batch.Length; i++)
             {
-                if (results[i] == AppendResult.Added)
-                    DiagnosticPrinter.WriteLine(_cli.Output, RecordedLine(batch[i].Path, batch[i].File));
+                if (batch[i] is { Change: { } change })
+                {
+                    // Spec 083 §5.2 step 6: a sibling job won the race; the change is counted once.
+                    if (results[i] == AppendResult.Added)
+                        counted = CountedLine(change);
+                    else
+                        LogChangeExists(_cli.Log, batch[i].Path);
+                }
+                else if (results[i] == AppendResult.Added)
+                {
+                    DiagnosticPrinter.WriteLine(_cli.Output, RecordedLine(batch[i].Path, batch[i].File!));
+                }
                 else
+                {
                     Raise(AlreadyRecorded(batch[i]));
+                }
             }
 
             written += batch.Length;
         }
 
+        // After the run lines (§4.9).
+        if (counted is not null)
+            DiagnosticPrinter.WriteLine(_cli.Output, counted);
         return false;
+    }
+
+    /// <summary>Spec 083 §5.2 step 6: the stdout line of an added change file.</summary>
+    /// <param name="change">The change file.</param>
+    /// <returns>The line, before the printable-text rule.</returns>
+    internal static string CountedLine(ChangeFile change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        int findings = change.Findings.Sum(finding => finding.Count);
+        int suppressed = change.Findings.Sum(finding => finding.Suppressed);
+        return $"Counted change {change.CommitSha[..7]}: {Count(findings, "finding")}"
+            + (suppressed > 0 ? $", {suppressed.ToString(CultureInfo.InvariantCulture)} suppressed" : string.Empty)
+            + ".";
     }
 
     /// <summary>§4.9: the stdout line of one added run file.</summary>
@@ -572,8 +628,9 @@ internal sealed partial class RecordPipeline
     {
         string message = $"{file.Path} is already in history, so nothing was written for it: this job was recorded already "
             + "(record ran twice, or a backfill wrote it), or two jobs share one run file name.";
-        bool own = OwnFile(file.File.Environment);
-        if (own && file.File.Environment.KeySource != EnvironmentKeySource.Override)
+        SessionEnvironment environment = file.File!.Environment;
+        bool own = OwnFile(environment);
+        if (own && environment.KeySource != EnvironmentKeySource.Override)
             message += " Pass --env with the matrix values on each leg.";
         return DiagnosticCodes.Create(DiagnosticCodes.RunAlreadyRecorded, message);
     }
@@ -633,14 +690,17 @@ internal sealed partial class RecordPipeline
     [LoggerMessage(Level = LogLevel.Information, Message = "{Output} failed: {Detail}")]
     private static partial void LogContained(ILogger logger, string output, string detail);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Path} is already in history: another job of this commit counted the change")]
+    private static partial void LogChangeExists(ILogger logger, string path);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "{Path} ({Key}) has no test to record; not written")]
     private static partial void LogEmptyRun(ILogger logger, string path, string key);
 
     /// <summary>What §4.3 found.</summary>
     private sealed record Setup(string Root, ConfigSides Sides, string HistoryRef);
 
-    /// <summary>One projected run file.</summary>
-    private sealed record Projected(string Path, RunFile File, byte[] Content);
+    /// <summary>One file to append: a projected run file, or the change file (Spec 083 §5.2).</summary>
+    private sealed record Projected(string Path, RunFile? File, byte[] Content, ChangeFile? Change = null);
 
     /// <summary>Raises each diagnostic as the result stage finds it.</summary>
     private sealed class RaisingList(RecordPipeline pipeline) : ICollection<Diagnostic>

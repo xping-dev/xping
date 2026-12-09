@@ -35,7 +35,11 @@ Skipped, not-executed and inconclusive results aren't recorded. Neither are exec
 
 ## Change files
 
-A change file holds how many findings each rule raised on one change merged to the default branch, for [`xping stats`](#sharing-totals): `changes/<xx>/<commitSha>.json`, where `xx` is the SHA's first two characters. Only rule IDs and counts (findings and suppressed findings), the commit and its first parent, and when it was written: never messages, paths, test names or levels. One file per commit, whichever job writes it first. `compact` adds change files older than `history.retainDays` to `stats/state.json`'s `changeTotals` and deletes them, so `changes/` holds about `retainDays` of commits.
+A change file holds how many findings each rule raised on one change merged to the default branch, for [`xping stats`](#sharing-totals): `changes/<xx>/<commitSha>.json`, where `xx` is the SHA's first two characters. Only rule IDs and counts (findings and suppressed findings), the commit and its first parent, and when it was written: never messages, paths, test names or levels. One file per commit, whichever job writes it first.
+
+`record` writes it on push runs only, in the same commit as its run files: it diffs the commit against its first parent and runs the same rules, config and policy as a pull request check (the authorship is unknown on a push, so the agent policy never applies). A depth-1 checkout is enough: `record` fetches the parent once at depth 1 and never deepens. It prints `Counted change 3f2b9c1: 2 findings, 1 suppressed.` after the run lines. A push of several commits counts only its tip, so the counts are a lower bound. A change it can't analyze is XPD072, a warning: the run is still recorded and the exit code doesn't change.
+
+`compact` adds change files older than `history.retainDays` to `stats/state.json`'s `changeTotals` and deletes them, so `changes/` holds about `retainDays` of commits.
 
 `stats/state.json` also keeps `prunedRuns`, the number of run files retention has deleted, so the run count survives retention.
 

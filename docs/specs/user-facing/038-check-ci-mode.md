@@ -243,6 +243,7 @@ The targets sum to 27 s (Q24). `provider` and `policy` have no target: `policy` 
 - **Deepening** (Spec 011 §4.3) counts in `git`. Spec 011 §12's 3 s target assumes a checkout deep enough to need none; the benchmark uses one (§12.3). A run that deepens shows it in `git`.
 - A stage that didn't run is left out. An error result lists the stages that ran.
 - `batch` (Spec 027) uses the same names, minus `provider`, `import`, `history` and `posting`.
+- `change` (after `history`, no target) is `record`'s alone: Spec 083 §5.2's change stage, logged in `record`'s verbose stage lines. A check result never lists it.
 
 ### 7.2 Budget
 
@@ -306,7 +307,8 @@ public static class CheckBudget
 public static class CheckStages                                     // the names of §7.1, and their order
 {
     public const string Startup = "startup", Provider = "provider", Git = "git", Analysis = "analysis",
-        Import = "import", History = "history", Rules = "rules", Policy = "policy", Posting = "posting";
+        Import = "import", History = "history", Change = "change" /* record only */, Rules = "rules", Policy = "policy",
+        Posting = "posting";
     public static IReadOnlyList<string> Order { get; }
 }
 ```

@@ -170,14 +170,16 @@ A new stage in Spec 040's pipeline, after the projection (Spec 040 §4.7) and on
 3. **P.** The first `parent` line of `git cat-file commit H`, which lists parents in a depth-1 clone too. A root commit has none: skip, verbose line.
 4. **Analyze.** `DiffPipeline.Analyze` (Spec 027 §9) in Spec 011's `Commits` CI mode with `ChangeRequest.FirstParent` set (Spec 011 §4.1 rule 0): B is P and M is P, with no `merge-base` call and no deepening. A depth-1 clone lists H in `.git/shallow`, so git sees H without parents and a merge-base would fail and deepen; the diff and the config read need only P's and H's trees. P missing locally is fetched once with `--depth=1`, as Spec 011 §4.1 fetches a SHA base. An invalid `.xping.yml` at P gives the base defaults and XPD012 (Spec 005 §10), and the change is still counted. Then `CheckEvaluation.Evaluate(diff, sides: null, results: null, baselines: null, fingerprints, AuthorshipVerdict.Unknown, …)`, with the fingerprint search `check` uses (Spec 033). Same rules, same config sides (base at P, head at H), same policy as a PR check. No results and no history, so XP005 never fires here.
 5. **Count.** Per `ruleId`: the resolved findings of `Evaluation.Policy` (levels `info`, `warn`, `block`; `off` is already dropped, Spec 019) and the suppressed ones.
-6. **Write.** `HistoryJson.Write(ChangeFile)` (an overload beside `Write(RunFile)`). The file goes into the same `AppendRunsAsync` call as the run files (Spec 040 §4.8): one commit. `Added` prints one stdout line after the run lines: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.`` (short SHA, Spec 034 §2). `AlreadyExists` (a sibling job won the race) is a verbose line, never XPD057.
+6. **Write.** `HistoryJson.Write(ChangeFile)` (an overload beside `Write(RunFile)`). The file goes into the same `AppendRunsAsync` call as the run files (Spec 040 §4.8): one commit. `Added` prints one stdout line after the run lines: ``Counted change 3f2b9c1: 2 findings, 1 suppressed.`` (short SHA, Spec 034 §2; the noun agrees with its count, `, <n> suppressed` is left out when zero: ``Counted change 3f2b9c1: 0 findings.``). `AlreadyExists` (a sibling job won the race) is a verbose line, never XPD057. A split append (Spec 040 §4.8) that fails names only the run files not written.
+
+Of the analysis's own diagnostics only XPD012 (an invalid `.xping.yml` at P) reaches stderr; the rest (XPD015, XPD029, XPD030 and the like) go to the verbose log. They describe a change already merged, which nobody can act on from the default branch's job.
 
 Failures never change `record`'s exit code:
 
 - `DiffInputException` (XPD024: P can't be fetched or read): one XPD072 with the first error's message, e.g. ``Change 3f2b9c1 not analyzed: <message>. Its run is recorded; its findings are not counted.`` The run files are still appended.
 - Any other exception in the stage (a git call in steps 1–3 failing, a bug in a rule): also XPD072, with the exception type in the message and the stack trace in the verbose log. The run files are still appended. Unlike Spec 040 §6.3's "a bug is a bug", an optional count must never cost a run in history or turn the default branch red. Cancellation still propagates (exit 130).
 
-The stage logs its time as `change` through Spec 038's `StageClock`. It adds the diff pipeline's time to the default-branch job (seconds for a typical change, Spec 011 §12; Spec 009). `record` has no budget. Step 2 only sees files already on the snapshot, so matrix legs that record at the same moment each run the analysis, and all but one get `AlreadyExists`.
+The stage logs its time as `change` through Spec 038's `StageClock` (`CheckStages.Change`, after `history`; `record` only, Spec 038 §7.1). It adds the diff pipeline's time to the default-branch job (seconds for a typical change, Spec 011 §12; Spec 009). `record` has no budget. Step 2 only sees files already on the snapshot, so matrix legs that record at the same moment each run the analysis, and all but one get `AlreadyExists`.
 
 The authorship verdict is `unknown`: a push is no PR, so `stats` doesn't run Spec 050's detection and the agent overlay (Q18) never applies, and levels may differ from what the PR check showed. The counts don't depend on levels (§5.3).
 
@@ -317,13 +319,17 @@ internal sealed class StatsPipeline
 // Xping.Cli/Record
 internal sealed class ChangeStage
 {
-    // §5.2. File is null when skipped; Diagnostics holds XPD072 when analysis failed.
+    // rules: null runs check's list through CheckEvaluation (the only reference to CheckRules.All); tests pass their own.
+    public ChangeStage(GitRunner git, AnalyzerSet analyzers, IReadOnlyList<IRule>? rules, TimeProvider time, ILogger log);
+
+    // §5.2. File is null when skipped; Diagnostics holds XPD072 when analysis failed, XPD012 for an invalid base config.
     public Task<ChangeStageResult> RunAsync(
         ProviderContext context, IHistorySnapshot? snapshot, string repoRoot, CancellationToken cancellationToken);
 }
 
 internal sealed record ChangeStageResult(   // Change feeds the stdout line
     ChangeFile? Change, KeyValuePair<string, ReadOnlyMemory<byte>>? File, IReadOnlyList<Diagnostic> Diagnostics);
+// RecordPipeline takes a ChangeStage; RecordPipeline.Create(cli, limits, git, rules) builds it over the same GitRunner.
 ```
 
 `HistoryPaths` gains `Changes = "changes/"` and `Change(string commitSha)`. `HistoryJson` gains a `Write(ChangeFile)` overload and `ReadChange`.
