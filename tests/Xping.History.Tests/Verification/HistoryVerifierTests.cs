@@ -299,6 +299,38 @@ public sealed class HistoryVerifierTests
         Assert.Equal($"Compaction {bad[..7]} has compactedAt 2027-07-06T12:00:00.000Z, after this run.", mismatch.Message);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACompactionThatCantBeReplayedIsReported(bool earliestTime)
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.Append(Day(4), Pass(A));
+        await log.History.CompactAsync(After(Day(4)));
+        log.EditState(s => earliestTime ? s with { CompactedAt = DateTimeOffset.MinValue } : s with { RetainDays = int.MaxValue });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, HistoryPaths.State), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.EndsWith("can't be replayed", mismatch.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AStateDifferenceTheDetailCantNameIsDescribedAsAWhole()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.Append(Day(4), Pass(A));
+        await log.History.CompactAsync(After(Day(4)));
+        log.EditState(s => s with { Folded = [.. s.Folded.Select((f, i) => i == 0 ? f with { StartedAt = f.StartedAt.AddSeconds(1) } : f)] });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, HistoryPaths.State), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Equal($"{HistoryPaths.State}, differs from the replay", mismatch.Detail);
+    }
+
     [Fact]
     public async Task AMergeCommitIsReported()
     {

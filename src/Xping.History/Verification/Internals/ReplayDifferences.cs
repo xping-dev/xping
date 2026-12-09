@@ -82,8 +82,9 @@ internal sealed class ReplayDifferences(ParsedBlobs blobs, string sha, int windo
         if (stored.Count != replay.Count)
             return $"{name} has {Count(stored.Count)} {unit}, replay {Count(replay.Count)}";
 
-        int i = Enumerable.Range(0, stored.Count).FirstOrDefault(i => stored[i] != replay[i]);
-        return $"{name} has {stored[i]}, replay {replay[i]}";
+        // The compared text leaves some fields out: when it is equal, no item can be named.
+        int i = Enumerable.Range(0, stored.Count).FirstOrDefault(i => stored[i] != replay[i], -1);
+        return i < 0 ? "differs from the replay" : $"{name} has {stored[i]}, replay {replay[i]}";
     }
 
     private async Task<string> ShardAsync(string path, string blob, ReadOnlyMemory<byte> replayed)
@@ -135,8 +136,9 @@ internal sealed class ReplayDifferences(ParsedBlobs blobs, string sha, int windo
         if (stored.Window.Count != replay.Window.Count)
             return $"window has {Count(stored.Window.Count)} samples, replay {Count(replay.Window.Count)}";
 
-        int i = Enumerable.Range(0, stored.Window.Count).FirstOrDefault(i => Text(stored.Window[i]) != Text(replay.Window[i]));
-        return $"window sample {Count(i + 1)} differs";
+        // The compared text leaves some fields out: when it is equal, no sample can be named.
+        int i = Enumerable.Range(0, stored.Window.Count).FirstOrDefault(i => Text(stored.Window[i]) != Text(replay.Window[i]), -1);
+        return i < 0 ? "differs from the replay" : $"window sample {Count(i + 1)} differs";
     }
 
     private static (string, string, string) Key(StatsEntry entry) => (entry.Key, entry.EnvironmentKey, entry.Target ?? string.Empty);

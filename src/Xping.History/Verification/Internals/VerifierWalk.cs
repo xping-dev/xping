@@ -215,6 +215,19 @@ internal sealed class VerifierWalk
         if (state.CompactedAt > _now.AddHours(1))
             return [new(sha, HistoryMismatchKind.Future, HistoryPaths.State, $"has compactedAt {ReplayDifferences.Time(state.CompactedAt)}, after this run")];
 
+        // The reader bounds neither, and the plan's date arithmetic throws outside DateTimeOffset's range.
+        if (!Plannable(state.CompactedAt, state.RetainDays))
+        {
+            return
+            [
+                new(
+                    sha,
+                    HistoryMismatchKind.Compaction,
+                    HistoryPaths.State,
+                    $"{HistoryPaths.State}, compactedAt {ReplayDifferences.Time(state.CompactedAt)} with retainDays {state.RetainDays.ToString(CultureInfo.InvariantCulture)} can't be replayed"),
+            ];
+        }
+
         _compactions++;
         var options = new HistoryOptions { Producer = state.Producer, Window = state.Window, RetainDays = state.RetainDays };
         bool otherMinor = _blobs.StateVersion(stateBlob) != HistoryJson.CurrentVersion;
@@ -351,6 +364,15 @@ internal sealed class VerifierWalk
         }
 
         return true;
+    }
+
+    /// <summary>Whether <see cref="HistoryCompaction.Plan"/> can subtract its settle time and retention from <paramref name="compactedAt"/>.</summary>
+    private static bool Plannable(DateTimeOffset compactedAt, int retainDays)
+    {
+        // As the plan, from the time truncated to whole milliseconds.
+        DateTimeOffset now = DateTimeOffset.FromUnixTimeMilliseconds(compactedAt.ToUnixTimeMilliseconds());
+        TimeSpan sinceMin = now.UtcDateTime - DateTime.MinValue;
+        return sinceMin >= HistoryCompaction.SettleTime && sinceMin.TotalDays >= retainDays;
     }
 
     /// <summary>
