@@ -24,6 +24,12 @@ public static class ExitCodes
     /// <summary><c>fingerprint add --check</c> found a test without a fingerprint or a fingerprint on more than one test.</summary>
     public const int FingerprintCheckFailed = 3;
 
+    /// <summary>
+    /// The history branch reads fine but failed verification: a commit broke its rules, or a file is
+    /// invalid (<c>history verify</c>, <c>history repair</c>, <c>compact</c>).
+    /// </summary>
+    public const int HistoryVerificationFailed = 4;
+
     /// <summary>The user cancelled the run (Ctrl+C). 128 + SIGINT, the usual shell convention.</summary>
     public const int Cancelled = 130;
 

@@ -77,10 +77,21 @@ internal sealed class HistoryStores(GitRunner git, TimeProvider time) : IHistory
                 "history verify runs only in CI: a local copy of the history branch can't be checked against the server.");
         }
 
-        HistoryStoreOpening read = OpenForRead(provider, historyRef, repoRoot, local: false, cancellationToken);
-        return read.Store is null && read.Refusal is null
-            ? HistoryStoreOpening.Refused(HistoryRefusalKind.NoRemote, read.Diagnostics[0].Message, read.Diagnostics)
-            : read;
+        ArgumentException.ThrowIfNullOrEmpty(historyRef);
+        if (CheckRef(provider.Context, historyRef, repoRoot, cancellationToken) is { } refused)
+            return HistoryStoreOpening.Refused(HistoryRefusalKind.RefRefused, refused);
+
+        // The message is Spec 026 §3.1's bare reason: history verify words XPD061 around it.
+        HistoryRemoteResult remote = provider.Adapter.HistoryRemote(provider.Context, provider.Secrets);
+        if (remote.Remote is null)
+        {
+            return HistoryStoreOpening.Refused(
+                HistoryRefusalKind.NoRemote, remote.UnavailableReason ?? "no history remote", [Unavailable(remote)]);
+        }
+
+        // A reader never holds the writer credential.
+        GitHistoryRemote reader = remote.Remote with { Write = null };
+        return HistoryStoreOpening.Opened(Remote(reader, historyRef, writable: false), reader);
     }
 
     /// <summary>

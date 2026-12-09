@@ -149,6 +149,35 @@ Author and committer are `xping <history@xping.invalid>`, unsigned. Every messag
 
 On GitLab the push also sends the push option `ci.skip`.
 
+## Verifying history
+
+History is untrusted: anyone with the writer credential, a repository admin or a bug can change it. `xping history verify` fetches every commit of the history branch and checks, commit by commit, oldest first:
+
+- run and change files are only added; a commit may delete one only if it is invalid, or in a compaction;
+- `meta.json` is added by the first commit and never changed;
+- `stats/` changes only in a compaction (a commit that changes `stats/state.json`);
+- every compaction is exactly what Xping's fold gives on the commit before it, with the time, window, retention and producer in its `state.json`: same shards, same state, same run files folded and pruned, byte for byte. A compaction dated more than an hour after the check is a mismatch;
+- the branch is linear: a merge commit is a mismatch;
+- every history file at the tip is valid.
+
+Commit messages are never trusted. Files that aren't history (a README, `badge/`) are ignored.
+
+```sh
+xping history verify
+```
+
+It runs in any CI job that can read the history branch, pull requests included, and writes nothing. Outside CI it refuses: a developer's clone of the branch is often shallow or blobless, and the replay needs every object.
+
+Output: one XPD073 per mismatch on stderr, naming the commit, the path and what is wrong (at most 10 per commit and 100 in total; `--verbose` lists them all), then XPD061 with the last good commit. The last stdout line sums it up:
+
+```
+Verified `xping-history` up to 3f2b9c1: 1204 commits, 365 compactions replayed, 2711 files checked. Passed.
+```
+
+Exit codes: `0` passed (or no history yet), `4` failed, `2` when it couldn't verify (no CI, no history remote, the fetch failed, or a newer Xping wrote the history). See [exit codes](exit-codes.md#xping-history-verify).
+
+**Cost.** Verification fetches the whole branch (up to ~2.75 GB per year of history at the size below; the fetch may take up to 30 minutes) and replays every compaction since the branch began, so it grows with the history's age.
+
 ## Size
 
 Measured for 5 000 tests × 3 environments, 10 default-branch runs per weekday per environment, window 100, 90-day retention ([measurements](https://github.com/xping-dev/xping/blob/main/docs/specs/foundations/006-history-format.md#121-measured)):

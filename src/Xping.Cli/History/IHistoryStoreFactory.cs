@@ -22,6 +22,15 @@ internal interface IHistoryStoreFactory
     HistoryStoreOpening OpenForRead(
         ProviderResolution provider, string historyRef, string repoRoot, bool local, CancellationToken cancellationToken);
 
+    /// <summary>Opens history for <c>history verify</c>, as <see cref="HistoryStores.OpenForVerify"/> (Spec 084 §5).</summary>
+    /// <param name="provider">The resolved provider.</param>
+    /// <param name="historyRef">The resolved <c>history.ref</c>.</param>
+    /// <param name="repoRoot">The repository's folder.</param>
+    /// <param name="cancellationToken">Cancels the local git calls.</param>
+    /// <returns>A read-only store that can fetch the whole ref, or a refusal.</returns>
+    HistoryStoreOpening OpenForVerify(
+        ProviderResolution provider, string historyRef, string repoRoot, CancellationToken cancellationToken);
+
     /// <summary>Opens history for writing, as <see cref="HistoryStores.OpenForWrite"/> (Spec 040 §4.6).</summary>
     /// <param name="provider">The resolved provider, with the context as completed by the lookups.</param>
     /// <param name="historyRef">The resolved <c>history.ref</c>.</param>

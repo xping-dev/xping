@@ -203,6 +203,26 @@ public sealed class HistoryStoresTests : IDisposable
         Assert.Equal(ExitCodes.InputError, opening.Refusal.ExitCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AForkOrSameRepoPullRequestMayVerifyWithTheJobToken(bool fork)
+    {
+        ProviderContext context = Context(RunEvent.PullRequest, branch: "feature") with
+        {
+            PullRequest = new PullRequestRef { Number = 3, BaseBranch = "main", IsFork = fork },
+        };
+        ProviderSecrets jobTokenOnly = new(new VcsCredential("ghs_job"), null, new VcsCredential("ghs_job"), []);
+
+        HistoryStoreOpening opening = _stores.OpenForVerify(Resolve(new GitHubAdapter(), context, jobTokenOnly), Ref, _repo.Root, Ct);
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
+
+        Assert.Null(opening.Refusal);
+        Assert.NotNull(opening.Store);
+        Assert.Equal(GitCredential.Basic("x-access-token", "ghs_job").Header, opening.Remote!.Read!.Header);
+        Assert.Null(opening.Remote.Write);
+    }
+
     [Fact]
     public void VerifyWithoutARemoteIsRefused()
     {

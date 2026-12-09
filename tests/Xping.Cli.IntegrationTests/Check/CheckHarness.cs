@@ -300,6 +300,16 @@ internal sealed class TestHistoryFactory(Func<IHistoryStore?> open) : IHistorySt
             : HistoryStoreOpening.WithoutHistory(DiagnosticCodes.Create(DiagnosticCodes.HistoryUnavailable, "History is unavailable: the test has no store."));
     }
 
+    /// <summary>The same store, for <c>history verify</c> (Spec 084 §5); none is a missing remote.</summary>
+    public HistoryStoreOpening OpenForVerify(
+        ProviderResolution provider, string historyRef, string repoRoot, CancellationToken cancellationToken)
+    {
+        Opens++;
+        return open() is { } store
+            ? HistoryStoreOpening.Opened(store, null)
+            : HistoryStoreOpening.Refused(HistoryRefusalKind.NoRemote, "the test has no store");
+    }
+
     /// <summary>The same store, for <c>record</c> (Spec 040 §8); none is a missing remote.</summary>
     public HistoryStoreOpening OpenForWrite(
         ProviderResolution provider, string historyRef, string repoRoot, CancellationToken cancellationToken)

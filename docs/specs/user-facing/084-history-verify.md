@@ -148,7 +148,7 @@ Verified `xping-history` up to 3f2b9c1: 1204 commits, 365 compactions replayed, 
 Verified `xping-history` up to 3f2b9c1: 1204 commits, 365 compactions replayed, 2711 files checked. Failed: 3 mismatches in 2 commits.
 ```
 
-Before it, when a rollback cleared mismatches, one line per rollback: ``Commits 9a8b7c6..5d6e7f8 were rolled back to 1a2b3c4 by 0f1e2d3.`` Values go through Spec 036 §8's printable-text rule.
+Before it, when a rollback cleared mismatches, one line per rollback: ``Commits 9a8b7c6..5d6e7f8 were rolled back to 1a2b3c4 by 0f1e2d3.``, or ``Commit 9a8b7c6 was rolled back to 1a2b3c4 by 0f1e2d3.`` when it undid one commit. Counts are singular for 1 (``1 compaction replayed``, ``1 mismatch in 1 commit``); an invalid file at the verified commit counts in that commit. No summary line for a newer major (§5 step 5) or before the walk. Values go through Spec 036 §8's printable-text rule.
 
 ### 7.2 Mismatches (XPD073)
 
@@ -286,10 +286,10 @@ public sealed class GitHistoryStore
 }
 ```
 
-- `GitHistoryLog` reads with `rev-list --first-parent --parents`, one `ls-tree -r -z` per commit it needs, `cat-file --batch` for blobs, and `rev-parse --show-object-format`. Every call has `GIT_NO_LAZY_FETCH=1`.
+- `GitHistoryLog` reads with `rev-list --first-parent --reverse`, the parent count from the commit objects (`cat-file --batch`: with `--first-parent`, `--parents` lists only the first parent, so a merge would read as linear; sizes are checked first with `--batch-check`, a commit over 1 MiB is `Unreadable`, and the reads are batched under the store's batch limit), one `ls-tree -r -z` per commit it needs (regular files under history paths only, with the store's tree limits), `cat-file --batch` for blobs (a blob over the store's 64 MiB per-file limit is returned empty, never read, as the store does), and `rev-parse --show-object-format`. Every call has `GIT_NO_LAZY_FETCH=1`. A git failure or a missing object is a `HistoryStoreException` (`Unreadable`), which `verify` reports as a failed fetch (§5 step 3).
 - `PushFromCloneAsync` pushes as Spec 026 §6.4 (no force, push options, credential) but once, without its own retry: `repair` loops (§6 step 8). Writable stores only. Spec 026 §3.2's `NotHistory` check looks at the pushed commit, not the tip: a rollback restoring a deleted `meta.json` may push onto a tip without one.
 - Spec 041's CLI `IHistoryVerifier` returns this `HistoryVerification`; its own record goes (Spec 041 §8 updated).
-- `Xping.Cli/History`: `HistoryCommand` (the `history` group), `HistoryVerifyPipeline`, `HistoryRepairPipeline`. `XpingApp` adds the group.
+- `Xping.Cli/History`: `HistoryVerifyPipeline`, `HistoryRepairPipeline`; `IHistoryStoreFactory` gains `OpenForVerify`, whose no-remote refusal carries Spec 026 §3.1's bare reason for XPD061. `Xping.Cli/Commands/HistoryCommand` (the `history` group, beside the other commands). `XpingApp` adds the group.
 
 ## 12. Repairing history (`docs/reference/history.md`)
 
