@@ -211,6 +211,10 @@ Verification replays every compaction on every `compact` run. The cost grows wit
 
 **Target:** the one-year scenario verifies in at most 10 minutes on the measurement machine, fetch excluded, so fetch, verify and compact fit a 60-minute job (GitLab's default job timeout). Phase 4 measures it with Spec 006 §12's generator and records the result here.
 
+**Measurement.** `TheFullVerificationCost` (§13.4) builds the year with Spec 006 §12's generator (`HistorySizeScenario.Full`), plus one late run every 7 days that lands between a compaction's plan and its commit, started before the settle time: 52 compactions are rebuilt over an eligible run, so each costs one extra fold (§4.3 step 5). It then verifies the tip through the real `GitHistoryLog` over the generated bare repo, with a fixed clock, and reports the verify time, the managed heap before and at its peak, the peak working set (both sampled every 50 ms; the runtime reports no peak on every platform) and the bytes allocated, to `artifacts/history-verify-cost.md`. Run it in Release: `dotnet test --project tests/Xping.History.Tests -c Release -- --filter-method "*TheFullVerificationCost" --explicit only` (generation alone took 1 h 34 min in Spec 006 §12.1). `TheVerificationCostRuns` runs the same at the small scale with every test run and checks that the rebuilt compactions pass.
+
+**Result: not measured yet.** Phase 4 built the measurement, but the full-year run (about 1.5 h) wasn't run in the automated phase run, so no time or memory is recorded and the replay window isn't built. A person runs the command above and records the table here; the window is built only if the time is over the target.
+
 **If it misses**, the fallback is a replay window: replay only the compactions of the last `retainDays`, and check older commits by class only (§4.2). This is sound only where the ref can't be force-pushed (Spec 010 T2): every compaction was then replayed by the `compact` after it, and an old commit can't change. Where T2 fails, a careful rewrite passes the full replay too (§16), so the window loses little. It is not built unless the measurement needs it.
 
 ## 11. C# API
@@ -337,7 +341,7 @@ Spec 041 §11.2's setup: `TempGitRepo`, `FakeProviderAdapter`, a bare repo as th
 
 ### 13.4 Cost (explicit)
 
-`TheFullVerificationCost` (`Xping.History.Tests/Size/`, explicit, as Spec 006's `TheFullSizeEstimate`): build the one-year history with Spec 006's generator, verify it, record the time and peak memory in §10.
+`TheFullVerificationCost` (`Xping.History.Tests/Size/`, explicit, as Spec 006's `TheFullSizeEstimate`): build the one-year history with Spec 006's generator, with a compaction rebuilt over a late run every week, verify it, record the time and peak memory in §10. `TheVerificationCostRuns` (not explicit) runs it at the small scale: the verification passes, every commit is walked and every compaction replayed, rebuilt ones included.
 
 ## 14. Code changes
 
