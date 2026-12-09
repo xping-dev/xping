@@ -8,6 +8,7 @@ using Xping.Cli.Commands;
 using Xping.Cli.Comments;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
+using Xping.Cli.Pipeline;
 using Xping.Cli.Summary;
 using Xping.Core;
 using Xping.Core.Changes;
@@ -47,7 +48,8 @@ internal sealed partial class CheckPipeline
     private readonly GitRunner _gitRunner;
     private readonly GitChangeSource _git;
     private readonly DiffPipeline _diff;
-    private readonly ResultReader _results;
+    private readonly ProviderStage _provider;
+    private readonly ResultStage _results;
     private readonly IReadOnlySet<string> _languages;
     private readonly TimeProvider _time;
     private readonly DateTimeOffset _processStart;
@@ -63,7 +65,8 @@ internal sealed partial class CheckPipeline
         _gitRunner = gitRunner;
         _git = new GitChangeSource(gitRunner);
         _diff = new DiffPipeline(_git, cli.Analyzers.Analyzers, cli.Analyzers.Readers, cli.Time);
-        _results = cli.Results.Reader();
+        _provider = new ProviderStage(cli);
+        _results = new ResultStage(cli, gitRunner);
 
         // As DiffPipeline classifies: a run without a diff lists the scan's test files the same way.
         _languages = cli.Analyzers.Analyzers.SelectMany(analyzer => analyzer.Languages).ToHashSet(StringComparer.Ordinal);
@@ -134,7 +137,7 @@ internal sealed partial class CheckPipeline
         if (!local)
         {
             // §4.2 step 1, first: the job's tokens are known to redaction before anything is written.
-            ProviderResolution providers = clock.Run(CheckStages.Provider, () => _cli.Providers.Resolve(options.Provider));
+            ProviderResolution providers = clock.Run(CheckStages.Provider, () => _provider.Read(options.Provider));
             RepoConfig.WriteDiagnostics(_cli, providers.Diagnostics);
             run.Own.AddRange(providers.Diagnostics);
             if (providers.IsAmbiguous)
@@ -144,9 +147,14 @@ internal sealed partial class CheckPipeline
             if (providers.Context is { } read)
             {
                 // §4.2 steps 3 and 4: the fields check uses, then the notes on what it won't do.
-                ProviderContext completed = await clock.RunAsync(
-                        CheckStages.Provider, () => CompleteContextAsync(run, read, providers.Api, cancellationToken))
+                // The default branch always, the PR text only on a pull request.
+                ContextNeeds needs = read.PullRequest is null
+                    ? ContextNeeds.DefaultBranch
+                    : ContextNeeds.DefaultBranch | ContextNeeds.PullRequestText;
+                (ProviderContext completed, IReadOnlyList<Diagnostic> lookups) = await clock.RunAsync(
+                        CheckStages.Provider, () => _provider.CompleteAsync(read, providers.Api, needs, cancellationToken))
                     .ConfigureAwait(false);
+                run.Own.AddRange(lookups);
                 run.Context = completed;
                 run.Own.AddRange(CapabilityNotes.For(completed, options.NoComment));
             }
@@ -229,7 +237,7 @@ internal sealed partial class CheckPipeline
                 clock.Add(stage);
         run.Diff = diff;
 
-        string? headSha = diff?.Changes.Range.HeadSha ?? clock.Run(CheckStages.Git, () => ResolveHead(root, cancellationToken));
+        string? headSha = diff?.Changes.Range.HeadSha ?? clock.Run(CheckStages.Git, () => HeadConfig.ResolveHead(_gitRunner, root, cancellationToken));
         if (headSha is null)
         {
             Diagnostic noHead = DiagnosticCodes.Create(DiagnosticCodes.DiffBaseNotFound, "HEAD is not a commit: there is nothing to check.");
@@ -257,14 +265,14 @@ internal sealed partial class CheckPipeline
         // locally from the working tree, untracked files included (Spec 039 §4.2).
         run.Own.AddRange(clock.Run(
             CheckStages.Git,
-            () => local ? IgnoredWorkingTreeConfigs(root, cancellationToken) : IgnoredConfigs(root, headSha, allowFetch, cancellationToken)));
+            () => local ? IgnoredWorkingTreeConfigs(root, cancellationToken) : HeadConfig.IgnoredFiles(_gitRunner, root, headSha, allowFetch, cancellationToken)));
 
         // §4.3, no diff: the head commit's file is the only side.
         ConfigSides? single = null;
         if (diff is null)
         {
             (XpingConfig? config, IReadOnlyList<Diagnostic> configDiagnostics) = clock.Run(
-                CheckStages.Git, () => ReadHeadConfig(root, headSha, allowFetch, cancellationToken));
+                CheckStages.Git, () => HeadConfig.Read(_git, root, headSha, allowFetch, cancellationToken));
             if (config is null)
                 return await ReportErrorAsync(run, ExitCodes.InputError, configDiagnostics, cancellationToken).ConfigureAwait(false);
             run.Own.AddRange(configDiagnostics);
@@ -342,32 +350,6 @@ internal sealed partial class CheckPipeline
         return await ResultReporting.ReportAsync(
                 _cli, options.Format, options.Output, result, scrubber, writeStderr: true, cancellationToken, LogSection(run))
             .ConfigureAwait(false);
-    }
-
-    // §4.2 step 3: the default branch always, the PR text only on a pull request. An exception is
-    // XPD021 naming its type (§6.2); the fields stay as read.
-    private async Task<ProviderContext> CompleteContextAsync(
-        Run run, ProviderContext context, IProviderApi api, CancellationToken cancellationToken)
-    {
-        ContextNeeds needs = context.PullRequest is null
-            ? ContextNeeds.DefaultBranch
-            : ContextNeeds.DefaultBranch | ContextNeeds.PullRequestText;
-        try
-        {
-            (ProviderContext completed, IReadOnlyList<Diagnostic> diagnostics) =
-                await ProviderContextLookups.CompleteAsync(context, needs, api, cancellationToken).ConfigureAwait(false);
-            run.Own.AddRange(diagnostics);
-            return completed;
-        }
-#pragma warning disable CA1031 // §6.2: a lookup is optional input; any failure leaves the field unknown.
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-#pragma warning restore CA1031
-        {
-            LogContained(_cli.Log, "provider lookups", Redaction.Scrub(ex.ToString()));
-            run.Own.Add(DiagnosticCodes.Create(
-                DiagnosticCodes.ProviderLookupFailed, $"The provider API lookups failed: {ex.GetType().FullName}."));
-            return context;
-        }
     }
 
     /// <summary>
@@ -648,81 +630,38 @@ internal sealed partial class CheckPipeline
         // every earlier run's report files. --results, else the store.
         ResultPatterns patterns = ConfigPrecedence.Results(
             run.Options.Results, run.Options.Local ? [] : sides.Results, root, _cli.Workspace.CurrentDirectory);
-        ResultListing listing = await clock.RunAsync(
-                CheckStages.Import,
-                () => _results.ListAsync(patterns, _cli.Workspace.CurrentDirectory, explicitStore: null, cancellationToken))
-            .ConfigureAwait(false);
-        run.Own.AddRange(listing.Diagnostics);
-
-        // Spec 012 §9.1: only JUnit and TRX carry no fingerprints. After a listing error the exit is
-        // 2 whatever the keys are, so the scan is skipped; the import still runs for its diagnostics.
-        FingerprintLookup? lookup = null;
-        if (listing.HasJUnitOrTrx && !listing.Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error))
-            lookup = clock.Run(CheckStages.Analysis, () => ScanIdentities(run, root, classification, cancellationToken));
-
-        ImportContext import = new(
+        ResultRequest request = new(
+            patterns,
+            _cli.Workspace.CurrentDirectory,
+            ExplicitStore: null,
             context is null ? null : ProviderStamping.Run(context),
             ProviderStamping.Environment(context, HostFacts.Current, envOverride: null),
+            run.Options.Env,
             root,
-            _time,
-            lookup,
-            run.Options.Env);
-        ResultRead read = await clock.RunAsync(CheckStages.Import, () => _results.ImportAsync(listing, import, cancellationToken))
-            .ConfigureAwait(false);
+            classification);
+        ResultStageResult stage = await _results.RunAsync(request, clock, run.Own, cancellationToken).ConfigureAwait(false);
 
-        // ResultRead.Diagnostics start with the listing's, already added.
-        run.Own.AddRange(read.Diagnostics.Skip(listing.Diagnostics.Count));
-        run.Inputs = run.Inputs with { Results = [.. read.Files.Select(ResultInput).OrderBy(file => file.Path, StringComparer.Ordinal)] };
-        if (read.HasErrors)
+        run.Inputs = run.Inputs with { Results = [.. stage.Read.Files.Select(ResultInput).OrderBy(file => file.Path, StringComparer.Ordinal)] };
+        if (stage.Failed)
             return (null, true);
 
         // "Results: none." (Spec 034 §6.1): rules that need results skip with XPD029.
-        if (read.Inputs.Count == 0)
+        if (stage.Run is not { } assembled)
             return (null, false);
-
-        RunAssembly assembly = clock.Run(CheckStages.Import, () => RunAssembler.Assemble(read.Inputs));
-        run.Own.AddRange(assembly.Diagnostics);
 
         // Spec 039 §6, timed in import.
         if (run.Options.Local && run.Diff is { } diff)
         {
             FreshnessResult freshness = clock.Run(
                 CheckStages.Import,
-                () => ResultFreshness.Check(assembly.Run, ChangedFileTimes.Read(root, diff.Changes.Files, _languages, _cli.Log)));
+                () => ResultFreshness.Check(assembled, ChangedFileTimes.Read(root, diff.Changes.Files, _languages, _cli.Log)));
             if (freshness is FreshnessResult.Stale stale)
                 run.Own.Add(stale.Diagnostic);
             else if (freshness == FreshnessResult.NoTimes)
                 LogNoSessionTimes(_cli.Log);
         }
 
-        return (assembly.Run, false);
-    }
-
-    // Spec 012 §9: every test file of the working tree, each scanner over its languages. A throw is a
-    // bug (§6.2); the expected problems are XPD027.
-    private FingerprintLookup ScanIdentities(Run run, string root, ClassificationOptions classification, CancellationToken cancellationToken)
-    {
-        IReadOnlyList<IIdentityScanner> scanners = _cli.Results.Scanners;
-        HashSet<string> languages = new(scanners.SelectMany(scanner => scanner.Languages), StringComparer.Ordinal);
-        TestFileListing files = TestFiles.List(_gitRunner, root, classification, languages, cancellationToken);
-
-        List<IdentityScanEntry> entries = [];
-        List<string> unparsed = [];
-        foreach (IIdentityScanner scanner in scanners)
-        {
-            SourceFile[] own = [.. files.Files.Where(file => scanner.Languages.Contains(FileClassifier.LanguageOf(file.Path), StringComparer.Ordinal))];
-            if (own.Length == 0)
-                continue;
-
-            IdentityScan scan = scanner.Scan(own, cancellationToken);
-            entries.AddRange(scan.Entries);
-            unparsed.AddRange(scan.Unparsed);
-        }
-
-        if (TestFiles.IncompleteDiagnostic(files.Skipped, unparsed) is { } incomplete)
-            run.Own.Add(incomplete);
-
-        return FingerprintLookup.From(entries.Select(entry => (entry.RunName, entry.Entry)));
+        return (assembled, false);
     }
 
     // Spec 007 §3.2: repo-relative, or only the file name for a file outside the repository.
@@ -738,26 +677,6 @@ internal sealed partial class CheckPipeline
         file.State == Xping.Evidence.Results.ResultFileState.Failed ? Xping.Core.Results.ResultFileState.Failed : Xping.Core.Results.ResultFileState.Imported,
         file.Sessions,
         file.Executions);
-
-    // HEAD on a run without a diff; null when HEAD is not a commit (an empty repository).
-    private string? ResolveHead(string root, CancellationToken cancellationToken)
-    {
-        GitResult head = _gitRunner.Run(root, ["rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD^{commit}"], cancellationToken);
-        return head.Succeeded && head.FirstLine.Length > 0 ? head.FirstLine : null;
-    }
-
-    // Spec 005 §3 over the head commit's tracked paths (§4.3): RepoConfig.TryLoad isn't called.
-    private IReadOnlyList<Diagnostic> IgnoredConfigs(string root, string headSha, bool allowFetch, CancellationToken cancellationToken)
-    {
-        GitResult tree = _gitRunner.Run(
-            root,
-            ["ls-tree", "-r", "-z", "--name-only", "--full-tree", headSha],
-            new GitRunOptions { NoLazyFetch = !allowFetch },
-            cancellationToken);
-        return tree.Succeeded
-            ? ConfigLocation.IgnoredFiles(tree.OutputText.Split('\0', StringSplitOptions.RemoveEmptyEntries))
-            : throw new InvalidOperationException($"git ls-tree failed at {headSha}: {tree.Error.Trim()}");
-    }
 
     // Spec 039 §4.2: the working tree's paths, untracked ones included, so an untracked nested
     // .xping.yml is reported too. Ignored files never count.
@@ -792,29 +711,6 @@ internal sealed partial class CheckPipeline
     }
 
     private static CheckMode Mode(Run run) => run.Options.Local ? CheckMode.Local : CheckMode.Ci;
-
-    // §4.3, no diff: invalid (XPD009) or of another major (XPD003) is exit 2; a missing file is the defaults.
-    private (XpingConfig? Config, IReadOnlyList<Diagnostic> Diagnostics) ReadHeadConfig(
-        string root, string headSha, bool allowFetch, CancellationToken cancellationToken)
-    {
-        string? text;
-        try
-        {
-            text = _git.ReadFile(root, headSha, ConfigLocation.FileName, allowFetch, cancellationToken);
-        }
-        catch (ChangeSetException ex)
-        {
-            return (null, [ex.Diagnostic]);
-        }
-
-        if (text is null)
-            return (XpingConfig.Default, []);
-
-        ConfigLoadResult loaded = ConfigLoader.Parse(text, ConfigLocation.FileName);
-        return loaded.Config is null || loaded.Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-            ? (null, loaded.Diagnostics)
-            : (loaded.Config, loaded.Diagnostics);
-    }
 
     // §7.2: totals once, at the end, in §7.1's order; then one line per rule (§4.6).
     private void LogTimes(IReadOnlyList<StageTiming> stages, IReadOnlyList<RuleRun> rules)

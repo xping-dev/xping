@@ -106,6 +106,35 @@ These forms were checked on GitHub.com, GitLab.com and Azure DevOps Services. Wh
 
 `xping init` prints the setup steps.
 
+## Recording
+
+`xping record` adds runs to history. It runs at the end of a default-branch CI job, reads that job's test results, and appends one run file per environment in one commit. On anything else (a pull request, another branch, no `XPING_HISTORY_TOKEN`) it refuses with XPD056 and exit 2, before it reads `.xping.yml`: a `record` step in a PR job is a wiring mistake to fix. A lost push (the remote unreachable, a timeout, 10 lost races) is warning XPD059 and exit 0. Exit codes: [exit-codes.md](exit-codes.md#xping-record).
+
+**Run `record` when the tests fail.** History that sees only green runs has no failures to count. Run the step or job unless the run was cancelled, and don't let a failing test step end the job before it:
+
+| Provider | Condition |
+|---|---|
+| GitHub Actions | `if: ${{ !cancelled() }}`, on a fan-in job too, whose `needs` would otherwise skip it |
+| GitLab CI | `when: always` on the `record` job |
+| Azure Pipelines | `condition: succeededOrFailed()` |
+
+**Where it runs.** A run file is named after the commit, the run id, the job attempt of the job `record` runs in, and the environment's key, job name and matrix leg. So a job's run lands once only when it is recorded once, under its own key:
+
+| Setup | Where `record` runs |
+|---|---|
+| One test job | At the end of that job. |
+| JUnit or TRX results | In the job that ran the tests: these formats carry no environment, so they get the importing job's key. |
+| Matrix legs (OS, database, …) | In each leg, with `--env` set from the matrix values. Or one `record --fan-in` job over session files; on GitHub only when each leg wrote its sessions with `xping capture --env`. |
+| Shards of one test job | One `record --fan-in` job over session files. On GitLab each shard job may record itself instead. |
+
+**Its own job, or a fan-in.** By default `record` writes only the environments of its own job (same job name and matrix leg). Results of other jobs, such as leftovers on a self-hosted runner that keeps `.xping/` between jobs, are left out with warning XPD060. `--fan-in` records every environment it finds, one file each: for one `record` job over session files other jobs uploaded. Shards on GitHub and Azure DevOps need it: they share job name, leg and attempt, so per-shard `record`s write the same path and every shard after the first is lost (XPD057). In a fan-in, each leg's file carries the `record` job's attempt and start time. On GitLab and Azure DevOps, don't retry a fan-in `record` job alone: its new job attempt records the same legs again under new names.
+
+The filter can't tell apart siblings that share a job name and leg (shards, or GitHub matrix legs without `--env`). On a runner that keeps its workspace, pass `--results` with the job's own folder.
+
+**The writer credential goes only into the `record` step**, after the tests, so test code never sees it. GitHub and Azure DevOps map secrets per step. GitLab sets CI/CD variables for the whole job, so scope `XPING_HISTORY_TOKEN` to an environment only the `record` and `compact` jobs declare, and run `record` in its own job: tests write sessions with `xping capture`, and a `record --fan-in` job reads them.
+
+`xping init` writes these steps.
+
 ## Commits
 
 Xping builds each commit with git plumbing on the fetched tip, never in a working tree, and pushes without force. If another job pushed first, it rebuilds on the new tip and tries again (up to 10 times). It never edits a run file and refuses a branch whose tip has no `meta.json`.

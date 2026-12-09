@@ -76,7 +76,7 @@ public sealed class ProviderContextSourceTests
     [Fact]
     public void TheTestHostSeesNoCiEnvironment()
     {
-        var (exitCode, _, error) = Run(null, null, "record", "--verbose");
+        var (exitCode, _, error) = Run(null, null, "backfill", "--verbose");
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("No CI provider detected", error, StringComparison.Ordinal);
@@ -97,11 +97,11 @@ public sealed class ProviderContextSourceTests
 
     [Theory]
     [InlineData("compact", "github")]
-    [InlineData("record", "gitlab")]
+    [InlineData("backfill", "gitlab")]
     [InlineData("backfill", "azure-devops")]
     [InlineData("compact", "none")]
     [InlineData("compact", "auto")]
-    [InlineData("record", "github")]
+    [InlineData("backfill", "github")]
     [InlineData("backfill", "none")]
     public void ProviderAcceptsItsFiveValues(string command, string provider)
     {
@@ -164,7 +164,7 @@ public sealed class ProviderContextSourceTests
     [Fact]
     public void AForcedProviderReportsItsMissingValuesAndGoesOn()
     {
-        var (exitCode, _, error) = Run(null, null, "record", "--provider", "github");
+        var (exitCode, _, error) = Run(null, null, "backfill", "--provider", "github");
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("GITHUB_SERVER_URL", error, StringComparison.Ordinal);
@@ -179,7 +179,7 @@ public sealed class ProviderContextSourceTests
         };
         var environment = new FakeEnvironment((adapter.MarkerVariable, "true"));
 
-        var (exitCode, _, error) = Run(environment, adapter, "record", "--verbose");
+        var (exitCode, _, error) = Run(environment, adapter, "backfill", "--verbose");
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("CI provider: GitLab, event Scheduled, repository group/fake, run 4242", error, StringComparison.Ordinal);

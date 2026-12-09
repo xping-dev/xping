@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.Security;
 using System.Text;
 using Xping.Core.Diagnostics;
 using Xping.Core.Results;
@@ -158,51 +157,15 @@ internal sealed class JobSummaryReporter(
         }
     }
 
-    /// <summary>
-    /// A file Xping owns: written to <c>&lt;path&gt;.&lt;pid&gt;.tmp</c> and moved over the target, its
-    /// directories created (Spec 036 §2). The temp file is deleted if the write fails.
-    /// </summary>
-    private static async Task<string?> ReplaceAsync(string path, byte[] bytes, CancellationToken cancellationToken)
-    {
-        string temp = $"{path}.{Environment.ProcessId}.tmp";
-        bool moved = false;
-        try
-        {
-            if (Path.GetDirectoryName(path) is { Length: > 0 } directory)
-                Directory.CreateDirectory(directory);
+    /// <summary>A file Xping owns (Spec 036 §2): replaced whole, the temp file deleted if the write fails.</summary>
+    private static async Task<string?> ReplaceAsync(string path, byte[] bytes, CancellationToken cancellationToken) =>
+        await OwnedFile.ReplaceAsync(path, bytes, cancellationToken).ConfigureAwait(false) is { } ex ? Message(path, ex) : null;
 
-            await File.WriteAllBytesAsync(temp, bytes, cancellationToken).ConfigureAwait(false);
-            File.Move(temp, path, overwrite: true);
-            moved = true;
-            return null;
-        }
-        catch (Exception ex) when (IsWriteFailure(ex))
-        {
-            return Message(path, ex);
-        }
-        finally
-        {
-            if (!moved)
-                TryDelete(temp);
-        }
-    }
+    private static bool IsWriteFailure(Exception ex) => OwnedFile.IsWriteFailure(ex);
 
-    private static bool IsWriteFailure(Exception ex) =>
-        ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or SecurityException;
-
-    // The OS message usually ends in its own period; the sentence ends in one.
-    private static string Message(string path, Exception ex) =>
-        $"CI summary not written to {path}: {ex.Message.TrimEnd().TrimEnd('.')}.";
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The write already failed; that is what XPD051 says.
-        }
-    }
+    /// <summary>XPD051's text for a write that failed (§9); <c>record</c>'s empty report uses it too.</summary>
+    /// <param name="path">The target.</param>
+    /// <param name="ex">The write failure.</param>
+    /// <returns>The message.</returns>
+    internal static string Message(string path, Exception ex) => $"CI summary not written to {path}: {OwnedFile.Reason(ex)}.";
 }

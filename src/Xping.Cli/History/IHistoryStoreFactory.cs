@@ -21,4 +21,13 @@ internal interface IHistoryStoreFactory
     /// <returns>The store, none with XPD042, or a refusal with XPD043.</returns>
     HistoryStoreOpening OpenForRead(
         ProviderResolution provider, string historyRef, string repoRoot, bool local, CancellationToken cancellationToken);
+
+    /// <summary>Opens history for writing, as <see cref="HistoryStores.OpenForWrite"/> (Spec 040 §4.6).</summary>
+    /// <param name="provider">The resolved provider, with the context as completed by the lookups.</param>
+    /// <param name="historyRef">The resolved <c>history.ref</c>.</param>
+    /// <param name="repoRoot">The repository's folder.</param>
+    /// <param name="cancellationToken">Cancels the local git calls.</param>
+    /// <returns>A writable store, or a refusal.</returns>
+    HistoryStoreOpening OpenForWrite(
+        ProviderResolution provider, string historyRef, string repoRoot, CancellationToken cancellationToken);
 }

@@ -20,7 +20,7 @@ public sealed class ProviderEnvironmentTests
         Environment.SetEnvironmentVariable("GITHUB_ACTIONS", "true");
         try
         {
-            var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, "record", "--verbose");
+            var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, "backfill", "--verbose");
 
             Assert.Equal(ExitCodes.NotImplemented, exitCode);
             Assert.Contains("No CI provider detected", error, StringComparison.Ordinal);
@@ -45,7 +45,7 @@ public sealed class ProviderEnvironmentTests
             ["GITHUB_REF_NAME"] = "main",
         };
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, environment, "record", "--verbose");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, environment, "backfill", "--verbose");
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("CI provider: GitHub, event Push, repository octo/app", error, StringComparison.Ordinal);
