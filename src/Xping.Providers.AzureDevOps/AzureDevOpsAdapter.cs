@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using Xping.Core.Git;
+using Xping.Providers.Backfill;
 using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
@@ -89,6 +90,12 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
         return HistoryRemotes.Build(
             context, [segments[1], "_git", segments[2]], string.Empty, Credential(secrets.HistoryReader), Credential(secrets.HistoryWriter), []);
     }
+
+    /// <inheritdoc />
+    /// <remarks>TODO(spec 053): the Azure DevOps source.</remarks>
+    public BackfillSourceResult CreateBackfillSource(
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options) =>
+        BackfillSourceResult.NotBuilt;
 
     internal static GitCredential? Credential(VcsCredential? credential) =>
         credential is null ? null

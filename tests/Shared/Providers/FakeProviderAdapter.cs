@@ -4,6 +4,7 @@
 using Xping.Core.Diagnostics;
 using Xping.Core.Runs;
 using Xping.Providers;
+using Xping.Providers.Backfill;
 using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
@@ -68,4 +69,17 @@ internal sealed class FakeProviderAdapter(SessionCiProvider provider = SessionCi
     public HistoryRemoteResult HistoryRemoteResult { get; init; } = HistoryRemoteResult.Unavailable("the fake adapter has no history remote");
 
     public HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets) => HistoryRemoteResult;
+
+    /// <summary>The result <see cref="CreateBackfillSource"/> returns; not built by default.</summary>
+    public BackfillSourceResult BackfillSourceResult { get; init; } = BackfillSourceResult.NotBuilt;
+
+    /// <summary>The options each <see cref="CreateBackfillSource"/> call was given, in order.</summary>
+    public List<BackfillSourceOptions> BackfillRequests { get; } = [];
+
+    public BackfillSourceResult CreateBackfillSource(
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options)
+    {
+        BackfillRequests.Add(options);
+        return BackfillSourceResult;
+    }
 }

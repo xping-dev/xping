@@ -79,6 +79,16 @@ Precedence: `130` (cancelled) > `64` (the command line) > `70` > `2` > `0`.
 
 Precedence: `130` (cancelled) > `64` (the command line) > `70` > `4` > `2` > `0`.
 
+## `xping backfill`
+
+`backfill` never exits 1: it has no findings. It may run where `record` may: a push, scheduled or manual run on the default branch with `XPING_HISTORY_TOKEN`, `--dry-run` included.
+
+- `0`: done; nothing to backfill; stopped early by `--max-runs`, the provider's rate limit, an unreachable provider or a lost push (XPD081: run it again to continue); runs skipped for a failure (XPD080: the next backfill tries them again).
+- `2`: the run may not write history (XPD056): no CI provider or `--provider none`, not a default-branch run, the default branch unknown, `XPING_HISTORY_TOKEN` not set, no history remote, the writer credential rejected, a push refused by a server rule, or a branch that isn't Xping history; a history written by a newer Xping (XPD014, XPD056), or an invalid `meta.json` or `stats/state.json` (XPD013, XPD056); no backfill source for the provider, no provider API token, an unsupported repository, a source option for another provider, or the provider refused the token (XPD079; runs already added stay); several CI providers detected with `--provider auto` (XPD019); `.xping.yml` in `HEAD` invalid (XPD009) or of another major `schemaVersion` (XPD003); not in a git repository (XPD017); `history.ref` the default or the current branch (XPD043).
+- `64`: a bad `--since` date, `--max-runs` below 1, or a bad `--history-ref`.
+
+Precedence: `130` (cancelled: the pending batch is not written) > `64` (the command line) > `70` > `2` > `0`.
+
 ## `xping history verify`
 
 `history verify` never exits 1: it has no findings. It writes nothing, so it may run on any CI job that can read the history branch, pull requests included.

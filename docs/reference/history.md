@@ -154,6 +154,50 @@ Deleted 61 runs started before 2026-09-03T03:00:00Z (retainDays 90).
 
 A `record` that lands meanwhile is kept and stays pending. Two `compact` runs at once: one commits, the other prints `Another compaction landed first; nothing written.` and exits 0. A transient store failure is warning XPD059 and exit 0: the next day's run folds two days. A failed full fetch for verification is exit 2, since it would fail the same way every day. Run it off-peak, at a fixed minute rather than `:00`. Exit codes: [exit-codes.md](exit-codes.md#xping-compact).
 
+## Backfill
+
+A new history is empty, so every history verdict starts at "no baseline". `xping backfill` fills it from the CI provider's own records of past default-branch runs: it lists them through the provider's API, downloads each job's test results, and writes run files marked `"backfilled": true`, through the same projection and store `record` uses. Until a provider's source is built (GitHub artifacts, GitLab JUnit reports, Azure DevOps test runs), `backfill` stops with XPD079 there.
+
+**Run it once, at adoption, in a manual default-branch job, then `compact` in the same job.** Backfilled runs are pending run files, and `check` reads every pending run until `compact` folds them; they are older than the settle time, so one `compact` right after folds them all. Run it before the first scheduled `compact` where you can (`xping init` is the natural moment): runs backfilled into an already compacted history fold late (XPD082), and "runs since last failure" can then be a lower bound. The job checks out `HEAD` (depth 1 is enough) and maps two credentials into the `backfill` step: `XPING_HISTORY_TOKEN`, as for `record`, and the provider API token that reads past runs.
+
+| Provider | Job | API token |
+|---|---|---|
+| GitHub Actions | `on: workflow_dispatch`, `environment: xping-history` for the writer token | `GITHUB_TOKEN` with `permissions: { actions: read, contents: read }` |
+| GitLab CI | A pipeline run from the UI (`rules: - if: $CI_PIPELINE_SOURCE == "web"`); the job declares the environment that holds `XPING_HISTORY_TOKEN` | `XPING_GITLAB_TOKEN`: a project access token with `read_api` and at least the Reporter role |
+| Azure Pipelines | A manual run (`trigger: none`) | `SYSTEM_ACCESSTOKEN` mapped into the step; the build service needs "View builds", "View test runs" and "Read" on the repository |
+
+```yaml
+# GitHub Actions
+on: workflow_dispatch
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    environment: xping-history
+    permissions: { actions: read, contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - run: xping backfill
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XPING_HISTORY_TOKEN: ${{ secrets.XPING_HISTORY_TOKEN }}
+      - run: xping compact
+        env:
+          XPING_HISTORY_TOKEN: ${{ secrets.XPING_HISTORY_TOKEN }}
+```
+
+**What it imports.** Runs started from `--since` (default: now minus `history.retainDays`, and never before the history's `prunedBefore`) up to 6 hours ago; younger runs are left to `record`. Push, scheduled and manual runs on the default branch only. The walk goes oldest first. Each run is written whole, all its files in one commit, or not at all: a run with a job whose results failed to download or import is skipped (XPD080) and tried again next time. Runs are appended in batches of 100, one commit each. A run already in history is skipped whatever wrote it, matched by commit and run id, so a second backfill adds nothing and a backfill after `record` never doubles a run.
+
+**Environment keys.** A past job's CI variables are gone, so JUnit and TRX results get a key built from what the provider's API says about the job, never from the machine `backfill` runs on. Where the API can't give every part `record` would have read, the files are still written and XPD083 counts them; their baselines may not match runs `record` writes. Session files written by the SDK or `xping capture` keep their own key. JUnit and TRX tests get name keys; the fingerprint aliases `record` finds carry them over.
+
+**Resuming.** There is no state file: the history is the record of what was imported. `--max-runs` stops after that many runs added; the provider's rate limit, an unreachable provider or a lost push stops the walk too (XPD081, exit 0). In each case the finished batches stay. Run the job again to continue: runs already added are skipped without a download. A refused API token is XPD079 and exit 2.
+
+```
+Added 100 runs (212 run files) started 2026-10-02 to 2026-11-29.
+Backfill done: 412 runs added, 30 already in history, 12 without results, 40 expired, 2 in settle time, 5 not imported (XPD080).
+```
+
+`--dry-run` runs every stage, downloads included, with the same credentials, and prints `Would add …` per batch, then `Dry run: nothing written.` Exit codes: [exit-codes.md](exit-codes.md#xping-backfill).
+
 ## Commits
 
 Xping builds each commit with git plumbing on the fetched tip, never in a working tree, and pushes without force. If another job pushed first, it rebuilds on the new tip and tries again (up to 10 times). It never edits a run file, except that `history repair` may restore one's earlier bytes, and refuses a branch whose tip has no `meta.json` (a rollback that restores a deleted `meta.json` is checked on the commit it pushes).

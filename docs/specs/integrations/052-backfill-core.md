@@ -1,6 +1,6 @@
 ---
 spec: "052"
-status: ready
+status: done
 depends_on: ["001", "005", "006", "008", "022", "023", "024", "026", "040", "041"]
 ---
 
@@ -78,6 +78,7 @@ As Spec 040 §4.6: `HistoryStores.OpenForWrite` (no remote → XPD056, exit 2), 
 - `StoredAliases`, as `record`.
 - `prunedBefore` (Spec 006 §10), when set.
 - **Runs in history**: from `snapshot.List("runs/")`, the set of `(commitSha, runId)` taken from each path's first two parts (Spec 006 §5.4). Valid because `RunFileNames` writes `<commitSha>-<runId>-…` and every source's run id is digits only (§5.1), as every provider's live run id is, so the first `-` after the SHA ends the run id. A path that doesn't parse is ignored here.
+- A branch without `meta.json` is refused here (`WriteRefusals.NotHistory`, XPD056, exit 2), as `compact` does (Spec 041 §4.4), not left to the first append: nothing is listed or fetched first. A transient store failure in this read is XPD081, exit 0, as a lost push (§5.3).
 - **Compacted**: `state.json` lists at least one folded run → one XPD082 (info): ``History on `<ref>` is already compacted: backfilled runs fold as late runs, so "runs since last failure" can be a lower bound (Spec 006 §7.3).``
 
 Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, and runs that landed meanwhile are dropped from the batch and counted as already in history. That covers a `record` of an older run's re-run attempt (GitHub allows re-runs for 30 days) landing during a long backfill. Two backfills at once write the same paths (`AlreadyExists`). A `record` that lands between that re-read and the push can still double one run; rare, and accepted (§15).
@@ -99,7 +100,7 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so). Runs the re-read before a mid-walk append drops (§4.5) give their budget back, and the walk goes on while runs remain. The final flush comes after the walk has ended, so runs it drops are not replaced: the summary then reports fewer than n added.
 4. **Jobs**: `source.ListJobsAsync(run, ct)`, then `BackfillRuns.CheckJobs` (§5.1's job rows). Any job failing them skips the whole run with reason `invalid`.
 5. **Fetch**, each job in the order listed: a new empty directory under the system temp folder; `source.FetchAsync(job, directory, ct)` (§7.2). `NoResults` and `Expired` leave the job out; `Failed` skips the whole run (XPD080).
-6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, or `ResultRead.HasErrors` → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
+6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, `ResultRead.HasErrors`, or an XPD041 (a walked file that is empty or whose head can't be read, which the walk leaves out of `Files`) → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
 7. **Assemble and project**: `RunAssembler.Assemble`, then `RunProjection.Project` for every `EnvironmentRun` (a job's results may hold several, as a fan-in's do, Spec 040 §7.1), with:
 
 | Option | From |
@@ -139,8 +140,10 @@ Added 100 runs (212 run files) started 2026-10-02 to 2026-11-29.
 Backfill done: 412 runs added, 30 already in history, 12 without results, 40 expired, 2 in settle time, 5 not imported (XPD080).
 ```
 
-- The summary leaves out zero counts. When the walk ended early: ``Backfill stopped (<--max-runs 50 reached | XPD081>): 50 runs added, …; run xping backfill again to continue.``
-- With `--dry-run`: ``Would add …`` per batch, and a last line ``Dry run: nothing written.``
+- The summary leaves out zero counts, except the runs added, which it always names (`Backfill done: 0 runs added, 100 already in history.`). When the walk ended early: ``Backfill stopped (<--max-runs 50 reached | XPD081>): 50 runs added, …; run xping backfill again to continue.``
+- With `--dry-run`: ``Would add …`` per batch, the summary with ``<n> runs would be added``, and a last line ``Dry run: nothing written.`` A dry run doesn't re-read the listing before a batch (§4.5): nothing is appended.
+- After a refused token (§5.3) the summary is ``Backfill stopped (XPD079): …``, and the exit 2.
+- A setup failure from a mid-walk append (§4.8) exits 2 at once, after its XPD056, without the summary line; the batches before it stay.
 - Nothing listed at all: ``Nothing to backfill: the provider lists no default-branch run between <since> and <until>.``
 - Values go through Spec 036 §8's printable-text rule; diagnostics go to stderr through `DiagnosticPrinter`.
 
@@ -204,6 +207,7 @@ The key decides which baseline a run feeds (Spec 024), and it is part of the pat
 - **Session files without a job** (a host-only key such as `linux-x64`, written where the CI variables weren't visible) take the built environment below, as Spec 024 §7.1 does in CI: a host-only key never reaches history. `ImportContext`'s stamping already does this when the built environment has a job; when it has none either, the file keeps `default`-like coarseness and counts for XPD083.
 - **Everything else** (JUnit, TRX, session files the source wrote from API data, §7.2) gets the environment core builds from the job: `EnvironmentCapture.Build(job.Job, job.Runner, new HostFacts(null, null, null))`. Never `HostFacts.Current`: the backfill machine's OS and CPU count say nothing about a past job. A part the source couldn't read stays absent, so the key is coarser, never wrong in another way.
 - `BackfillJob.KeyIsExact` is the source's claim that `Job` and `Runner` hold every key part `record` would have read in that job (Spec 024 §4.2 table, §5). Each source spec says, per provider and part, what the API gives (for example GitHub's job display name versus `GITHUB_JOB`, and no `--env` leg).
+- A run file "used the built environment" when its key is the built environment's key. It counts as approximate when `KeyIsExact` is `false`, or when the built environment has no job (the jobless session files above).
 - Jobs whose results used the built environment and whose `KeyIsExact` is `false` are still written. One XPD083 per backfill: ``<n> run files have an environment key the provider's API couldn't fully rebuild; their baselines may not match runs recorded by record (Spec 052 §6).`` and the verbose log lists the keys. They still count where baselines are compared across environments (XP003, XP005; Spec 025 §6.2) and in `xping stats`. Open point O2.
 
 ## 7. Source contract
@@ -269,7 +273,8 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 
 - `SourceId` is opaque to core and handed back to the source (`ListJobsAsync`, `FetchAsync`).
 - `JobIdentity` and `RunnerFacts` are Spec 024's, so a source builds them with the same rules (`EnvironmentCapture.ReadJob` parses a GitLab job name; Spec 024 §5.2).
-- The three adapters return `NotBuilt` until their source spec lands.
+- The three adapters return `NotBuilt` until their source spec lands (`BackfillSourceResult.NotBuilt`; `Available(source)` and `Unavailable(reason)` build the others).
+- The contract also gets `BackfillSourceContractTests` (each adapter's `NotBuilt`, `IsEmpty`, the exception's default `Unreachable`) and `BackfillHttpClientTests` (§7.4's log line and budget) beside §12.1's.
 
 ### 7.2 What a source must do
 
@@ -298,9 +303,10 @@ public sealed record ArchiveExtraction(bool Extracted, int Files, long Bytes, Ar
 public enum ArchiveRefusal { Limit, Corrupt }   // Limit: a size or count limit; Corrupt: anything else (bad entry, header, CRC, truncation, empty)
 ```
 
-- At most 256 MiB read from the stream, 10 000 entries and 1 GiB extracted; the sizes are counted as bytes are written, not trusted from the headers.
-- Regular files only: an entry with a Unix symlink or other non-file mode in its external attributes is refused. Names: `/` and `\` as separators; no empty, `.` or `..` segment; not rooted; no drive letter; no character below U+0020; each resolved path must be under `directory`. A name that appears twice is refused.
-- `ExtractGzipAsync`: the same stream and total limits, 10 000 members, 256 MiB per member; each member's CRC32 and length checked; member names ignored (Spec 054 §6.1).
+- At most 256 MiB read from the stream, 10 000 entries and 1 GiB extracted (public constants `MaxReadBytes`, `MaxEntries`, `MaxExtractedBytes`, `MaxMemberBytes`); the sizes are counted as bytes are written, not trusted from the headers. A zip is copied to a temp file outside `directory` (the zip reader needs a seekable stream), under the read limit. An entry whose written size or CRC-32 differs from its header is `Corrupt` (the runtime's zip reader stops a deflated entry at its header's size, so a header that understates is caught here, not by the total). The entry count is taken before the zip reader opens the archive (it makes an object per entry): the largest of the end-of-central-directory record's count, the zip64 record's count when there is one, and the central directory headers walked from each record's offset, each walk stopping past the limit. Both records count because the reader takes zip64 only when an EOCD field is saturated, so a zip64 record can disagree with what the reader walks. A saturated EOCD field (count 0xFFFF, offset 0xFFFFFFFF) is zip64's sentinel and is left out when there is a zip64 record.
+- Regular files only: an entry with a Unix symlink or other non-file mode in its external attributes is refused; a directory entry (name ending in a separator) only creates its directory. Names: `/` and `\` as separators; no empty, `.` or `..` segment; not rooted; no drive letter; no `:` (a Windows alternate data stream); no segment ending in a dot or a space (Windows drops them); no character below U+0020 and no lone surrogate; each resolved path must be under `directory`. These hold on every OS, so an archive reads alike everywhere. A name that appears twice is refused, compared ignoring case and in Unicode NFC (on macOS and Windows names differing in case are one file, and APFS takes NFC and NFD as one too), and so is an entry under a name another entry writes as a file. Every name is checked before anything is written. A file or directory the filesystem still won't create beside the others (a folding the checks don't know) is `Corrupt`, not a disk failure. An archive with no file is `Corrupt`. Entry names in a `Reason` have control characters replaced and are cut at 200 characters.
+- `ExtractGzipAsync`: the same stream and total limits, 10 000 members, 256 MiB per member; each member's CRC32 and length checked; member names ignored (Spec 054 §6.1). Members are split by reading the header and trailer around each member's deflate data (RFC 1952), so a stream with bytes after the last member, an empty stream or a reserved flag is `Corrupt`. `prefix` must be a plain file name (`ArgumentException` otherwise).
+- Cancellation or a disk failure empties `directory` too, then rethrows.
 - A refused archive is the job's `Failed` (the run is retried next time; a source spec may treat a refused archive as permanent and say why).
 
 ### 7.4 The backfill HTTP client
@@ -308,9 +314,10 @@ public enum ArchiveRefusal { Limit, Corrupt }   // Limit: a size or count limit;
 Built by the CLI for `CreateBackfillSource`, separate from `IProviderApi`'s (Spec 047 §7: its 30 s total budget fits a lookup, not a backfill):
 
 - `AllowAutoRedirect = false`: the client never follows a `3xx` itself, so no host other than `ApiUrl` is called, except by the explicit second request of Spec 055 §7.2 (GitHub) and Spec 054 §7.1 (gitlab.com), under AGENTS.md's backfill exception (O1), which is why the client has no host guard: each of those classes checks its own host set. No client-wide download mode is added: each source follows its provider's one redirect in its own class, with this client, and a later source that needs the same specifies its own, under the same rule.
-- 30 s per request; a download (a response read as a stream) 5 min.
-- JSON bodies over 8 MiB are not parsed (`Failed` for a job, `Unreachable` for a listing, or the run's failure where §7.2 allows it), as Spec 047 §7.
-- The verbose log gets one line per request: method, path without query, status, milliseconds. Never a header or a body. The storage requests of Spec 055 §7.2 and Spec 054 §7.1 log their host instead of their path.
+- 30 s per request; a download (a response read as a stream) 5 min. The client's own timeout is the 30 s (`HttpClient.Timeout`: the whole of a buffered request, the headers of a streamed one); a source reading a download's body cancels it after `BackfillHttp.DownloadTimeout`.
+- JSON bodies over 8 MiB (`BackfillHttp.MaxJsonBytes`) are not parsed (`Failed` for a job, `Unreachable` for a listing, or the run's failure where §7.2 allows it), as Spec 047 §7.
+- The verbose log gets one line per request: method, path without query, status (or `failed`), milliseconds. Never a header or a body. The storage requests of Spec 055 §7.2 and Spec 054 §7.1 log their host instead of their path: any request whose scheme and host aren't `ApiUrl`'s logs its host.
+- Code: `BackfillHttpClient.Create(apiUrl, logger)` in `Xping.Cli/Hosting` (a `SocketsHttpHandler` under a logging `DelegatingHandler`); the budgets in `Xping.Providers.Abstractions/Backfill/BackfillHttp` (`RequestTimeout`, `DownloadTimeout`, `MaxJsonBytes`), so a source reads them from the contract. Built in phase 1; phase 2 creates it per backfill.
 
 ## 8. Exit codes
 
@@ -343,13 +350,14 @@ Stopping early is exit 0, as a lost push is for `record`: the history is correct
 internal sealed record BackfillOptions(DateTimeOffset? Since, int? MaxRuns, string? HistoryRef, ProviderChoice Provider, bool DryRun,
     BackfillSourceOptions SourceOptions);   // §3's source options, passed to CreateBackfillSource (§4.4)
 
-// §4.8's batch size; tests lower it. The store's own per-call limits are Spec 026 §6.2's.
-internal sealed record BackfillLimits(int BatchRuns = 100);
+// §4.8's batch size and the store's per-call limits (Spec 026 §6.2's by default); tests lower them.
+internal sealed record BackfillLimits(int BatchRuns = 100, int MaxFiles = AppendLimits.MaxFiles, long MaxBytes = AppendLimits.MaxBytes);
 
 internal sealed class BackfillPipeline
 {
+    // backfillHttp: creates §7.4's client for context.ApiUrl once the provider is known (§4.4); the pipeline disposes it.
     public BackfillPipeline(CliContext cli, ProviderStage provider, GitRunner gitRunner, GitChangeSource git,
-        ResultReader results, IHistoryStoreFactory history, HttpClient backfillHttp, TimeProvider time,
+        ResultReader results, IHistoryStoreFactory history, Func<Uri?, HttpClient> backfillHttp, TimeProvider time,
         BackfillLimits? limits = null);
 
     // §4–§8. Returns the exit code. Never throws except OperationCanceledException.
@@ -361,10 +369,13 @@ internal static class BackfillRuns
 {
     public static IReadOnlySet<(string CommitSha, string RunId)> InHistory(IReadOnlyList<string> runPaths);   // §4.5
     public static string? Check(BackfillRun run, ProviderContext context, DateTimeOffset since, DateTimeOffset until);   // §5.1 run rows; null: ok
-    public static string? CheckJobs(BackfillRun run, IReadOnlyList<BackfillJob> jobs, DateTimeOffset since, DateTimeOffset until);   // §5.1 job rows
+    public static string? CheckJobs(BackfillRun run, IReadOnlyList<BackfillJob> jobs, DateTimeOffset since);   // §5.1 job rows that catch a source bug
+    public static bool InSettleTime(IReadOnlyList<BackfillJob> jobs, DateTimeOffset until);   // §5.1's last row: not a bug
     public static SessionEnvironment Environment(BackfillJob job);   // §6
 }
 ```
+
+- `CheckJobs` runs first, then `InSettleTime`. A job at or after `until` in a run with no start of its own is in the settle time, not `invalid`: the job rows overlap there, and it is the recent run the settle row is for.
 
 - `BackfillCommand` builds `BackfillOptions` and calls the pipeline; it no longer calls `RepoConfig.TryLoad` (the gate runs first, §4.2).
 - `ResultReader` is the one `check` and `record` use (session, TRX, JUnit importers).
@@ -387,7 +398,7 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 ### 12.1 Unit (`Xping.Cli.Tests/Backfill`, `Xping.Providers.Abstractions.Tests/Backfill`)
 
 - `BackfillRuns`: `RunsInHistoryComeFromThePathPrefix` / `AnUnparsablePathIsIgnored` / theory `EachCheckSkipsTheRun` (§5.1's rows: a `workflowRun` or tag event, another repository, another branch, a PR, a short SHA, a run id with a letter, a start outside the range) / `AMissingSourcePartLeavesTheKeyCoarser` / `TheBackfillMachinesHostIsNeverUsed`.
-- `BackfillArchive`: `AZipIsExtracted` / theory `AHostileEntryIsRefused` (`../x`, `/etc/x`, `C:\x`, a symlink entry, a duplicate name, a control character) / `TheSizeIsCountedNotTrusted` (an entry whose header lies) / `TooManyEntriesIsRefused` / `ARefusedArchiveLeavesTheDirectoryEmpty`; for `ExtractGzipAsync`, Spec 054 §12's `GzipMembersSplitExactly` / `AHostileGzipIsRefused` / `ARefusedGzipLeavesTheDirectoryEmpty` / `TheMemberNameIsIgnored`.
+- `BackfillArchive`: `AZipIsExtracted` / theory `AHostileEntryIsRefused` (`../x`, `/etc/x`, `C:\x`, a symlink entry, a duplicate name, a control character) / `TheSizeIsCountedNotTrusted` (an entry whose header lies) / `TheExtractedTotalIsCountedAcrossEntries` / `TooManyEntriesIsRefused` / `ARefusedArchiveLeavesTheDirectoryEmpty`; for `ExtractGzipAsync`, Spec 054 §12's `GzipMembersSplitExactly` / `AHostileGzipIsRefused` / `ARefusedGzipLeavesTheDirectoryEmpty` / `TheMemberNameIsIgnored`.
 
 ### 12.2 End to end (`Xping.Cli.IntegrationTests/Backfill`)
 
@@ -405,7 +416,8 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 Existing tests that change, since `backfill` now gates before reading config (§4.2), as `record` and `compact` do:
 
 - `ConfigWiringTests`: the `backfill` row of `AnInvalidConfigExitsWithInputError` goes; `OutsideARepoTheCurrentDirectoryIsUsed` goes too: every built command then finds the repo root first (Specs 038 §4.1, 039 §4, 042 §4), and `ConfigLocationTests.OutsideARepoTheCurrentDirectoryIsUsed` already covers the fallback. The `backfill` rows of `ABadHistoryRefOrRetainDaysIsAUsageError` and `ThereIsNoConfigOption` stay: parse errors come first.
-- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` calls `RepoConfig.TryLoad` with a failing git runner instead of running a command; the `backfill` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` goes.
+- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` and `ConfigDiagnosticsAreNamedFromTheRepoRoot` call `RepoConfig.TryLoad` directly (the latter ran `backfill` to load config too); the `backfill` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` goes.
+- `ProviderContextSourceTests` and `ProviderEnvironmentTests` ran `backfill` as the command that only detects the provider and reports "not implemented"; they now expect the gate's exit 2. `ProviderStep`, which only `backfill` still called, is deleted.
 
 ## 13. Code changes
 
@@ -414,7 +426,7 @@ Existing tests that change, since `backfill` now gates before reading config (§
 | `Xping.Providers.Abstractions/Backfill` | New: §7.1's types (with Spec 055's `BackfillSourceOptions` and `AttemptStartedAt`), `BackfillArchive`; `ICiProviderAdapter.CreateBackfillSource` (the three adapters return `NotBuilt`). Spec 008 §10's sketch was never built. |
 | `Xping.Cli/Backfill` | New: `BackfillOptions`, `BackfillPipeline`, `BackfillRuns`. |
 | `Xping.Cli/Commands/BackfillCommand.cs` | Calls the pipeline; `--provider` added; `--since` and `--max-runs` validated (§3); no `RepoConfig.TryLoad`. |
-| `Xping.Cli/Hosting` | The backfill `HttpClient` (§7.4). |
+| `Xping.Cli/Hosting` | The backfill `HttpClient` (§7.4), `BackfillHttpClient` (phase 1; created by the pipeline in phase 2). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD079–XPD083. |
 | `docs/reference/history.md` | "Backfill": §9's job per provider, the order with `compact`, resuming. |
 | `docs/reference/commands.md` | Regenerated (Spec 046). |
