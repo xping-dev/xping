@@ -217,6 +217,39 @@ public sealed class HistoryRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task ProviderNoneRefusesRepair()
+    {
+        await WriteHistoryAsync();
+        string tip = Tip();
+        TestHistoryFactory factory = Factory();
+
+        Run run = await RepairAsync(RecordHarness.Push(_head), factory: factory, provider: ProviderChoice.None);
+
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Diagnostic diagnostic = Assert.Single(run.Diagnostics);
+        Assert.Equal(DiagnosticCodes.RecordRefused, diagnostic.Code);
+        Assert.Equal("history repair runs only in CI: --provider none turns CI off.", diagnostic.Message);
+        Assert.Equal(0, factory.Opens);
+        Assert.Equal(tip, Tip());
+    }
+
+    [Fact]
+    public async Task ANewerHistorySaysUpgradeToRepair()
+    {
+        _history.Seed(("meta.json", """{"schemaVersion":"2.0","kind":"meta","createdAt":"2026-11-28T09:00:00.000Z","producer":{"name":"xping","version":"9.0.0"}}"""));
+        string tip = Tip();
+
+        Run run = await RepairAsync(RecordHarness.Push(_head));
+
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Assert.Equal(
+            [DiagnosticCodes.HistoryVersionUnsupported, DiagnosticCodes.HistoryNotVerified],
+            run.Diagnostics.Select(d => d.Code));
+        Assert.Equal($"History on `{Ref}` was written by a newer Xping; upgrade to repair.", run.Diagnostics[1].Message);
+        Assert.Equal(tip, Tip());
+    }
+
+    [Fact]
     public async Task ARejectedTokenIsXPD056AndExit2()
     {
         await using RejectingServer server = new();
@@ -280,11 +313,15 @@ public sealed class HistoryRepairTests : IDisposable
     }
 
     private Task<Run> RepairAsync(
-        ProviderContext context, TestHistoryFactory? factory = null, bool dryRun = false, bool verbose = false) =>
+        ProviderContext context,
+        TestHistoryFactory? factory = null,
+        bool dryRun = false,
+        bool verbose = false,
+        ProviderChoice provider = ProviderChoice.Auto) =>
         RunAsync(context, factory, cli =>
         {
             HistoryRepairPipeline pipeline = HistoryRepairPipeline.Create(cli);
-            return (pipeline.RunAsync(new HistoryRepairOptions(null, ProviderChoice.Auto, dryRun, verbose), Ct), () => pipeline.Diagnostics);
+            return (pipeline.RunAsync(new HistoryRepairOptions(null, provider, dryRun, verbose), Ct), () => pipeline.Diagnostics);
         });
 
     private Task<Run> VerifyAsync(ProviderContext context) =>

@@ -74,6 +74,18 @@ public sealed class XpingAppTests
         Assert.Equal(outside, GitWorkspace.IsOutsideRepository(error));
 
     [Theory]
+    [InlineData("History can't be verified outside CI", "history", "verify", "--provider", "none", "--history-ref", "xping-history", "--verbose")]
+    [InlineData("history repair runs only in CI", "history", "repair", "--provider", "none", "--dry-run", "--verbose")]
+    public void HistoryCommandsWithProviderNoneRefuseBeforeReadingHistory(string message, params string[] args)
+    {
+        var (exitCode, output, error) = Run(args);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains(message, error, StringComparison.Ordinal);
+        Assert.Empty(output);
+    }
+
+    [Theory]
     [InlineData("compact", "--retain-days", "0")]
     [InlineData("compact", "--history-ref", "HEAD")]
     [InlineData("record", "--config", ".xping.yml")]

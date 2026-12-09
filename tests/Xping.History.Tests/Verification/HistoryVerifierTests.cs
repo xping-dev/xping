@@ -316,6 +316,66 @@ public sealed class HistoryVerifierTests
         Assert.EndsWith("can't be replayed", mismatch.Detail, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("flakyRuns")]
+    [InlineData("finalFailures")]
+    [InlineData("runsSinceLastFailure")]
+    [InlineData("firstSeen")]
+    [InlineData("lastFailure")]
+    [InlineData("window has")]
+    [InlineData("not in the replay")]
+    public async Task AForgedShardFieldIsNamed(string field)
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.Append(Day(4), Pass(A));
+        await log.History.CompactAsync(After(Day(4)));
+        string shard = HistoryPaths.Shard(A);
+        log.EditShard(shard, s => s with { Entries = Forge(s.Entries, field) });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, shard), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Contains("1 entry differs; first " + A + " on ", mismatch.Detail, StringComparison.Ordinal);
+        Assert.Contains(": " + field, mismatch.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AShardEntryTheReplayHasButTheStoreDropsIsNamed()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.Append(Day(4), Pass(A), Pass(B));
+        await log.History.CompactAsync(After(Day(4)));
+        string shard = HistoryPaths.Shard(A);
+        log.EditShard(shard, s => s with { Entries = [.. s.Entries.Where(e => e.Key != A)] });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches, m => m.Path == shard);
+
+        Assert.Equal(bad, mismatch.Commit);
+        Assert.Contains(": missing, the replay has it", mismatch.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFoldedRunDroppedFromStateIsCounted()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.Append(Day(4), Pass(A));
+        await log.History.CompactAsync(After(Day(4)));
+        int folded = 0;
+        log.EditState(s =>
+        {
+            folded = s.Folded.Count;
+            return s with { Folded = [.. s.Folded.Skip(1)] };
+        });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, HistoryPaths.State), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Contains($"folded has {folded - 1} runs, replay {folded}", mismatch.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AStateDifferenceTheDetailCantNameIsDescribedAsAWhole()
     {
@@ -714,6 +774,24 @@ public sealed class HistoryVerifierTests
         });
         log.EditState(s => s with { CompactedAt = s.CompactedAt.AddMinutes(-1) });
         return shard;
+    }
+
+    /// <summary>A's entry with one field changed, or a copy on an environment the replay doesn't have.</summary>
+    private static List<StatsEntry> Forge(IReadOnlyList<StatsEntry> entries, string field)
+    {
+        if (field == "not in the replay")
+            return [.. entries, entries.First(e => e.Key == A) with { EnvironmentKey = "forged" }];
+
+        return [.. entries.Select(e => e.Key != A ? e : field switch
+        {
+            "flakyRuns" => e with { FlakyRuns = e.FlakyRuns + 1 },
+            "finalFailures" => e with { FinalFailures = e.FinalFailures + 1 },
+            "runsSinceLastFailure" => e with { RunsSinceLastFailure = e.RunsSinceLastFailure + 1 },
+            "firstSeen" => e with { FirstSeen = e.FirstSeen.AddDays(-1) },
+            "lastFailure" => e with { LastFailure = (e.LastFailure ?? Day(0)).AddDays(-1) },
+            "window has" => e with { Window = [.. e.Window.Skip(1)] },
+            _ => throw new ArgumentOutOfRangeException(nameof(field), field, null),
+        })];
     }
 
     private static Task<byte[]> InvalidSampleAsync(string name) =>
