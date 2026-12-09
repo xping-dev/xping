@@ -47,21 +47,6 @@ public sealed class ConfigWiringTests : IDisposable
         Assert.Contains(".xping.yml:3:1: unknown key 'polcy' at the root; did you mean 'policy'?", error, StringComparison.Ordinal);
     }
 
-    // record and compact refuse outside CI before they read config (Spec 040 §4.2, Spec 041 §4.2).
-    [Theory]
-    [InlineData("backfill")]
-    public async Task AnInvalidConfigExitsWithInputError(string command)
-    {
-        _repo.Write(".xping.yml", InvalidConfig);
-        await InitRepoAsync();
-
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, command);
-
-        Assert.Equal(ExitCodes.InputError, exitCode);
-        Assert.Contains(".xping.yml:3:1: unknown key 'polcy' at the root; did you mean 'policy'?", error, StringComparison.Ordinal);
-        Assert.DoesNotContain("not implemented", error, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("history.ref 'HEAD'", "compact", "--history-ref", "HEAD")]
     [InlineData("history.retainDays is 0", "compact", "--retain-days", "0")]
@@ -102,17 +87,6 @@ public sealed class ConfigWiringTests : IDisposable
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.StartsWith(".xping.yml:3:1: unknown key 'polcy'", error, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task OutsideARepoTheCurrentDirectoryIsUsed()
-    {
-        _repo.Write(".xping.yml", InvalidConfig);
-
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "backfill");
-
-        Assert.Equal(ExitCodes.InputError, exitCode);
-        Assert.Contains(".xping.yml:3:1: unknown key 'polcy'", error, StringComparison.Ordinal);
     }
 
     [Fact]

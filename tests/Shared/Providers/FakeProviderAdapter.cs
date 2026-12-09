@@ -73,7 +73,13 @@ internal sealed class FakeProviderAdapter(SessionCiProvider provider = SessionCi
     /// <summary>The result <see cref="CreateBackfillSource"/> returns; not built by default.</summary>
     public BackfillSourceResult BackfillSourceResult { get; init; } = BackfillSourceResult.NotBuilt;
 
+    /// <summary>The options each <see cref="CreateBackfillSource"/> call was given, in order.</summary>
+    public List<BackfillSourceOptions> BackfillRequests { get; } = [];
+
     public BackfillSourceResult CreateBackfillSource(
-        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options) =>
-        BackfillSourceResult;
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options)
+    {
+        BackfillRequests.Add(options);
+        return BackfillSourceResult;
+    }
 }

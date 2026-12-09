@@ -2,11 +2,14 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
 using Xping.Cli.Tests.Hosting;
 using Xping.Core;
 using Xping.Core.Diagnostics;
+using Xping.Providers.Environment;
 using Xping.Testing.Cli;
+using Xping.Testing.Providers;
 
 namespace Xping.Cli.Tests;
 
@@ -24,6 +27,26 @@ public sealed class XpingAppTests
         return (exitCode, output.ToString(), error.ToString());
     }
 
+    // RepoConfig.TryLoad over the workspace, as a command that loads config first would call it.
+    private static (int? ExitCode, string Error) LoadConfig(IWorkspace workspace)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IEnvironmentVariableProvider>(new FakeEnvironment());
+        services.AddXpingCliServices(TextWriter.Null, TextWriter.Null, TextReader.Null, Terminals.All(false));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using var error = new StringWriter();
+        var context = new CliContext(
+            TextWriter.Null,
+            error,
+            workspace,
+            provider.GetRequiredService<IReporterFactory>(),
+            TimeProvider.System,
+            provider.GetRequiredService<ProviderContextSource>());
+        int? exitCode = RepoConfig.TryLoad(context, out _);
+        return (exitCode, error.ToString());
+    }
+
     [Fact]
     public void ConfigDiagnosticsAreNamedFromTheRepoRoot()
     {
@@ -33,8 +56,8 @@ public sealed class XpingAppTests
             File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
             var workspace = new FakeWorkspace(Path.Combine(root, "src"), root, ".xping.yml", "legacy/.xping.yml");
 
-            // record gates on CI before it reads config (Spec 040 §4.2); backfill still loads it first.
-            var (exitCode, _, error) = RunIn(workspace, "backfill");
+            // Every built command gates on CI before it reads config (Spec 052 §4.2), so the loader is called directly.
+            var (exitCode, error) = LoadConfig(workspace);
 
             Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Equal(
@@ -58,7 +81,7 @@ public sealed class XpingAppTests
             GitFailure = "git rev-parse --show-toplevel failed with exit code 128: fatal: detected dubious ownership in repository at '/repo'",
         };
 
-        var (exitCode, _, error) = RunIn(workspace, "backfill");
+        var (exitCode, error) = LoadConfig(workspace);
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("cannot locate .xping.yml: git rev-parse --show-toplevel failed", error, StringComparison.Ordinal);
@@ -91,6 +114,13 @@ public sealed class XpingAppTests
     [InlineData("record", "--config", ".xping.yml")]
     [InlineData("record", "--no-push")]
     [InlineData("check", "--history-ref", "xping-history")]
+    [InlineData("backfill", "--since", "yesterday")]
+    [InlineData("backfill", "--since", "2026-13-01")]
+    [InlineData("backfill", "--max-runs", "0")]
+    [InlineData("backfill", "--max-runs", "many")]
+    [InlineData("backfill", "--history-ref", "refs/x")]
+    [InlineData("backfill", "--env", "net8")]
+    [InlineData("backfill", "--format", "json")]
     public void ConfigOptionsThatAreGoneOrBadAreUsageErrors(params string[] args)
     {
         var (exitCode, _, _) = Run(args);
@@ -113,7 +143,6 @@ public sealed class XpingAppTests
     }
 
     [Theory]
-    [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
     [InlineData("init", "--provider", "azure-devops", "--dry-run")]
     [InlineData("skills", "install", "--path", ".claude/skills")]
     public void EveryCommandParsesItsOptionsAndReportsNotImplemented(params string[] args)
@@ -123,6 +152,36 @@ public sealed class XpingAppTests
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("not implemented", error, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("--since", "2026-11-01", "--max-runs", "50")]
+    [InlineData("--since", "2026-11-01T08:30:00+02:00", "--dry-run", "--history-ref", "xping-history")]
+    public void BackfillParsesItsOptionsAndRefusesOutsideCi(params string[] args)
+    {
+        // Valid values parse; the gate refuses before config is read (Spec 052 §4.2).
+        var (exitCode, _, error) = Run(["backfill", .. args, "--provider", "none"]);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("backfill runs only in CI: --provider none turns CI off.", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("2026-11-01", "2026-11-01T00:00:00+00:00")]
+    [InlineData("2026-11-01T08:30:00+02:00", "2026-11-01T06:30:00+00:00")]
+    [InlineData("2026-11-01T08:30:00", "2026-11-01T08:30:00+00:00")]
+    [InlineData("2026-11-01T08:30:00Z", "2026-11-01T08:30:00+00:00")]
+    public void ADateAloneIsMidnightUtc(string value, string expected) =>
+        Assert.Equal(DateTimeOffset.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), Commands.BackfillCommand.ParseSince(value));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("yesterday")]
+    [InlineData("11/01/2026x")]
+    [InlineData("1/2/2026")]
+    [InlineData("2026-01-02 10:00")]
+    [InlineData("2026-1-2")]
+    public void ASinceThatIsntIso8601DoesntParse(string value) =>
+        Assert.Null(Commands.BackfillCommand.ParseSince(value));
 
     [Theory]
     [InlineData("record", "--env", "  ")]
