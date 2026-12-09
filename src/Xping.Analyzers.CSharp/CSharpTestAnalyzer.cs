@@ -18,7 +18,6 @@ namespace Xping.Analyzers.CSharp;
 
 /// <summary>Reads static facts about C# tests from source (Spec 012 §8).</summary>
 /// <remarks>
-/// TODO(spec): Spec 014 §8.5 — <c>expected.resolved</c>, once Spec 085 adds it.
 /// This fills identity, span, body, suppressions, assertions and helper calls (Spec 013), timeouts
 /// (Spec 014), skips and disabled tests (Spec 015), mocks, constructions, value origins and the
 /// class-under-test guess (Spec 016).

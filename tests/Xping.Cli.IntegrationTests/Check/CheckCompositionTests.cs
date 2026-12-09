@@ -10,8 +10,8 @@ namespace Xping.Cli.IntegrationTests.Check;
 /// <summary><c>check</c> composes the study's code and lists every rule (Spec 038 §12.2, Spec 027 §12, Spec 018 §4).</summary>
 public sealed class CheckCompositionTests
 {
-    // TODO(spec 085, spec 086): XP009 and XP010 move into CheckRules.All as they land; the list is then empty.
-    private static readonly string[] NotBuilt = [RuleIds.ExpectationChanged, RuleIds.PipelineWeakened];
+    // TODO(spec 086): XP010 moves into CheckRules.All when it lands; the list is then empty.
+    private static readonly string[] NotBuilt = [RuleIds.PipelineWeakened];
 
     private static string Source(string relative) => File.ReadAllText(RepositoryPaths.Combine("src", "Xping.Cli", relative));
 

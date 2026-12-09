@@ -38,7 +38,7 @@ public sealed class FactsFixtureTests
             Body = actual.Body,
         });
 
-    // Spec 013 §14.2. valueOrigin is Spec 016's: neither compared nor replaced.
+    // Spec 013 §14.2. valueOrigin is Spec 016's and expected.resolved Spec 014's: neither compared nor replaced.
     private static readonly Part AssertionPart = new(
         "assertions",
         AssertionsOf,
@@ -46,7 +46,7 @@ public sealed class FactsFixtureTests
         (want, actual) => want with
         {
             Assertions = [.. actual.Assertions.Select((a, i) => want.Assertions.Count == actual.Assertions.Count
-                ? a with { ValueOrigin = want.Assertions[i].ValueOrigin }
+                ? WithResolved(a, want.Assertions[i].Expected?.Resolved) with { ValueOrigin = want.Assertions[i].ValueOrigin }
                 : a)],
             HelperCalls = actual.HelperCalls,
         });
@@ -57,6 +57,16 @@ public sealed class FactsFixtureTests
         TimeoutsOf,
         TimeoutFields,
         (want, actual) => want with { Timeouts = actual.Timeouts });
+
+    // Spec 014 §13.
+    private static readonly Part ResolvedPart = new(
+        "resolved",
+        ResolvedOf,
+        (want, actual) => ["expected.resolved"],
+        (want, actual) => want with
+        {
+            Assertions = [.. want.Assertions.Select((a, i) => i < actual.Assertions.Count ? WithResolved(a, actual.Assertions[i].Expected?.Resolved) : a)],
+        });
 
     // Spec 015 §12: the skip of every live test, and every field of every disabled test.
     private static readonly Part SkipPart = new(
@@ -98,6 +108,10 @@ public sealed class FactsFixtureTests
     [Theory]
     [MemberData(nameof(Fixtures))]
     public void TheAnalyzerReproducesTheTimeoutPartOfEveryFactsFixture(string fixture) => Check(fixture, TimeoutPart);
+
+    [Theory]
+    [MemberData(nameof(Fixtures))]
+    public void TheAnalyzerReproducesTheResolvedValuesOfEveryFactsFixture(string fixture) => Check(fixture, ResolvedPart);
 
     [Theory]
     [MemberData(nameof(Fixtures))]
@@ -238,7 +252,7 @@ public sealed class FactsFixtureTests
 
     private static IEnumerable<string> AssertionFields(TestFacts expected, TestFacts actual)
     {
-        if (!expected.Assertions.Select(a => Json(a with { ValueOrigin = null })).SequenceEqual(actual.Assertions.Select(a => Json(a with { ValueOrigin = null }))))
+        if (!expected.Assertions.Select(a => Json(Spec013Fields(a))).SequenceEqual(actual.Assertions.Select(a => Json(Spec013Fields(a)))))
             yield return "assertions";
         if (!expected.HelperCalls.Select(Json).SequenceEqual(actual.HelperCalls.Select(Json)))
             yield return "helperCalls";
@@ -288,14 +302,27 @@ public sealed class FactsFixtureTests
         Body = test.Body,
     });
 
-    // The fields Spec 013 owns, without valueOrigin (Spec 016's). The model has no
-    // expected.resolved yet (Spec 014's), so there is nothing else to leave out.
+    // The fields Spec 013 owns, without valueOrigin (Spec 016's) and expected.resolved (Spec 014's).
     private static string AssertionsOf(TestFacts test) => AsJson(new TestFacts
     {
         Name = test.Name,
         Span = NoSpan,
-        Assertions = [.. test.Assertions.Select(a => a with { ValueOrigin = null })],
+        Assertions = [.. test.Assertions.Select(Spec013Fields)],
         HelperCalls = test.HelperCalls,
+    });
+
+    private static AssertionFact Spec013Fields(AssertionFact assertion) =>
+        WithResolved(assertion, null) with { ValueOrigin = null };
+
+    private static AssertionFact WithResolved(AssertionFact assertion, string? resolved) =>
+        assertion.Expected is { } expected ? assertion with { Expected = expected with { Resolved = resolved } } : assertion;
+
+    // Spec 014 §8.5: each assertion only by its expected value and what it resolves to.
+    private static string ResolvedOf(TestFacts test) => AsJson(new TestFacts
+    {
+        Name = test.Name,
+        Span = NoSpan,
+        Assertions = [.. test.Assertions.Select(a => new AssertionFact { Expected = a.Expected, Span = NoSpan, Text = "" })],
     });
 
     // The field Spec 014 owns.
