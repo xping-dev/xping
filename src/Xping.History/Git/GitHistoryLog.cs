@@ -107,7 +107,7 @@ public sealed class GitHistoryLog : IHistoryLog
         if (ids.Length == 0)
             return Task.FromResult<IReadOnlyDictionary<string, ReadOnlyMemory<byte>>>(contents);
 
-        Dictionary<string, long> sizes = BlobSizes(ids, cancellationToken);
+        Dictionary<string, long> sizes = ObjectSizes(ids, "blob", cancellationToken);
         if (ids.FirstOrDefault(id => !sizes.ContainsKey(id)) is { } missing)
             throw Fail($"Blob {missing} is not in the history clone");
 
@@ -159,35 +159,73 @@ public sealed class GitHistoryLog : IHistoryLog
         if (shas.Length == 0)
             return counts;
 
+        // History is untrusted: each commit's size is checked before it is read, and the reads are
+        // batched, so a huge commit message can't fill memory.
+        Dictionary<string, long> sizes = ObjectSizes(shas, "commit", cancellationToken);
+        if (shas.FirstOrDefault(sha => !sizes.ContainsKey(sha)) is { } missing)
+            throw Fail($"Commit {missing} is not in the history clone");
+        if (shas.FirstOrDefault(sha => sizes[sha] > _limits.MaxCommitBytes) is { } huge)
+        {
+            throw Fail(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Commit {huge} is {sizes[huge]} bytes; history is untrusted and a commit is limited to {_limits.MaxCommitBytes} bytes"));
+        }
+
+        List<string> chunk = [];
+        long chunkBytes = 0;
+        foreach (string sha in shas)
+        {
+            if (chunk.Count > 0 && chunkBytes + sizes[sha] > _limits.MaxBatchBytes)
+            {
+                CountParents(chunk, counts, cancellationToken);
+                chunk.Clear();
+                chunkBytes = 0;
+            }
+
+            chunk.Add(sha);
+            chunkBytes += sizes[sha];
+        }
+
+        if (chunk.Count > 0)
+            CountParents(chunk, counts, cancellationToken);
+
+        if (shas.FirstOrDefault(sha => !counts.ContainsKey(sha)) is { } unread)
+            throw Fail($"git cat-file did not return commit {unread}");
+        return counts;
+    }
+
+    private void CountParents(List<string> shas, Dictionary<string, int> counts, CancellationToken cancellationToken)
+    {
         ReadOnlyMemory<byte> output = RunChecked(["cat-file", "--batch"], cancellationToken, Input(shas)).Output;
         foreach ((string id, ReadOnlyMemory<byte> body) in Objects(output))
         {
+            ReadOnlySpan<byte> rest = body.Span;
             int parents = 0;
-            foreach (string line in Utf8.GetString(body.Span).Split('\n'))
+            while (!rest.IsEmpty)
             {
+                int end = rest.IndexOf((byte)'\n');
+                ReadOnlySpan<byte> line = end < 0 ? rest : rest[..end];
+
                 // The header ends at the first empty line; the message after it is free text.
-                if (line.Length == 0)
+                if (line.IsEmpty)
                     break;
-                if (line.StartsWith("parent ", StringComparison.Ordinal))
+                if (line.StartsWith("parent "u8))
                     parents++;
+                rest = end < 0 ? [] : rest[(end + 1)..];
             }
 
             counts[id] = parents;
         }
-
-        if (shas.FirstOrDefault(sha => !counts.ContainsKey(sha)) is { } missing)
-            throw Fail($"Commit {missing} is not in the history clone");
-        return counts;
     }
 
-    private Dictionary<string, long> BlobSizes(string[] ids, CancellationToken cancellationToken)
+    private Dictionary<string, long> ObjectSizes(string[] ids, string type, CancellationToken cancellationToken)
     {
         GitResult checkedIds = RunChecked(["cat-file", "--batch-check"], cancellationToken, Input(ids));
         Dictionary<string, long> sizes = new(StringComparer.Ordinal);
         foreach (string line in Lines(checkedIds))
         {
             string[] parts = line.Split(' ');
-            if (parts.Length == 3 && parts[1] == "blob" && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long size))
+            if (parts.Length == 3 && parts[1] == type && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long size))
                 sizes[parts[0]] = size;
         }
 

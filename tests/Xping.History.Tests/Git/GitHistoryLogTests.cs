@@ -89,6 +89,41 @@ public sealed class GitHistoryLogTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task ACommitOverTheLimitIsUnreadable()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        string root = remote.SeedHistory(("runs/a.json", "{}"));
+        string tree = remote.Run("rev-parse", root + "^{tree}");
+        string huge = CommitTree(remote, tree, new string('x', 4096), root);
+        remote.Run("update-ref", HistoryRemote.RefName, huge);
+
+        GitHistoryClone clone = (await _fixture.Store(remote, writable: false).FetchFullAsync(Ct))!;
+        GitHistoryLog log = new(_fixture.Git, clone, new GitHistoryLimits { MaxCommitBytes = 1024 });
+
+        Assert.Equal([new HistoryCommit(root, 0)], await log.ChainAsync(root, Ct));
+        HistoryStoreException ex = await Assert.ThrowsAsync<HistoryStoreException>(() => log.ChainAsync(huge, Ct));
+
+        Assert.Equal(HistoryStoreFailure.Unreadable, ex.Failure);
+        Assert.Contains(huge, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ParentsAreCountedAcrossBatches()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        string root = remote.SeedHistory(("runs/a.json", "{}"));
+        string second = remote.Seed(("runs/b.json", "{}"));
+        string last = remote.Seed(("runs/c.json", "{}"));
+
+        GitHistoryClone clone = (await _fixture.Store(remote, writable: false).FetchFullAsync(Ct))!;
+        GitHistoryLog log = new(_fixture.Git, clone, new GitHistoryLimits { MaxBatchBytes = 1 });
+
+        Assert.Equal(
+            [new HistoryCommit(root, 0), new HistoryCommit(second, 1), new HistoryCommit(last, 1)],
+            await log.ChainAsync(last, Ct));
+    }
+
+    [Fact]
     public async Task TheVerifierPassesOnARealHistory()
     {
         HistoryRemote remote = _fixture.Remote();
