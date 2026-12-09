@@ -123,6 +123,9 @@ internal sealed partial class RecordPipeline
     {
         // §4.1: detection and reads; the job's tokens are known to redaction before anything is written.
         ProviderResolution resolution = clock.Run(CheckStages.Provider, () => _provider.Read(options.Provider));
+
+        // The scrubber snapshots Redaction's secrets: rebuild it now that Read has registered the job's.
+        _scrubber = Scrubber(null);
         RaiseAll(resolution.Diagnostics);
         if (resolution.IsAmbiguous)
             return ExitCodes.InputError;

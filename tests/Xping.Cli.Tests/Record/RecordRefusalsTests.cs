@@ -39,7 +39,7 @@ public sealed class RecordRefusalsTests
         },
         {
             CapabilityReason.DefaultBranchUnknown, RunEvent.Push, null, "main",
-            "The default branch is unknown, so record can't tell whether this run may write history. The branch isn't known either: XPD020 names the CI variable that is missing."
+            "The default branch is unknown, so record can't tell whether this run may write history. The branch isn't known either: set GITHUB_REF_NAME (XPD020)."
         },
         { CapabilityReason.NoToken, RunEvent.Push, "main", "main", "XPING_HISTORY_TOKEN is not set. record writes history only with the writer credential, never the job token." },
         { CapabilityReason.UnsupportedRepository, RunEvent.Push, "main", "main", "History can't be written: the repository isn't hosted by the CI provider." },
@@ -63,6 +63,19 @@ public sealed class RecordRefusalsTests
 
         Assert.EndsWith(
             "Map SYSTEM_ACCESSTOKEN into the record step so the default branch can be looked up.",
+            RecordRefusals.For(CapabilityReason.DefaultBranchUnknown, context).Message,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(SessionCiProvider.GitLab, "CI_COMMIT_BRANCH")]
+    [InlineData(SessionCiProvider.AzureDevOps, "BUILD_SOURCEBRANCH")]
+    public void AnUnknownBranchNamesTheProvidersVariable(SessionCiProvider provider, string variable)
+    {
+        ProviderContext context = Context(RunEvent.Push, branch: null) with { Provider = provider };
+
+        Assert.Contains(
+            $"The branch isn't known either: set {variable} (XPD020).",
             RecordRefusals.For(CapabilityReason.DefaultBranchUnknown, context).Message,
             StringComparison.Ordinal);
     }

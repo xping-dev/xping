@@ -140,6 +140,21 @@ public sealed class RecordTests : IDisposable
     }
 
     [Fact]
+    public async Task AGateRefusalIsScrubbedOfTheJobsSecrets()
+    {
+        // Unique, so no earlier test registered it: only this run's provider read can.
+        string token = "xping_writer_" + Guid.NewGuid().ToString("N");
+
+        RecordRun run = await RecordAsync(
+            Push(_head) with { Branch = "release-" + token },
+            secrets: new ProviderSecrets(new VcsCredential(JobToken), new VcsCredential(token), new VcsCredential(JobToken), []));
+
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Assert.DoesNotContain(token, run.Single(DiagnosticCodes.RecordRefused).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ATagRunRefuses()
     {
         RecordRun run = await RecordAsync(Push(_head) with { Event = RunEvent.Other, Branch = null });

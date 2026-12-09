@@ -144,7 +144,9 @@ internal static class RecordRefusals
     private static string UnknownBranchHint(ProviderContext context)
     {
         string hint = context.Branch is null
-            ? " The branch isn't known either: XPD020 names the CI variable that is missing."
+            ? BranchVariable(context) is { } variable
+                ? $" The branch isn't known either: set {variable} (XPD020)."
+                : " The branch isn't known either: XPD020 names the CI variable that is missing."
             : string.Empty;
         if (context.DefaultBranch is null)
         {
@@ -157,6 +159,19 @@ internal static class RecordRefusals
         }
 
         return hint;
+    }
+
+    // The variable each provider's context reader takes the branch from (Spec 008 §8).
+    private static string? BranchVariable(ProviderContext context)
+    {
+        bool pullRequest = context.Event == RunEvent.PullRequest;
+        return context.Provider switch
+        {
+            SessionCiProvider.GitHub => pullRequest ? "GITHUB_HEAD_REF" : "GITHUB_REF_NAME",
+            SessionCiProvider.GitLab => pullRequest ? "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" : "CI_COMMIT_BRANCH",
+            SessionCiProvider.AzureDevOps => pullRequest ? "SYSTEM_PULLREQUEST_SOURCEBRANCH" : "BUILD_SOURCEBRANCH",
+            _ => null,
+        };
     }
 
     private static string Code(string? value) =>
