@@ -291,6 +291,19 @@ public static class DiagnosticCodes
     public const string CapabilityUnavailable = "XPD053";
 
     /// <summary>
+    /// <c>check --local</c>: a changed test or production file was modified after the results it is
+    /// compared with ended (Spec 039 §6). Names the newest stale file, the count of other stale
+    /// files, and that file's compared time. The exit code doesn't change.
+    /// </summary>
+    public const string ResultsPredateChanges = "XPD054";
+
+    /// <summary>
+    /// <c>check --local</c> found no local copy of the history branch (Spec 039 §4.5): verdicts use
+    /// the diff only. Gives the full-refspec fetch command that makes one.
+    /// </summary>
+    public const string LocalHistoryMissing = "XPD055";
+
+    /// <summary>
     /// <c>fingerprint add</c> left a file with tests to mark unchanged (Spec 042 §10.2):
     /// <c>encoding</c> (its text doesn't encode back to its bytes), <c>readOnly</c>, or
     /// <c>changed</c> (it changed on disk between reading and writing). Names the file and the
@@ -325,10 +338,11 @@ public static class DiagnosticCodes
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
-            or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable => DiagnosticSeverity.Warning,
+            or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
+            or ResultsPredateChanges => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
-            or CapabilityUnavailable => DiagnosticSeverity.Info,
+            or CapabilityUnavailable or LocalHistoryMissing => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

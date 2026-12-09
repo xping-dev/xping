@@ -1,20 +1,5 @@
-# CI for the component project itself: use the components from this commit, then publish a
-# CI/CD Catalog release for version tags.
-include:
-  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/check@$CI_COMMIT_SHA
-    inputs:
-      version: 2.0.0-alpha.1
-      args: --local
-
-stages: [test, release]
-
-# Until xping check is implemented it exits 69 (not implemented).
-xping-check:
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  allow_failure:
-    exit_codes: [69]
+# CI for the component project itself: publish a CI/CD Catalog release for version tags.
+stages: [release]
 
 create-release:
   stage: release

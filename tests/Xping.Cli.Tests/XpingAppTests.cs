@@ -88,6 +88,7 @@ public sealed class XpingAppTests
     [InlineData("check")]
     [InlineData("check", "--results", "a.xml", "b.trx", "--base", "main")]
     [InlineData("check", "--env", "windows-pg16", "--no-comment", "--provider", "none")]
+    [InlineData("check", "--local", "--agent", "--format", "json")]
     public void CheckOutsideARepoIsXPD017(params string[] args)
     {
         var (exitCode, _, error) = Run(args);
@@ -98,7 +99,6 @@ public sealed class XpingAppTests
     }
 
     [Theory]
-    [InlineData("check", "--local", "--format", "json")]
     [InlineData("record", "--results", "TestResults/*.trx", "--no-push")]
     [InlineData("compact", "--retain-days", "90")]
     [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
