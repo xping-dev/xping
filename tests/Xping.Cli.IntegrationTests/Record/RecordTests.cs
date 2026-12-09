@@ -18,10 +18,13 @@ using Xping.History.Model;
 using Xping.History.Serialization;
 using Xping.Providers;
 using Xping.Providers.Comments;
+using Xping.Providers.Summary;
 using Xping.Session.Identity;
 using Xping.Testing;
 
 using static Xping.Cli.IntegrationTests.Record.RecordHarness;
+
+using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.Record;
 
@@ -65,8 +68,9 @@ public sealed class RecordTests : IDisposable
         ProviderSecrets? secrets = null,
         IProviderApi? api = null,
         RecordLimits? limits = null,
-        ResultServices? results = null) =>
-        RunAsync(_repo.Root, context, options ?? Results, history ?? Factory(), secrets, api, limits, results, Ct);
+        ResultServices? results = null,
+        SummaryTarget? summary = null) =>
+        RunAsync(_repo.Root, context, options ?? Results, history ?? Factory(), secrets, api, limits, results, summary, Ct);
 
     private string[] RunFiles() => [.. _history.Paths().Where(path => path.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal))];
 
@@ -258,15 +262,21 @@ public sealed class RecordTests : IDisposable
     }
 
     [Fact]
-    public async Task ARefusedRunReadsNoConfig()
+    public async Task ARefusedRunReadsNoConfigAndWritesNoBaseReport()
     {
         _repo.Commit("config", (".xping.yml", "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n"));
+        string codeQuality = CodeQualityPath();
 
-        RecordRun run = await RecordAsync(PullRequest());
+        RecordRun run = await RecordAsync(
+            PullRequest() with { Provider = SessionCiProvider.GitLab },
+            Results with { Sarif = "base.sarif" },
+            summary: new CodeQualityFile(codeQuality));
 
-        // §4.2: the gate runs before the config read.
+        // §4.2: the gate runs before the config read. §4.4: a PR job never makes the target branch's base.
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal([DiagnosticCodes.RecordRefused], run.Codes);
+        Assert.False(File.Exists(codeQuality));
+        Assert.False(File.Exists(Path.Combine(_repo.Root, "base.sarif")));
     }
 
     // ---- Config, branch and output ----
@@ -672,6 +682,111 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(1, scanner.Scans);
     }
 
+    // ---- §4.4's base reports ----
+
+    [Fact]
+    public async Task GitLabWritesAnEmptyCodeQualityReport()
+    {
+        Place("session.json", SessionJson(tests: [("AddsItem", "passed")]));
+        string codeQuality = CodeQualityPath();
+
+        RecordRun run = await RecordAsync(Push(_head) with { Provider = SessionCiProvider.GitLab }, summary: new CodeQualityFile(codeQuality));
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.DoesNotContain(DiagnosticCodes.SummaryNotWritten, run.Codes);
+        Assert.Equal("[]\n", await File.ReadAllTextAsync(codeQuality, Ct));
+        Assert.Single(RunFiles());
+    }
+
+    [Fact]
+    public async Task OnlyGitLabGetsACodeQualityReport()
+    {
+        Place("session.json", SessionJson(tests: [("AddsItem", "passed")]));
+        string codeQuality = CodeQualityPath();
+
+        RecordRun run = await RecordAsync(Push(_head), summary: new CodeQualityFile(codeQuality));
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.False(File.Exists(codeQuality));
+    }
+
+    [Fact]
+    public async Task ACodeQualityReportIsWrittenEvenWhenImportFails()
+    {
+        File.Copy(Truncated, Path.Combine(Directory.CreateDirectory(Path.Combine(_repo.Root, "out")).FullName, "truncated.xml"));
+        string codeQuality = CodeQualityPath();
+
+        RecordRun run = await RecordAsync(Push(_head) with { Provider = SessionCiProvider.GitLab }, summary: new CodeQualityFile(codeQuality));
+
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Assert.Contains(DiagnosticCodes.InputUnreadable, run.Codes);
+        Assert.Equal("[]\n", await File.ReadAllTextAsync(codeQuality, Ct));
+    }
+
+    [Fact]
+    public async Task AMissingProjectDirIsXPD051AndKeepsTheExitCode()
+    {
+        Place("session.json", SessionJson(tests: [("AddsItem", "passed")]));
+
+        RecordRun run = await RecordAsync(
+            Push(_head) with { Provider = SessionCiProvider.GitLab },
+            summary: new NoSummaryTarget("CI_PROJECT_DIR", SummaryVariableProblem.Unset));
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.Equal("CI summary not written: CI_PROJECT_DIR is not set.", run.Single(DiagnosticCodes.SummaryNotWritten).Message);
+        Assert.Single(RunFiles());
+    }
+
+    [Fact]
+    public async Task AnUnwritableCodeQualityReportIsXPD051AndKeepsTheExitCode()
+    {
+        Place("session.json", SessionJson(tests: [("AddsItem", "passed")]));
+
+        // A file where the report's directory should be.
+        string blocker = Path.Combine(_repo.Root, "blocker");
+        await File.WriteAllTextAsync(blocker, "x", Ct);
+
+        RecordRun run = await RecordAsync(
+            Push(_head) with { Provider = SessionCiProvider.GitLab },
+            summary: new CodeQualityFile(Path.Combine(blocker, "xping-code-quality.json")));
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.StartsWith("CI summary not written to ", run.Single(DiagnosticCodes.SummaryNotWritten).Message, StringComparison.Ordinal);
+        Assert.Single(RunFiles());
+    }
+
+    [Fact]
+    public async Task SarifWritesAnEmptyLog()
+    {
+        Place("session.json", SessionJson(tests: [("AddsItem", "passed")]));
+
+        // Relative to the current directory; the missing directory is created.
+        RecordRun run = await RecordAsync(Push(_head), Results with { Sarif = "reports/xping.sarif" });
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.DoesNotContain(DiagnosticCodes.SarifBaselineNotWritten, run.Codes);
+        string path = Path.Combine(_repo.Root, "reports", "xping.sarif");
+        using JsonDocument log = JsonDocument.Parse(await File.ReadAllTextAsync(path, Ct));
+        JsonElement sarifRun = Assert.Single(log.RootElement.GetProperty("runs").EnumerateArray());
+        Assert.Equal(0, sarifRun.GetProperty("results").GetArrayLength());
+        Assert.Equal(ProducerInfo.XpingName, sarifRun.GetProperty("tool").GetProperty("driver").GetProperty("name").GetString());
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task AnUnwritableSarifIsXPD052AndKeepsTheExitCode()
+    {
+        Place("session.json", SessionJson(tests: [("AddsItem", "passed")]));
+        await File.WriteAllTextAsync(Path.Combine(_repo.Root, "blocker"), "x", Ct);
+
+        RecordRun run = await RecordAsync(Push(_head), Results with { Sarif = "blocker/xping.sarif" });
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.StartsWith(
+            "SARIF baseline not written to blocker/xping.sarif: ", run.Single(DiagnosticCodes.SarifBaselineNotWritten).Message, StringComparison.Ordinal);
+        Assert.Single(RunFiles());
+    }
+
     [Fact]
     public async Task MalformedJUnitExits2()
     {
@@ -712,6 +827,9 @@ public sealed class RecordTests : IDisposable
     }
 
     private const long AppendLimitsBytes = Xping.History.Stores.AppendLimits.MaxBytes;
+
+    // $CI_PROJECT_DIR/xping-code-quality.json, the GitLab adapter's target.
+    private string CodeQualityPath() => Path.Combine(_repo.Root, "xping-code-quality.json");
 
     private ProviderContext PullRequest() => Push(_head) with
     {

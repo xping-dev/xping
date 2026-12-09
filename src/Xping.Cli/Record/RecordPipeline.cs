@@ -7,6 +7,7 @@ using Xping.Cli.Check;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
 using Xping.Cli.Pipeline;
+using Xping.Cli.Summary;
 using Xping.Core;
 using Xping.Core.Changes;
 using Xping.Core.Config;
@@ -22,7 +23,12 @@ using Xping.History.Projection;
 using Xping.History.Serialization;
 using Xping.History.Stores;
 using Xping.Providers;
+using Xping.Providers.Summary;
+using Xping.Reporters.Sarif;
+using Xping.Reporters.Summary;
 using Xping.Session.Models.Environments;
+
+using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.Record;
 
@@ -158,7 +164,10 @@ internal sealed partial class RecordPipeline
         if (clock.Run(CheckStages.Git, () => ReadConfig(options, context, cancellationToken)) is not { } setup)
             return ExitCodes.InputError;
 
-        // TODO(spec 040 phase 2): §4.4's empty base reports (GitLab Code Quality, --sarif) are written here.
+        // §4.4: accepted, so the base reports go out before anything can fail on the results.
+        long reports = clock.Start(CheckStages.Posting);
+        await WriteBaseReportsAsync(options, context, cancellationToken).ConfigureAwait(false);
+        clock.AddSince(CheckStages.Posting, reports);
 
         // §4.5.
         TestRun? run = await ReadResultsAsync(options, context, setup, clock, cancellationToken).ConfigureAwait(false);
@@ -214,6 +223,70 @@ internal sealed partial class RecordPipeline
         }
 
         return new Setup(root, sides, historyRef);
+    }
+
+    // §4.4: side outputs. Each failure is one warning; the exit code never changes (§6.2, §6.3).
+    private async Task WriteBaseReportsAsync(RecordOptions options, ProviderContext context, CancellationToken cancellationToken)
+    {
+        if (context.Provider == SessionCiProvider.GitLab && await CodeQualityAsync(cancellationToken).ConfigureAwait(false) is { } codeQuality)
+            Raise(codeQuality);
+        if (options.Sarif is { } sarif && await SarifAsync(sarif, cancellationToken).ConfigureAwait(false) is { } baseline)
+            Raise(baseline);
+    }
+
+    // Spec 036 §6.4: `[]` to the adapter's target, so the MR widget has a base to compare with.
+    private async Task<Diagnostic?> CodeQualityAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            switch (_cli.Providers.ReadSummaryTarget())
+            {
+                case NoSummaryTarget missing:
+                    return DiagnosticCodes.Create(DiagnosticCodes.SummaryNotWritten, JobSummaryReporter.Message(missing));
+                case CodeQualityFile file:
+                    using (var stream = new MemoryStream())
+                    {
+                        CodeQualityReport.WriteEmpty(stream);
+                        return await OwnedFile.ReplaceAsync(file.Path, stream.ToArray(), cancellationToken).ConfigureAwait(false) is { } ex
+                            ? DiagnosticCodes.Create(DiagnosticCodes.SummaryNotWritten, JobSummaryReporter.Message(file.Path, ex))
+                            : null;
+                    }
+
+                default:
+                    // The GitLab adapter reads only these two; any other target is a bug.
+                    throw new InvalidOperationException("The GitLab adapter returned a summary target that isn't Code Quality.");
+            }
+        }
+#pragma warning disable CA1031 // §6.3: a base report never stops the run; any failure is XPD051.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogContained(_cli.Log, "Code Quality base report", Redaction.Scrub(ex.ToString()));
+            return DiagnosticCodes.Create(DiagnosticCodes.SummaryNotWritten, $"CI summary not written: {ex.GetType().FullName}.");
+        }
+    }
+
+    // Spec 037 §10: the empty log, named as check names its producer; written as --output is (Spec 034 §3).
+    private async Task<Diagnostic?> SarifAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var stream = new MemoryStream();
+            SarifLog.WriteEmpty(ProducerInfo.Xping(XpingApp.InformationalVersion), stream);
+            return await OwnedFile.ReplaceAsync(path, stream.ToArray(), cancellationToken, _cli.Workspace.CurrentDirectory)
+                    .ConfigureAwait(false) is { } ex
+                ? DiagnosticCodes.Create(
+                    DiagnosticCodes.SarifBaselineNotWritten, $"SARIF baseline not written to {path}: {OwnedFile.Reason(ex)}.")
+                : null;
+        }
+#pragma warning disable CA1031 // §6.3: a base report never stops the run; any failure is XPD052.
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+#pragma warning restore CA1031
+        {
+            LogContained(_cli.Log, "SARIF baseline", Redaction.Scrub(ex.ToString()));
+            return DiagnosticCodes.Create(
+                DiagnosticCodes.SarifBaselineNotWritten, $"SARIF baseline not written to {path}: {ex.GetType().FullName}.");
+        }
     }
 
     // §4.5: read, then keep this job's environments unless --fan-in. Null when nothing is left.
@@ -555,6 +628,9 @@ internal sealed partial class RecordPipeline
 
     [LoggerMessage(Level = LogLevel.Information, Message = "internal error: {Detail}")]
     private static partial void LogInternalError(ILogger logger, string detail);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Output} failed: {Detail}")]
+    private static partial void LogContained(ILogger logger, string output, string detail);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Path} ({Key}) has no test to record; not written")]
     private static partial void LogEmptyRun(ILogger logger, string path, string key);
