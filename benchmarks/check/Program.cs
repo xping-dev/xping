@@ -5,12 +5,12 @@ using Xping.Benchmarks.Check;
 using Xping.History.Tests.Size;
 
 // Spec 038 §12.3. Three commands, run in this order by .github/workflows/benchmark.yml:
-//   history --scale <full|small> --out <root>    Spec 006's size generator; keeps <root>/depth1.git
+//   history --scale <full|steady|small> --out <root>    Spec 006's size generator; keeps <root>/depth1.git
 //   fixture --out <root> [--history <bare repo>] the C# repo, its PR, its JUnit results and the history ref
 //   summarize --runs <dir>                       median per stage of the check results in <dir>, against the bar
 const string Usage = """
     usage:
-      check-benchmark history --scale <full|small> --out <root>
+      check-benchmark history --scale <full|steady|small> --out <root>
       check-benchmark fixture --out <root> [--history <bare repo with branch xping-history>]
       check-benchmark summarize --runs <dir of check --format json results>
     """;
@@ -28,14 +28,19 @@ return args[0] switch
 
 static async Task<int> HistoryAsync(Dictionary<string, string> options)
 {
-    if (!options.TryGetValue("--scale", out string? scale) || scale is not ("full" or "small") || !options.TryGetValue("--out", out string? root))
+    if (!options.TryGetValue("--scale", out string? scale) || scale is not ("full" or "steady" or "small") || !options.TryGetValue("--out", out string? root))
         return Fail(Usage);
 
     root = Path.GetFullPath(root);
     if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
         return Fail($"{root} is not empty");
 
-    HistorySizeScenario scenario = scale == "full" ? HistorySizeScenario.Full : HistorySizeScenario.Small;
+    HistorySizeScenario scenario = scale switch
+    {
+        "full" => HistorySizeScenario.Full,
+        "steady" => HistorySizeScenario.Steady,
+        _ => HistorySizeScenario.Small,
+    };
     HistorySizeReport report = await HistorySizeGenerator.RunAsync(scenario, root, CancellationToken.None);
     string markdown = report.ToMarkdown();
     await File.WriteAllTextAsync(Path.Combine(root, "report.md"), markdown);

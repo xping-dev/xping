@@ -1530,7 +1530,7 @@ M
 - End-to-end tests with a temp git repo + sample results + fake provider + a history branch in a local bare repo; three worked examples (pre-spec Problems 1–3, in CI) produce expected exit codes and JSON.
 - Malformed JUnit through `--results` → XPD002 with file, line and column, exit 2 (FU-001-0003).
 - Stage timings in verbose output.
-- Benchmark on a fixture of the typical PR (Q24): 40 changed files (15 test files), a repo with 5 000 tests and a year of history. Finishes < 30 s on CI hardware; the CI benchmark fails if any stage exceeds 1.5× its target. No network in the benchmark: the history fetch is Spec 010 S1's, posting is not measured.
+- Benchmark on a fixture of the typical PR (Q24): 40 changed files (15 test files), a repo with 5 000 tests and a history whose tip is a year's steady state (Spec 038 §12.3: 99 days past the 90-day retention; the year overran a hosted runner's job limit). Finishes < 30 s on CI hardware; the CI benchmark fails if any stage exceeds 1.5× its target. No network in the benchmark: the history fetch is Spec 010 S1's, posting is not measured.
 
 ### Risks
 - Integration surprises between contracts; keep fakes in sync with real modules.
