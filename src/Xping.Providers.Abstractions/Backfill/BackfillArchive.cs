@@ -470,11 +470,12 @@ public static class BackfillArchive
         return false;
     }
 
-    // Counts the entries the zip reader would load, from the end-of-central-directory record (zip64's
-    // when present) and by walking the central directory's headers, stopping past the limit: the
-    // reader makes an object per entry before anything can count them. 0 when there is no record;
-    // the reader then finds the archive corrupt.
-    private static async Task<long> CountEntriesAsync(FileStream file, int limit, CancellationToken ct)
+    // Counts the entries the zip reader would load, stopping past the limit: the reader makes an object
+    // per entry before anything can count them. The reader takes the zip64 record only when an EOCD
+    // field is saturated, so a zip64 record can disagree with what it walks: both records' counts are
+    // taken, and the headers are walked from both records' central-directory offsets; the largest
+    // wins. 0 when there is no record; the reader then finds the archive corrupt.
+    internal static async Task<long> CountEntriesAsync(FileStream file, int limit, CancellationToken ct)
     {
         const int EndRecord = 22, Locator = 20, Zip64Record = 56, Header = 46;
         long length = file.Length;
@@ -492,7 +493,7 @@ public static class BackfillArchive
         if (end < 0)
             return 0;
         long declared = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
-        ulong start = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
+        List<ulong> starts = [BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16))];
 
         long endAt = tailAt + end;
         byte[] block = new byte[Zip64Record];
@@ -507,8 +508,8 @@ public static class BackfillArchive
                 await file.ReadExactlyAsync(block, ct).ConfigureAwait(false);
                 if (BinaryPrimitives.ReadUInt32LittleEndian(block) == 0x06064B50)
                 {
-                    declared = (long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(32)), long.MaxValue);
-                    start = BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(48));
+                    declared = Math.Max(declared, (long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(32)), long.MaxValue));
+                    starts.Add(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(48)));
                 }
             }
         }
@@ -517,22 +518,28 @@ public static class BackfillArchive
             return declared;
 
         // A record can understate what the reader then walks; count the headers themselves.
-        long counted = 0;
-        ulong at = start;
-        while (counted <= limit && length >= Header && at <= (ulong)(length - Header))
+        long most = declared;
+        foreach (ulong start in starts)
         {
-            file.Position = (long)at;
-            await file.ReadExactlyAsync(block.AsMemory(0, Header), ct).ConfigureAwait(false);
-            if (BinaryPrimitives.ReadUInt32LittleEndian(block) != 0x02014B50)
-                break;
-            counted++;
-            at += (ulong)Header
-                + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(28))
-                + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(30))
-                + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(32));
+            long counted = 0;
+            ulong at = start;
+            while (counted <= limit && length >= Header && at <= (ulong)(length - Header))
+            {
+                file.Position = (long)at;
+                await file.ReadExactlyAsync(block.AsMemory(0, Header), ct).ConfigureAwait(false);
+                if (BinaryPrimitives.ReadUInt32LittleEndian(block) != 0x02014B50)
+                    break;
+                counted++;
+                at += (ulong)Header
+                    + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(28))
+                    + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(30))
+                    + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(32));
+            }
+
+            most = Math.Max(most, counted);
         }
 
-        return Math.Max(declared, counted);
+        return most;
     }
 
     private static string Root(string directory)

@@ -159,6 +159,40 @@ public sealed class BackfillArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task AMisleadingZip64RecordDoesNotHideTheEntriesTheReaderWalks()
+    {
+        // The EOCD isn't saturated, so the reader ignores zip64 and walks the four headers from the
+        // EOCD's offset. A zip64 record before it claims one entry at offset 0 (a local header).
+        byte[] zip = Zip(("a", "1"), ("b", "2"), ("c", "3"), ("d", "4"));
+        int end = zip.Length - 22;
+        BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 10), 1);
+        byte[] record = new byte[56];
+        BinaryPrimitives.WriteUInt32LittleEndian(record, 0x06064B50);
+        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(4), 44);
+        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(24), 1);
+        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(32), 1);
+        byte[] locator = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(locator, 0x07064B50);
+        BinaryPrimitives.WriteUInt64LittleEndian(locator.AsSpan(8), (ulong)end);
+        BinaryPrimitives.WriteUInt32LittleEndian(locator.AsSpan(16), 1);
+        byte[] crafted = [.. zip.AsSpan(0, end), .. record, .. locator, .. zip.AsSpan(end)];
+
+        string path = Path.Combine(Path.GetTempPath(), "xping-zip64-" + Guid.NewGuid().ToString("N") + ".zip");
+        try
+        {
+            await File.WriteAllBytesAsync(path, crafted, TestContext.Current.CancellationToken);
+            await using FileStream file = File.OpenRead(path);
+
+            Assert.Equal(4, await BackfillArchive.CountEntriesAsync(file, 3, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task AFileTheDirectoryAlreadyHoldsIsCorruptNotAnError()
     {
         // Stands in for two names the filesystem folds into one in a way the name checks don't know.
