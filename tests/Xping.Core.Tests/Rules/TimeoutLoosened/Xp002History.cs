@@ -6,7 +6,6 @@ using Xping.Core.Findings;
 using Xping.Core.Rules;
 using Xping.Core.Rules.Inputs;
 using Xping.Session.Identity;
-using Xping.Session.Models;
 using Xping.Session.Models.Executions;
 
 namespace Xping.Core.Tests.Rules.TimeoutLoosened;

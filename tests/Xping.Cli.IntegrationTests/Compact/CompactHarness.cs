@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Xping.Cli.Check;
 using Xping.Cli.Compact;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
@@ -19,15 +18,14 @@ using Xping.History;
 using Xping.History.Fold;
 using Xping.History.Git;
 using Xping.History.Model;
-using Xping.History.Projection;
 using Xping.History.Serialization;
 using Xping.History.Stores;
 using Xping.History.Verification;
 using Xping.Providers;
 using Xping.Providers.Comments;
 using Xping.Session.Models.Environments;
+using Xping.Testing.Cli;
 using Xping.Testing.Providers;
-
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.Compact;
@@ -101,7 +99,7 @@ internal static class CompactHarness
         using var error = new StringWriter();
         using var providers = new ProviderContextSource(new FakeEnvironment(), [adapter], NullLogger<ProviderContextSource>.Instance);
         var time = new FakeTimeProvider(now ?? Now);
-        var cli = new CliContext(output, error, new StubWorkspace(root), new FakeReporter(), time, providers) { History = history };
+        var cli = new CliContext(output, error, new StubWorkspace(root), new FakeReporter(), time, providers) { History = history, Log = new RecordingLogger() };
 
         GitRunner git = new();
         CompactPipeline pipeline = new(

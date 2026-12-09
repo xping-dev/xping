@@ -63,8 +63,8 @@ Redaction is best effort. It can't know your CI's own masked values, which is wh
 | `(?i)\b(Authorization\|X-API-Key)\s*:\s*` then the rest of the line | HTTP auth headers (only the value) |
 | `(?i)\b(bearer\|basic)\s+[A-Za-z0-9._~+/=-]{8,}` | Authorization headers, also after a key (`token: Bearer …`) |
 | `(?i)(password\|passwd\|pwd\|secret\|token\|api[_-]?key\|access[_-]?key\|accountkey\|client[_-]?secret\|sig\|sharedaccesskey)\s*[=:]\s*("[^"]*"\|'[^']*'\|[^\s;,&]+)` | `key=value` secrets, connection strings, prefixed and camelCase names (`DB_PASSWORD=`, `access_token=`, `dbPassword=`) |
-| `(code\|refresh_token\|access_token\|id_token\|device_code\|code_verifier\|client_secret\|token\|state)=[^&\s]+`, not after a letter, digit or `_` | OAuth form fields (only the value) |
-| `"(code\|refresh_token\|…\|clientSecret)"\s*:\s*"…"` | OAuth fields in a quoted JSON body (only the value) |
+| `(refresh_token\|access_token\|id_token\|client_secret\|token)=[^&\s]+`, not after a letter, digit or `_` | Token form fields (only the value) |
+| `"(refresh_token\|…\|clientSecret)"\s*:\s*"…"` | Token fields in a quoted JSON body (only the value) |
 | `\bgh[pousr]_[A-Za-z0-9]{36,}\b`, `\bgithub_pat_[A-Za-z0-9_]{20,}` | GitHub tokens |
 | `\bgl[a-z]{1,6}-[A-Za-z0-9_-]{20,}` | GitLab tokens |
 | `\b(AKIA\|ASIA)[A-Z0-9]{16}\b` | AWS access keys |

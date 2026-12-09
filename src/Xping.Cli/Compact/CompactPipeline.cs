@@ -122,13 +122,24 @@ internal sealed partial class CompactPipeline
         {
             // §6.4, as Spec 040 §6.3: type and message on stderr, scrubbed; the stack trace to the verbose log.
             Raise(DiagnosticCodes.Create(DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}"));
-            LogInternalError(_cli.Log, Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogInternalError(_cli.Log, detail);
+            }
+
             return ExitCodes.InternalError;
         }
         finally
         {
-            foreach (StageTiming stage in clock.Stages.Where(stage => stage.Name != CheckStages.Startup))
-                LogStage(_cli.Log, stage.Name, CheckPipeline.Milliseconds(stage.DurationMs));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                foreach (StageTiming stage in clock.Stages.Where(stage => stage.Name != CheckStages.Startup))
+                {
+                    string milliseconds = CheckPipeline.Milliseconds(stage.DurationMs);
+                    LogStage(_cli.Log, stage.Name, milliseconds);
+                }
+            }
         }
     }
 

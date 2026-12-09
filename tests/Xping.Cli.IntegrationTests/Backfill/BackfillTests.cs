@@ -14,7 +14,6 @@ using Xping.History;
 using Xping.History.Fold;
 using Xping.History.Git;
 using Xping.History.Model;
-using Xping.History.Projection;
 using Xping.History.Serialization;
 using Xping.Providers;
 using Xping.Providers.Backfill;
@@ -671,6 +670,17 @@ public sealed class BackfillTests : IDisposable
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal("backfill runs only in CI: no CI provider detected.", run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
+    }
+
+    [Fact]
+    public async Task AnUnexpectedFailureIsAnInternalError()
+    {
+        TestHistoryFactory history = new(() => throw new InvalidOperationException("the store broke"));
+
+        BackfillRunResult run = await BackfillAsync(new FakeBackfillSource().AddRuns(1), history: history);
+
+        Assert.Equal(ExitCodes.InternalError, run.ExitCode);
+        Assert.Equal("System.InvalidOperationException: the store broke", run.Single(DiagnosticCodes.InternalError).Message);
     }
 
     [Fact]

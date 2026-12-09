@@ -10,7 +10,7 @@ public class TestOutcomeExtensionsTests
     [Theory]
     [InlineData(TestOutcome.Failed)]
     [InlineData(TestOutcome.Timeout)]
-    public void IsFailure_FailingOutcome_ReturnsTrue(TestOutcome outcome)
+    public void AFailingOutcomeIsAFailure(TestOutcome outcome)
     {
         Assert.True(outcome.IsFailure());
     }
@@ -20,7 +20,7 @@ public class TestOutcomeExtensionsTests
     [InlineData(TestOutcome.Skipped)]
     [InlineData(TestOutcome.Inconclusive)]
     [InlineData(TestOutcome.NotExecuted)]
-    public void IsFailure_NonFailingOutcome_ReturnsFalse(TestOutcome outcome)
+    public void ANonFailingOutcomeIsNotAFailure(TestOutcome outcome)
     {
         Assert.False(outcome.IsFailure());
     }
@@ -31,7 +31,7 @@ public class TestOutcomeExtensionsTests
     /// exactly how a timed-out test used to pass unnoticed.
     /// </summary>
     [Fact]
-    public void IsFailure_EveryDeclaredOutcome_IsClassifiedDeliberately()
+    public void EveryDeclaredOutcomeIsClassifiedAsAFailureOrNotDeliberately()
     {
         var expected = new Dictionary<TestOutcome, bool>
         {

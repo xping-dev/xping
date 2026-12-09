@@ -19,8 +19,8 @@ using Xping.History.Serialization;
 using Xping.Providers;
 using Xping.Providers.Comments;
 using Xping.Testing;
+using Xping.Testing.Cli;
 using Xping.Testing.Providers;
-
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.History;
@@ -107,6 +107,20 @@ public sealed class HistoryVerifyTests : IDisposable
         Assert.Equal(DiagnosticCodes.HistoryNotVerified, diagnostic.Code);
         Assert.Equal("History can't be verified outside CI: no CI provider detected.", diagnostic.Message);
         Assert.Equal(0, factory.Opens);
+        Assert.Empty(run.Output);
+    }
+
+    [Fact]
+    public async Task AnUnexpectedFailureIsAnInternalError()
+    {
+        TestHistoryFactory factory = new(() => throw new InvalidOperationException("the store broke"));
+
+        VerifyRun run = await VerifyAsync(RecordHarness.Push(_head), factory: factory);
+
+        Assert.Equal(ExitCodes.InternalError, run.ExitCode);
+        Diagnostic diagnostic = Assert.Single(run.Diagnostics);
+        Assert.Equal(DiagnosticCodes.InternalError, diagnostic.Code);
+        Assert.Equal("System.InvalidOperationException: the store broke", diagnostic.Message);
         Assert.Empty(run.Output);
     }
 
@@ -218,6 +232,7 @@ public sealed class HistoryVerifyTests : IDisposable
         var cli = new CliContext(output, error, new StubWorkspace(_repo.Root), new FakeReporter(), Clock, providers)
         {
             History = factory ?? Factory(),
+            Log = new RecordingLogger(),
         };
 
         HistoryVerifyPipeline pipeline = HistoryVerifyPipeline.Create(cli);

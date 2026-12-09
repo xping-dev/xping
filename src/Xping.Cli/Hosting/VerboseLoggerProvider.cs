@@ -12,7 +12,7 @@ namespace Xping.Cli.Hosting;
 /// <remarks>
 /// <para>
 /// Writes to <see cref="ConsoleIO.Error"/> rather than <see cref="Console"/>, so it shares the test
-/// seam and can never interleave with a <c>--json</c> document on stdout.
+/// seam and can never interleave with <c>--format json</c> output on stdout.
 /// </para>
 /// <para>
 /// Only <c>Xping.Cli.*</c> categories pass. <c>System.Net.Http</c> in particular stays off: its

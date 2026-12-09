@@ -48,7 +48,12 @@ internal sealed partial class ProviderStage(CliContext cli)
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogContained(cli.Log, Redaction.Scrub(ex.ToString()));
+            if (cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogContained(cli.Log, detail);
+            }
+
             return (context, [DiagnosticCodes.Create(
                 DiagnosticCodes.ProviderLookupFailed, $"The provider API lookups failed: {ex.GetType().FullName}.")]);
         }

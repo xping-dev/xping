@@ -113,9 +113,9 @@
   needs_human: true
   summary: 'Make Xping.Session''s public API a contract at the first public release, 2.0.0-beta.1 (Spec
     061 O3; alphas carry none). At that release - (1) AGENTS.md adds Xping.Session''s public API to the
-    schema/*.json exception; (2) move every entry from src/Xping.Session/PublicAPI.Unshipped.txt to
-    PublicAPI.Shipped.txt; (3) set RS0026 back from none in .editorconfig and make FailureSignatureBuilder.Build
-    one overload, or keep it off with a comment saying why. In the release after it - (4) set EnablePackageValidation
+    schema/*.json exception; (2) move every entry from src/Xping.Session/PublicAPI.Unshipped.txt to PublicAPI.Shipped.txt;
+    (3) set RS0026 back from none in .editorconfig and make FailureSignatureBuilder.Build one overload,
+    or keep it off with a comment saying why. In the release after it - (4) set EnablePackageValidation
     and PackageValidationBaselineVersion 2.0.0-beta.1 in Xping.Session.csproj: validation compares against
     a version already on nuget.org.'
   created: '2026-12-09'
@@ -134,4 +134,19 @@
     --explicit only`, record the time and memory table in Spec 084 §10 in place of "not measured yet",
     change §16's "Measured in phase 4" to point at it, and build the §10 replay window only if verify
     takes over 10 minutes.
+  created: '2026-12-09'
+- id: FU-062-0001
+  from:
+    spec: '062'
+    phase: 1
+    pr: 311
+    finding: R1-1
+  target_spec: 038
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: true
+  summary: Wrap the `check` and `backfill` handlers in CancelKeyHandler.EnterCooperative() so Ctrl+C cancels
+    the token and the command exits 130 with "Cancelled." (Specs 038 §6.3 and 052), and add a test that
+    goes through Program's cancel handler.
   created: '2026-12-09'

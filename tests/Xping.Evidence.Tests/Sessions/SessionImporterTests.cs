@@ -7,7 +7,6 @@ using Json.Schema;
 using Xping.Core.Diagnostics;
 using Xping.Session.Identity;
 using Xping.Session.Models;
-using Xping.Session.Models.Environments;
 using Xping.Session.Models.Executions;
 using Xping.Session.Models.Runs;
 using Xping.Session.Serialization;

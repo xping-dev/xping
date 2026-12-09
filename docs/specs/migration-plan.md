@@ -241,7 +241,6 @@ Done: build config, 12 `src/` projects, 13 test projects, CLI command stubs, sch
 | `release.yml` not created yet | Phase 4 defines it in full (SBOM, cosign, attestations). |
 | `docs/` holds only `specs/` and `reference/` | Q6: product docs go to a separate repo. |
 | `src/Shared/` not created yet | It arrives with the Phase 3 extraction. |
-| System.CommandLine **2.0.15**, not 3.0.0 | The migrated CLI plumbing is written against 2.0. Upgrade separately: Spec 062 §3.5. |
 | Tests use **xUnit v3 on Microsoft.Testing.Platform** (`global.json` → `test.runner`) | xunit.v3 4.x requires MTP on the .NET 10 SDK. sdk-dotnet's tests are xUnit v2 + VSTest (+ Moq in Core tests), so Phase 3 ports them: mostly namespace and `ValueTask` changes. |
 | One version for every package (`2.0.0-alpha.1`), including the new `Xping.Session` | Keeps a single repository version. Only `Xping.Session` and `Xping.Cli` are packable for now. |
 | New exit-code table: 0, 1 blocked, 2 input error, 64 usage, 69 not implemented, 70 internal | The old CLI's 2 (insufficient data), 3 (not found) and 4 (ambiguous) belonged to `report`, which is dropped (Q3). |

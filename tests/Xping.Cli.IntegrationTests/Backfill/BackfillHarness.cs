@@ -10,7 +10,6 @@ using Xping.Cli.Backfill;
 using Xping.Cli.Check;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
-using Xping.Cli.IntegrationTests.Check;
 using Xping.Cli.Pipeline;
 using Xping.Core.Changes;
 using Xping.Core.Diagnostics;
@@ -22,8 +21,8 @@ using Xping.Providers.Comments;
 using Xping.Session.Models.Environments;
 using Xping.Session.Models.Runs;
 using Xping.Testing;
+using Xping.Testing.Cli;
 using Xping.Testing.Providers;
-
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.Backfill;
@@ -125,7 +124,7 @@ internal static class BackfillHarness
         using var error = new StringWriter();
         using var providers = new ProviderContextSource(new FakeEnvironment(), [adapter], NullLogger<ProviderContextSource>.Instance);
         var time = new FakeTimeProvider(Now);
-        var cli = new CliContext(output, error, new StubWorkspace(root), new FakeReporter(), time, providers) { History = history };
+        var cli = new CliContext(output, error, new StubWorkspace(root), new FakeReporter(), time, providers) { History = history, Log = new RecordingLogger() };
 
         GitRunner git = new();
         BackfillPipeline pipeline = new(

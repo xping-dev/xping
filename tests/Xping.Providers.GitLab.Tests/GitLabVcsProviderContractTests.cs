@@ -44,13 +44,13 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task ResolveRepositoryAsync_NestedNamespace_EscapesThePathAsOneSegmentAndReturnsTheId()
+    public async Task ANestedNamespaceResolvesAsOneEscapedSegmentToTheProjectId()
     {
         _handler.On(HttpMethod.Get, "/api/v4/projects/a%2Fb%2Fc%2Fd%2Fproj",
             _ => FakeHttpHandler.Respond(200, """{"id":42,"path_with_namespace":"a/b/c/d/proj"}"""));
 
         VcsCallResult<VcsRepositoryRef> result =
-            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, default);
+            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.ExternalRepositoryId.Should().Be("42");
         RecordedRequest sent = _handler.Requests.Single();
@@ -60,41 +60,41 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task ResolveRepositoryAsync_ProjectNotVisible_IsNotFound()
+    public async Task AProjectThatIsNotVisibleIsNotFound()
     {
         _handler.On(HttpMethod.Get, "/api/v4/projects/a%2Fb%2Fc%2Fd%2Fproj", _ => FakeHttpHandler.Respond(404, """{"message":"404 Project Not Found"}"""));
 
         VcsCallResult<VcsRepositoryRef> result =
-            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, default);
+            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.NotFound);
     }
 
     [Fact]
-    public async Task CreateCommentAsync_Created_ReturnsProjectAndNoteIdAsItsReference()
+    public async Task ACreatedCommentReturnsProjectAndNoteIdAsTheReference()
     {
         _handler.On(HttpMethod.Post, NotesPath, _ => FakeHttpHandler.Respond(201, """{"id":987,"project_id":42,"body":"…","system":false}"""));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Json.Should().Be("""{"projectId":42,"noteId":987}""");
         JsonDocument.Parse(_handler.Requests.Single().Body!).RootElement.GetProperty("body").GetString().Should().Be("hello");
     }
 
     [Fact]
-    public async Task UpdateCommentAsync_Ok_PutsTheNoteOfTheReferencedProject()
+    public async Task AnUpdatePutsTheNoteOfTheReferencedProject()
     {
         _handler.On(HttpMethod.Put, "/api/v4/projects/43/merge_requests/7/notes/987", _ => FakeHttpHandler.Respond(200));
 
-        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(43, 987), "edited", _credential, default);
+        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(43, 987), "edited", _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
-    public async Task UpdateCommentAsync_GitHubReference_IsUnexpectedWithoutACall()
+    public async Task UpdatingWithAGitHubReferenceIsUnexpectedWithoutACall()
     {
-        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, new VcsCommentRef("""{"commentId":5}"""), "edited", _credential, default);
+        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, new VcsCommentRef("""{"commentId":5}"""), "edited", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unexpected);
         _handler.Requests.Should().BeEmpty();
@@ -105,12 +105,12 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
     {
         GivenSelf();
         _handler.On(HttpMethod.Post, NotesPath, _ => FakeHttpHandler.Respond(201, """{"id":987,"project_id":42}"""));
-        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, default);
+        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, TestContext.Current.CancellationToken);
 
         _handler.On(HttpMethod.Get, NotesPath, _ => FakeHttpHandler.Respond(200, Notes((987, Marker + "\nfirst", SelfId, false))));
         _handler.On(HttpMethod.Put, NotesPath + "/987", _ => FakeHttpHandler.Respond(200));
-        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
-        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, default);
+        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
+        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, TestContext.Current.CancellationToken);
 
         found.Value.Ref.Should().Be(created.Value);
         updated.IsSuccess.Should().BeTrue();
@@ -125,7 +125,7 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
             (901, Marker + " newest", SelfId, false),
             (900, Marker + " older", SelfId, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Ref.Json.Should().Be("""{"projectId":42,"noteId":901}""");
         _handler.Requests[^1].Uri.Query.Should().Contain("sort=desc").And.Contain("order_by=created_at");
@@ -139,7 +139,7 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
             JsonSerializer.Serialize(Enumerable.Range(1, 100).Select(i => Note(i, "other", 5, false)))), query: "&page=1");
         _handler.On(HttpMethod.Get, NotesPath, _ => FakeHttpHandler.Respond(200, Notes((901, Marker, SelfId, false))), query: "&page=2");
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Ref.Json.Should().Be("""{"projectId":42,"noteId":901}""");
     }
@@ -152,7 +152,7 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
             (902, Marker + " forged", 5, false),
             (901, Marker + " mine", SelfId, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Ref.Json.Should().Be("""{"projectId":42,"noteId":901}""");
     }
@@ -163,7 +163,7 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
         GivenSelf();
         _handler.On(HttpMethod.Get, NotesPath, _ => FakeHttpHandler.Respond(200, Notes((1, Marker, SelfId, true))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
@@ -175,7 +175,7 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
         GivenSelf();
         _handler.On(HttpMethod.Get, NotesPath, _ => FakeHttpHandler.Respond(200, Notes((1, "report\n" + Marker, SelfId, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value.Should().BeNull();
     }
@@ -186,7 +186,7 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
         GivenSelf();
         _handler.On(HttpMethod.Get, NotesPath, _ => FakeHttpHandler.Respond(200, Notes((1, Marker + "\nbody", SelfId, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Body.Should().Be(Marker + "\nbody");
     }
@@ -206,10 +206,10 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
         _handler.On(HttpMethod.Post, prefix + "/projects/42/merge_requests/7/notes", _ => FakeHttpHandler.Respond(201, """{"id":1,"project_id":42}"""));
         _handler.On(HttpMethod.Put, prefix + "/projects/42/merge_requests/7/notes/1", _ => FakeHttpHandler.Respond(200));
 
-        VcsRepositoryRef resolved = (await _sut.ResolveRepositoryAsync(repo, _credential, default)).Value!;
-        await _sut.FindOwnCommentAsync(resolved, 7, Marker, _credential, default);
-        await _sut.CreateCommentAsync(resolved, 7, "x", _credential, default);
-        await _sut.UpdateCommentAsync(resolved, 7, Ref(42, 1), "y", _credential, default);
+        VcsRepositoryRef resolved = (await _sut.ResolveRepositoryAsync(repo, _credential, TestContext.Current.CancellationToken)).Value!;
+        await _sut.FindOwnCommentAsync(resolved, 7, Marker, _credential, TestContext.Current.CancellationToken);
+        await _sut.CreateCommentAsync(resolved, 7, "x", _credential, TestContext.Current.CancellationToken);
+        await _sut.UpdateCommentAsync(resolved, 7, Ref(42, 1), "y", _credential, TestContext.Current.CancellationToken);
 
         _handler.Requests.Should().HaveCount(5);
         _handler.Requests.Should().AllSatisfy(r =>
@@ -226,11 +226,11 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
     [InlineData(400, VcsFailureKind.InvalidBody)]
     [InlineData(422, VcsFailureKind.InvalidBody)]
     [InlineData(502, VcsFailureKind.Transient)]
-    public async Task CreateCommentAsync_ErrorStatus_MapsToItsFailureKind(int status, VcsFailureKind expected)
+    public async Task AnErrorStatusMapsToItsFailureKind(int status, VcsFailureKind expected)
     {
         _handler.On(HttpMethod.Post, NotesPath, _ => FakeHttpHandler.Respond(status, """{"message":"nope"}"""));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(expected);
         result.Failure.HttpStatus.Should().Be(status);
@@ -238,11 +238,11 @@ public sealed class GitLabVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_TooManyRequests_IsRateLimitedForTheRetryAfterSeconds()
+    public async Task TooManyRequestsIsRateLimitedForTheRetryAfterSeconds()
     {
         _handler.On(HttpMethod.Post, NotesPath, _ => FakeHttpHandler.Respond(429, "{}", ("Retry-After", "30")));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
         result.Failure.RetryAfter.Should().Be(TimeSpan.FromSeconds(30));

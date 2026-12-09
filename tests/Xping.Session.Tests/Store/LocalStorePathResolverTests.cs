@@ -223,7 +223,7 @@ public sealed class LocalStorePathResolverTests : IDisposable
 
     // The SDK starts from the test assembly's output directory and the CLI from the current
     // directory. Keyed by the start directory, the two resolved different fallback folders, so
-    // `xping report` and `xping where` never found what the SDK wrote.
+    // the CLI never found what the SDK wrote.
     [Fact]
     public void WithoutARepositoryTheSdkAndTheCliShareTheProjectsFallback()
     {

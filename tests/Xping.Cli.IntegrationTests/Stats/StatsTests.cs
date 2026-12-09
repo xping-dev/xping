@@ -4,6 +4,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Xping.Cli.IntegrationTests.Check;
 using Xping.Core;
 using Xping.Core.Diagnostics;
 using Xping.Core.Git;
@@ -107,6 +108,17 @@ public sealed partial class StatsTests : IDisposable
     }
 
     // ---- No usable history ----
+
+    [Fact]
+    public void AnUnexpectedFailureIsAnInternalError()
+    {
+        StatsRun run = _repo.Pipeline(history: new TestHistoryFactory(() => throw new InvalidOperationException("the store broke")));
+
+        Assert.Equal(ExitCodes.InternalError, run.ExitCode);
+        Assert.Equal([DiagnosticCodes.InternalError], run.Codes);
+        Assert.Contains("System.InvalidOperationException: the store broke", run.Error, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, run.Output);
+    }
 
     [Fact]
     public void NoLocalRefIsXPD071AndExit2()

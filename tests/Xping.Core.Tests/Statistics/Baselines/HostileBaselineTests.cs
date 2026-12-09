@@ -5,7 +5,6 @@ using System.Text.Json;
 using Xping.Core.Rules.Inputs;
 using Xping.Core.Statistics.Baselines;
 using Xping.Core.Tests.Rules;
-using Xping.Session.Models.Executions;
 using static Xping.Core.Tests.Statistics.Baselines.BaselineFixtures;
 
 namespace Xping.Core.Tests.Statistics.Baselines;

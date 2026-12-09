@@ -23,11 +23,9 @@ using Xping.History.Model;
 using Xping.History.Projection;
 using Xping.History.Serialization;
 using Xping.Providers;
-using Xping.Providers.Comments;
 using Xping.Testing;
+using Xping.Testing.Cli;
 using Xping.Testing.Providers;
-
-using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.History;
 
@@ -262,6 +260,22 @@ public sealed class HistoryRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnexpectedFailureIsAnInternalError()
+    {
+        await WriteHistoryAsync();
+        string tip = Tip();
+        TestHistoryFactory factory = new(() => throw new InvalidOperationException("the store broke"));
+
+        Run run = await RepairAsync(RecordHarness.Push(_head), factory: factory);
+
+        Assert.Equal(ExitCodes.InternalError, run.ExitCode);
+        Diagnostic diagnostic = Assert.Single(run.Diagnostics);
+        Assert.Equal(DiagnosticCodes.InternalError, diagnostic.Code);
+        Assert.Equal("System.InvalidOperationException: the store broke", diagnostic.Message);
+        Assert.Equal(tip, Tip());
+    }
+
+    [Fact]
     public async Task ARejectedTokenIsXPD056AndExit2()
     {
         await using RejectingServer server = new();
@@ -351,6 +365,7 @@ public sealed class HistoryRepairTests : IDisposable
         var cli = new CliContext(output, error, new StubWorkspace(_repo.Root), new FakeReporter(), Clock, providers)
         {
             History = factory ?? Factory(),
+            Log = new RecordingLogger(),
         };
 
         (Task<int> running, Func<IReadOnlyList<Diagnostic>> diagnostics) = start(cli);

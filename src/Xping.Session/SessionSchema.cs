@@ -8,7 +8,9 @@ namespace Xping.Session;
 /// </summary>
 /// <remarks>
 /// Within a major, changes are additive only: readers read any minor of their major and refuse a
-/// newer major. Files without a valid <c>schemaVersion</c> (the pilot SDK's) are not read.
+/// newer major. Files without a valid <c>schemaVersion</c>, or with an older major, are not read:
+/// that includes those written by the <c>Xping.Sdk.*</c> 1.0.0-rc packages (no <c>schemaVersion</c>,
+/// or <c>0.1</c>).
 /// </remarks>
 public static class SessionSchema
 {

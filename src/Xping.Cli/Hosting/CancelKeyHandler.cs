@@ -8,11 +8,11 @@ namespace Xping.Cli.Hosting;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Only a command that watches its cancellation token can stop cleanly. <c>login</c> must close
-/// its listener and say "Cancelled."; <c>report</c>, <c>where</c> and <c>clear</c> never look at the
-/// token, so swallowing the signal for them would leave Ctrl+C doing nothing at all, including at
-/// the <c>clear</c> prompt. For those, and for a second press when a cooperative command does not
-/// stop, the process ends as it always has.
+/// Only a command that watches its cancellation token can stop cleanly. Such a command enters a
+/// cooperative section, and Ctrl+C cancels the token so it stops on its own (<c>check</c> and
+/// <c>backfill</c> exit 130 this way, Specs 038 and 052). Swallowing the signal for any other
+/// command would leave Ctrl+C doing nothing at all, so for those, and for a second press when a
+/// cooperative command does not stop, the process ends.
 /// </para>
 /// </remarks>
 internal sealed class CancelKeyHandler(CancellationTokenSource cancellation)

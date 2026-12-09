@@ -5,7 +5,6 @@ using Xping.History.Model;
 using Xping.History.Serialization;
 using Xping.History.Tests.Fold;
 using Xping.History.Verification;
-using Xping.Session.Models.Executions;
 
 namespace Xping.History.Tests.Verification;
 

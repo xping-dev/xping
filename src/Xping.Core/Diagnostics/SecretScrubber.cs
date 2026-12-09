@@ -105,17 +105,18 @@ public sealed partial class SecretScrubber
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HeaderValue();
 
-    // The look-behind keeps "code=" from matching the tail of "error_code=": the underscore is a
-    // word character, so that is not a field named "code". Names that are secrets in their own
-    // right ("access_token") are listed in full for the same reason.
+    // The look-behind scopes this row to whole field names: "token=" here does not match the tail
+    // of "csrf_token=", so names that are secrets in their own right ("access_token") are listed in
+    // full. It does not make such a field safe: KeyValue runs first, has no anchor, and already
+    // masks "csrf_token=abc".
     [GeneratedRegex(
-        @"(?<name>(?<![A-Za-z0-9_])(?:code|refresh_token|access_token|id_token|device_code|code_verifier|client_secret|token|state)=)[^&\s]+",
+        @"(?<name>(?<![A-Za-z0-9_])(?:refresh_token|access_token|id_token|client_secret|token)=)[^&\s]+",
         RegexOptions.CultureInvariant)]
     private static partial Regex FormField();
 
-    // A token response body, or a stored credential record, quoted in a message.
+    // A token-bearing JSON body (an OAuth-style response, a config dump) quoted in a message.
     [GeneratedRegex(
-        @"(?<name>""(?:code|refresh_token|access_token|id_token|device_code|code_verifier|client_secret|token|state|refreshToken|accessToken|idToken|deviceCode|codeVerifier|clientSecret)""\s*:\s*"")(?:[^""\\]|\\.)*",
+        @"(?<name>""(?:refresh_token|access_token|id_token|client_secret|token|refreshToken|accessToken|idToken|clientSecret)""\s*:\s*"")(?:[^""\\]|\\.)*",
         RegexOptions.CultureInvariant)]
     private static partial Regex JsonMember();
 

@@ -309,9 +309,9 @@ internal static class HistorySizeGenerator
 
 /// <summary>
 /// A history the generator wrote: the bare repository and its tip, the final tree (folded runs keep
-/// their path, not their bytes), and what was written.
+/// their path, not their bytes), and what was written. <c>Rebuilt</c> counts the compactions rebuilt
+/// over a late run (Spec 084 §10).
 /// </summary>
-/// <param name="Rebuilt">Compactions rebuilt over a late run (Spec 084 §10).</param>
 internal sealed record GeneratedHistory(
     HistorySizeScenario Scenario,
     GitCli Git,

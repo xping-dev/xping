@@ -42,11 +42,11 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_Created_ReturnsTheCommentIdAsItsReference()
+    public async Task ACreatedCommentReturnsItsIdAsTheReference()
     {
         _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(201, """{"id":123456789,"body":"…"}"""));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         CommentId(result.Value!).Should().Be(123456789);
@@ -57,11 +57,11 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateCommentAsync_CommentGone_IsNotFound()
+    public async Task UpdatingAGoneCommentIsNotFound()
     {
         _handler.On(HttpMethod.Patch, "/repos/acme%20corp/api/issues/comments/55", _ => FakeHttpHandler.Respond(404));
 
-        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(55), "edited", _credential, default);
+        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(55), "edited", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.NotFound);
     }
@@ -71,12 +71,12 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     {
         _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(403));
         _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(201, """{"id":900}"""));
-        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, default);
+        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, TestContext.Current.CancellationToken);
 
         _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((900, Marker + "\nfirst", "github-actions[bot]", "Bot"))));
         _handler.On(HttpMethod.Patch, "/repos/acme%20corp/api/issues/comments/900", _ => FakeHttpHandler.Respond(200));
-        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
-        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, default);
+        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
+        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, TestContext.Current.CancellationToken);
 
         found.Value.Ref.Should().Be(created.Value);
         updated.IsSuccess.Should().BeTrue();
@@ -97,7 +97,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
             (401, Marker + " newest", "xping-bot", "User"),
             (402, "reply", "someone", "User"))), query: "&page=4");
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         CommentId(result.Value!.Ref).Should().Be(401);
         _handler.Requests.Select(r => r.Uri.Query).Should().Equal(
@@ -112,7 +112,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, Marker, "xping-bot", "User")),
             ("Link", "<https://api.github.com/x?page=9>; rel=\"last\"")), query: "&page=1");
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
@@ -128,7 +128,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
             (1, Marker + " mine", "Xping-Bot", "User"),
             (2, Marker + " forged", "attacker", "User"))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         CommentId(result.Value!.Ref).Should().Be(1);
     }
@@ -141,7 +141,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
             (1, Marker + " bot", "github-actions[bot]", "Bot"),
             (2, Marker + " forged", "attacker", "User"))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         CommentId(result.Value!.Ref).Should().Be(1);
     }
@@ -152,7 +152,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(403));
         _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((2, Marker, "attacker", "User"))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
@@ -164,7 +164,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         GivenUser("xping-bot");
         _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, "quoting " + Marker, "xping-bot", "User"))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value.Should().BeNull();
     }
@@ -175,7 +175,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         GivenUser("xping-bot");
         _handler.On(HttpMethod.Get, CommentsPath, _ => FakeHttpHandler.Respond(200, Comments((1, Marker + "\n### ✅ Xping: passed", "xping-bot", "User"))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Body.Should().Be(Marker + "\n### ✅ Xping: passed");
     }
@@ -185,7 +185,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     {
         _handler.On(HttpMethod.Get, "/user", _ => FakeHttpHandler.Respond(401));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unauthorized);
     }
@@ -205,9 +205,9 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
         _handler.On(HttpMethod.Post, prefix + "/repos/acme/api/issues/7/comments", _ => FakeHttpHandler.Respond(201, """{"id":1}"""));
         _handler.On(HttpMethod.Patch, prefix + "/repos/acme/api/issues/comments/1", _ => FakeHttpHandler.Respond(200));
 
-        await _sut.FindOwnCommentAsync(repo, 7, Marker, _credential, default);
-        await _sut.CreateCommentAsync(repo, 7, "x", _credential, default);
-        await _sut.UpdateCommentAsync(repo, 7, Ref(1), "y", _credential, default);
+        await _sut.FindOwnCommentAsync(repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
+        await _sut.CreateCommentAsync(repo, 7, "x", _credential, TestContext.Current.CancellationToken);
+        await _sut.UpdateCommentAsync(repo, 7, Ref(1), "y", _credential, TestContext.Current.CancellationToken);
 
         _handler.Requests.Should().HaveCount(4);
         _handler.Requests.Should().AllSatisfy(r =>
@@ -226,7 +226,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
                 ? FakeHttpHandler.Respond(201, """{"id":1}""")
                 : FakeHttpHandler.Respond(422));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, body, _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, body, _credential, TestContext.Current.CancellationToken);
 
         body.Length.Should().Be(60_000);
         result.IsSuccess.Should().BeTrue();
@@ -241,11 +241,11 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     [InlineData(503, VcsFailureKind.Transient)]
     [InlineData(409, VcsFailureKind.Unexpected)]
     [InlineData(302, VcsFailureKind.Unexpected)]
-    public async Task CreateCommentAsync_ErrorStatus_MapsToItsFailureKind(int status, VcsFailureKind expected)
+    public async Task AnErrorStatusMapsToItsFailureKind(int status, VcsFailureKind expected)
     {
         _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(status, """{"message":"nope"}"""));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(expected);
         result.Failure.HttpStatus.Should().Be(status);
@@ -253,11 +253,11 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_TooManyRequests_IsRateLimitedForTheRetryAfterSeconds()
+    public async Task TooManyRequestsIsRateLimitedForTheRetryAfterSeconds()
     {
         _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(429, "{}", ("retry-after", "7")));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
         result.Failure.Message.Should().Be("Creating the GitHub comment returned HTTP 429");
@@ -265,14 +265,14 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_ForbiddenWithNoRemainingQuota_IsRateLimitedUntilTheReset()
+    public async Task ForbiddenWithNoQuotaLeftIsRateLimitedUntilTheReset()
     {
         long reset = _time.GetUtcNow().AddSeconds(90).ToUnixTimeSeconds();
         _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(403, "{}",
             ("x-ratelimit-remaining", "0"),
             ("x-ratelimit-reset", reset.ToString(CultureInfo.InvariantCulture))));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
         result.Failure.Message.Should().Be("Creating the GitHub comment returned HTTP 403");
@@ -280,12 +280,12 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_SecondaryRateLimit_IsRateLimitedNotForbidden()
+    public async Task ASecondaryRateLimitIsRateLimitedNotForbidden()
     {
         _handler.On(HttpMethod.Post, CommentsPath, _ =>
             FakeHttpHandler.Respond(403, """{"message":"You have exceeded a secondary rate limit."}"""));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
         result.Failure.RetryAfter.Should().BeNull();
@@ -296,7 +296,7 @@ public sealed class GitHubVcsProviderContractTests : IDisposable
     {
         _handler.On(HttpMethod.Post, CommentsPath, _ => FakeHttpHandler.Respond(201, "not json"));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unexpected);
     }

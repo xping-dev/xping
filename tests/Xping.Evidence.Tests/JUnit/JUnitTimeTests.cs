@@ -6,7 +6,6 @@ using System.Globalization;
 using System.Text;
 using Xping.Evidence.JUnit;
 using Xping.Session.Models;
-using Xping.Session.Models.Executions;
 
 namespace Xping.Evidence.Tests.JUnit;
 

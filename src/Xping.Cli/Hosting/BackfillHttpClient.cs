@@ -48,12 +48,23 @@ internal sealed partial class RequestLogHandler(Uri? apiUrl, ILogger logger, Tim
         try
         {
             HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            LogRequest(logger, request.Method.Method, target, ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture), Elapsed(started));
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                string status = ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                long elapsed = Elapsed(started);
+                LogRequest(logger, request.Method.Method, target, status, elapsed);
+            }
+
             return response;
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
         {
-            LogRequest(logger, request.Method.Method, target, "failed", Elapsed(started));
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                long elapsed = Elapsed(started);
+                LogRequest(logger, request.Method.Method, target, "failed", elapsed);
+            }
+
             throw;
         }
     }

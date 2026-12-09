@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Xping.Cli.Check;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
-using Xping.Cli.IntegrationTests.Check;
 using Xping.Cli.Record;
 using Xping.Core.Diagnostics;
 using Xping.Core.Git;
@@ -19,8 +18,8 @@ using Xping.Providers;
 using Xping.Providers.Comments;
 using Xping.Providers.Summary;
 using Xping.Session.Models.Environments;
+using Xping.Testing.Cli;
 using Xping.Testing.Providers;
-
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.Record;
@@ -94,6 +93,7 @@ internal static class RecordHarness
         {
             History = history,
             Results = results ?? ResultServices.Default,
+            Log = new RecordingLogger(),
         };
 
         // Codes aren't printed (Spec 034 §3): the pipeline keeps them.

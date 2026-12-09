@@ -30,7 +30,7 @@ namespace Xping.Session.Store.Internals;
 /// options construct it directly.
 /// </para>
 /// </remarks>
-internal sealed class JsonSessionStore
+internal sealed partial class JsonSessionStore
 {
     private readonly LocalStoreOptions _options;
     private readonly ILogger _logger;
@@ -70,12 +70,12 @@ internal sealed class JsonSessionStore
             if (LocalStorePathResolver.IsWritable(path))
                 return path;
 
-            _logger.LogDebug("Local session store '{Path}' is not writable.", path);
+            LogNotWritable(_logger, path);
             return null;
         }
         catch (Exception ex) when (StoreRetention.IsStorageFailure(ex))
         {
-            _logger.LogDebug("Local session store unavailable: {Message}", ex.Message);
+            LogUnavailable(_logger, ex.Message);
             return null;
         }
     }
@@ -112,7 +112,7 @@ internal sealed class JsonSessionStore
         catch (Exception ex) when (StoreRetention.IsStorageFailure(ex))
         {
             // Never surface storage problems to the test run.
-            _logger.LogDebug("Local session store write skipped: {Message}", ex.Message);
+            LogWriteSkipped(_logger, ex.Message);
             return false;
         }
     }
@@ -211,7 +211,7 @@ internal sealed class JsonSessionStore
             // Through SessionDocument, so the version is checked and unknown values handled.
             SessionReadResult read = SessionDocument.Read(content);
             if (read.Skipped.Count > 0)
-                _logger.LogDebug("Skipped {Count} unreadable executions in session file '{Path}'.", read.Skipped.Count, path);
+                LogSkippedExecutions(_logger, read.Skipped.Count, path);
 
             return read;
         }
@@ -221,8 +221,23 @@ internal sealed class JsonSessionStore
         catch (Exception ex) when (
             StoreRetention.IsStorageFailure(ex) || ex is InvalidDataException or JsonException or UnsupportedSchemaVersionException)
         {
-            _logger.LogDebug("Skipping unreadable session file '{Path}': {Message}", path, ex.Message);
+            LogUnreadableFile(_logger, path, ex.Message);
             return null;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Local session store '{Path}' is not writable.")]
+    private static partial void LogNotWritable(ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Local session store unavailable: {Message}")]
+    private static partial void LogUnavailable(ILogger logger, string message);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Local session store write skipped: {Message}")]
+    private static partial void LogWriteSkipped(ILogger logger, string message);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Skipped {Count} unreadable executions in session file '{Path}'.")]
+    private static partial void LogSkippedExecutions(ILogger logger, int count, string path);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Skipping unreadable session file '{Path}': {Message}")]
+    private static partial void LogUnreadableFile(ILogger logger, string path, string message);
 }
