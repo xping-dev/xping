@@ -97,7 +97,7 @@ public sealed class GitHistoryLog : IHistoryLog
 
     /// <inheritdoc/>
     /// <remarks>A blob over the store's per-file limit is returned empty, never read, as the store does: the reader rejects it.</remarks>
-    /// <exception cref="HistoryStoreException">git failed, or a blob is missing from the clone.</exception>
+    /// <exception cref="HistoryStoreException">git failed, a blob is missing from the clone, or the read is over the store's total limit.</exception>
     public Task<IReadOnlyDictionary<string, ReadOnlyMemory<byte>>> ReadBlobsAsync(
         IReadOnlyList<string> blobIds, CancellationToken cancellationToken)
     {
@@ -110,6 +110,15 @@ public sealed class GitHistoryLog : IHistoryLog
         Dictionary<string, long> sizes = BlobSizes(ids, cancellationToken);
         if (ids.FirstOrDefault(id => !sizes.ContainsKey(id)) is { } missing)
             throw Fail($"Blob {missing} is not in the history clone");
+
+        // The store's per-read cap: every blob under the per-file limit is held in memory at once.
+        long total = sizes.Values.Where(s => s <= _limits.MaxBlobBytes).Sum();
+        if (total > _limits.MaxReadBytes)
+        {
+            throw Fail(string.Create(
+                CultureInfo.InvariantCulture,
+                $"One read of {ids.Length} history files is {total} bytes, over the {_limits.MaxReadBytes}-byte limit"));
+        }
 
         List<string> chunk = [];
         long chunkBytes = 0;

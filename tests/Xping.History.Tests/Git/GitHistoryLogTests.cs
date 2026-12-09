@@ -73,6 +73,22 @@ public sealed class GitHistoryLogTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AReadOverTheTotalLimitIsUnreadable()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        string tip = remote.SeedHistory(("runs/a.json", "aaaaaaaa"), ("runs/b.json", "bbbbbbbb"));
+        GitHistoryClone clone = (await _fixture.Store(remote, writable: false).FetchFullAsync(Ct))!;
+        GitHistoryLog log = new(_fixture.Git, clone, new GitHistoryLimits { MaxReadBytes = 12 });
+        IReadOnlyDictionary<string, string> files = await log.TreeAsync(tip, Ct);
+
+        Assert.Equal("aaaaaaaa"u8.ToArray(), (await log.ReadBlobsAsync([files["runs/a.json"]], Ct))[files["runs/a.json"]].ToArray());
+        HistoryStoreException ex = await Assert.ThrowsAsync<HistoryStoreException>(
+            () => log.ReadBlobsAsync([files["runs/a.json"], files["runs/b.json"]], Ct));
+
+        Assert.Equal(HistoryStoreFailure.Unreadable, ex.Failure);
+    }
+
+    [Fact]
     public async Task TheVerifierPassesOnARealHistory()
     {
         HistoryRemote remote = _fixture.Remote();
