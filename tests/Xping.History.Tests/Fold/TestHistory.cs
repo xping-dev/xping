@@ -23,6 +23,7 @@ internal sealed class TestHistory
     public static readonly DateTimeOffset Day0 = new(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
 
     private int _runs;
+    private int _changes;
 
     public TestHistory()
     {
@@ -30,6 +31,12 @@ internal sealed class TestHistory
     }
 
     public SortedDictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The repository every added run names; none by default.</summary>
+    public string? Repository { get; init; }
+
+    /// <summary>The branch every added run names; none by default.</summary>
+    public string? Branch { get; init; }
 
     public static DateTimeOffset Day(double day) => Day0.AddDays(day);
 
@@ -72,6 +79,8 @@ internal sealed class TestHistory
             Run = new RunInfo
             {
                 Provider = CiProvider.GitHub,
+                Repository = Repository,
+                Branch = Branch,
                 RunId = (++_runs).ToString("D5", System.Globalization.CultureInfo.InvariantCulture),
                 JobAttempt = "1",
                 CommitSha = HistoryModels.Sha,
@@ -92,6 +101,29 @@ internal sealed class TestHistory
         Files[path] = HistoryJson.Write(run);
         return path;
     }
+
+    public static ChangeFindingCount Finding(string ruleId, int count, int suppressed = 0) => new(ruleId, count, suppressed);
+
+    /// <summary>A change file for a new commit, recorded at <paramref name="recordedAt"/>; returns its path.</summary>
+    public string AddChange(DateTimeOffset recordedAt, params ChangeFindingCount[] findings)
+    {
+        ChangeFile change = NewChange(++_changes, recordedAt, findings);
+        string path = HistoryPaths.Change(change.CommitSha);
+        Files[path] = HistoryJson.Write(change);
+        return path;
+    }
+
+    /// <summary>A change file whose commit SHA comes from <paramref name="seed"/>.</summary>
+    public static ChangeFile NewChange(int seed, DateTimeOffset recordedAt, params ChangeFindingCount[] findings) => new(
+        HistoryModels.Producer,
+        Sha(seed),
+        Sha(-seed),
+        recordedAt,
+        findings);
+
+    /// <summary>A distinct 40-character lowercase hex SHA per seed.</summary>
+    public static string Sha(int seed) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(BitConverter.GetBytes(seed)), 0, 20);
 
     public MemorySnapshot Snapshot() => new(Files);
 
@@ -142,6 +174,8 @@ internal sealed class TestHistory
         Entries.SingleOrDefault(e => e.Key == key && e.EnvironmentKey == environment && e.Target == target);
 
     public IReadOnlyList<string> Runs => [.. Files.Keys.Where(k => k.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal))];
+
+    public IReadOnlyList<string> Changes => [.. Files.Keys.Where(k => k.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))];
 
     public IReadOnlyList<string> ShardFiles => [.. Files.Keys.Where(k => k.StartsWith(HistoryPaths.Shards, StringComparison.Ordinal))];
 

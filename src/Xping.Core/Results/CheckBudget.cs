@@ -52,6 +52,9 @@ public static class CheckStages
     /// <summary>The history read.</summary>
     public const string History = "history";
 
+    /// <summary><c>record</c> only: the change stage, with its diff, rules and policy (Spec 083 §5.2).</summary>
+    public const string Change = "change";
+
     /// <summary>The rule engine.</summary>
     public const string Rules = "rules";
 
@@ -62,5 +65,5 @@ public static class CheckStages
     public const string Posting = "posting";
 
     /// <summary>Every stage, in the order <c>timing.stages[]</c> lists them.</summary>
-    public static IReadOnlyList<string> Order { get; } = [Startup, Provider, Git, Analysis, Import, History, Rules, Policy, Posting];
+    public static IReadOnlyList<string> Order { get; } = [Startup, Provider, Git, Analysis, Import, History, Change, Rules, Policy, Posting];
 }

@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xping:schema:stats:v1",
+  "x-xping-version": "1.0",
+  "title": "Xping stats",
+  "description": "What `xping stats --format json` writes (Spec 083 §4.5): lifetime totals from the team's own history branch. Numbers, UTC dates (yyyy-MM-dd) and rule IDs only, never a repository, branch, test, file or user name. No timestamp of the call: the same history gives the same bytes. Describes exactly what this version writes; readers ignore unknown properties and read any minor of major 1. Absent means nothing to date; writers never write null.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "producer",
+    "history",
+    "runs",
+    "testResults",
+    "tests",
+    "environments",
+    "changes",
+    "findings",
+    "skippedFiles"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "\"major.minor\". Readers read any minor of their major and refuse another major. Written first."
+    },
+    "producer": {
+      "type": "object",
+      "description": "The tool that wrote the totals.",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "xping",
+          "description": "The CLI's name."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The CLI's version, without build metadata, e.g. 2.0.0."
+        }
+      },
+      "additionalProperties": false
+    },
+    "history": {
+      "type": "object",
+      "description": "How long the history covers. Each date is absent when there is nothing to date.",
+      "properties": {
+        "firstRun": {
+          "$ref": "#/$defs/date",
+          "description": "The earliest first-seen date of any test entry. Absent without runs."
+        },
+        "lastRun": {
+          "$ref": "#/$defs/date",
+          "description": "The latest run kept in any test entry's window. Absent without runs."
+        },
+        "lastCompaction": {
+          "$ref": "#/$defs/date",
+          "description": "When `compact` last rewrote the stats. Absent when never compacted."
+        }
+      },
+      "additionalProperties": false
+    },
+    "runs": {
+      "$ref": "#/$defs/count",
+      "description": "Run files recorded over the history's life (one per job and environment): pruned by retention, folded, and pending."
+    },
+    "testResults": {
+      "type": "object",
+      "description": "Test results over the history's life: one per test, target and environment per run.",
+      "required": [
+        "total",
+        "flaky",
+        "failed"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/count",
+          "description": "Every test result."
+        },
+        "flaky": {
+          "$ref": "#/$defs/count",
+          "description": "Results that passed after a failed attempt."
+        },
+        "failed": {
+          "$ref": "#/$defs/count",
+          "description": "Results that failed."
+        }
+      },
+      "additionalProperties": false
+    },
+    "tests": {
+      "$ref": "#/$defs/count",
+      "description": "Distinct tests, after fingerprint aliases. A test renamed without a fingerprint counts once per name."
+    },
+    "environments": {
+      "$ref": "#/$defs/count",
+      "description": "Distinct environment keys."
+    },
+    "changes": {
+      "type": "object",
+      "description": "Changes `record` analyzed on the default branch (Spec 083 §5): merged changes, not PR checks.",
+      "required": [
+        "analyzed",
+        "withFindings"
+      ],
+      "properties": {
+        "analyzed": {
+          "$ref": "#/$defs/count",
+          "description": "Changes analyzed."
+        },
+        "withFindings": {
+          "$ref": "#/$defs/count",
+          "description": "Of those, changes with at least one finding that isn't suppressed."
+        },
+        "first": {
+          "$ref": "#/$defs/date",
+          "description": "When the earliest analyzed change was recorded. Absent without changes."
+        },
+        "last": {
+          "$ref": "#/$defs/date",
+          "description": "When the latest analyzed change was recorded. Absent without changes."
+        }
+      },
+      "additionalProperties": false
+    },
+    "findings": {
+      "type": "array",
+      "description": "Findings on analyzed changes per rule, sorted by rule ID (ordinal). Rules with neither a finding nor a suppressed one are left out. May be empty.",
+      "items": {
+        "$ref": "#/$defs/ruleFindings"
+      }
+    },
+    "skippedFiles": {
+      "$ref": "#/$defs/count",
+      "description": "History files left out of the totals for bad content; each was reported as a warning on stderr."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A count, 0 or more."
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "A UTC calendar date, yyyy-MM-dd. No times."
+    },
+    "ruleFindings": {
+      "type": "object",
+      "description": "One rule's findings on analyzed changes.",
+      "required": [
+        "ruleId",
+        "count",
+        "suppressed"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "pattern": "^XP[0-9]{3}$",
+          "description": "The rule's ID."
+        },
+        "count": {
+          "$ref": "#/$defs/count",
+          "description": "Findings at any level."
+        },
+        "suppressed": {
+          "$ref": "#/$defs/count",
+          "description": "Suppressed findings."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

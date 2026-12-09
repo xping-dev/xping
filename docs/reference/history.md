@@ -7,6 +7,7 @@ Xping keeps test execution history in your own repository, on the history branch
 ```
 meta.json                 marks the branch as Xping history
 runs/<name>.json          one file per CI job on the default branch, never edited
+changes/<xx>/<sha>.json   findings counts of one default-branch commit, never edited
 stats/state.json          compaction state
 stats/tests/<xx>.json     per-test stats, 256 shards
 stats/folded/<name>.json  fold marker for runs/<name>.json, empty on purpose
@@ -31,6 +32,16 @@ A run file lists only tests that ran. Per test (key and build target):
 Skipped, not-executed and inconclusive results aren't recorded. Neither are executions whose key two tests share. Retries are listed as `attempts`, with their failure signature.
 
 **Never written:** failure messages (unless the excerpt below is on), stack traces, display names, source files and lines, assemblies, the runner name, custom properties, session IDs.
+
+## Change files
+
+A change file holds how many findings each rule raised on one change merged to the default branch, for [`xping stats`](#sharing-totals): `changes/<xx>/<commitSha>.json`, where `xx` is the SHA's first two characters. Only rule IDs and counts (findings and suppressed findings), the commit and its first parent, and when it was written: never messages, paths, test names or levels. One file per commit, whichever job writes it first.
+
+`record` writes it on push runs only, in the same commit as its run files: it diffs the commit against its first parent and runs the same rules, config and policy as a pull request check (the authorship is unknown on a push, so the agent policy never applies). A depth-1 checkout is enough: `record` fetches the parent once at depth 1 and never deepens. It prints `Counted change 3f2b9c1: 2 findings, 1 suppressed.` after the run lines. A push of several commits counts only its tip, so the counts are a lower bound. A change it can't analyze is XPD072, a warning: the run is still recorded and the exit code doesn't change.
+
+`compact` adds change files older than `history.retainDays` to `stats/state.json`'s `changeTotals` and deletes them, so `changes/` holds about `retainDays` of commits.
+
+`stats/state.json` also keeps `prunedRuns`, the number of run files retention has deleted, so the run count survives retention.
 
 ## Failure message excerpt
 
@@ -273,6 +284,32 @@ The job, per provider, with the writer credential set as in your `compact` job:
 **What a rollback costs.** The undone compactions' work is redone by the next `compact`. A rollback far back restores every run pruned since, which the next `compact` must read, within a 512 MiB read limit; past that, reset instead.
 
 Exit codes: `0` pushed, nothing to repair, no history yet, or a dry run; `4` no good commit (XPD074); `2` the run may not write history (XPD056), the fetch or push failed or 10 pushes lost the race (XPD074), or a newer Xping wrote the history (XPD061). See [exit codes](exit-codes.md#xping-history-repair).
+
+## Sharing totals
+
+`xping stats` prints totals from your history: how long Xping has recorded, how many runs, test results, tests and environments, and how many findings each rule raised on analyzed changes merged to the default branch. Use it to show what Xping does for your team. It reads only your local copy of the history branch and never fetches, so fetch it first:
+
+```sh
+git fetch origin +refs/heads/xping-history:refs/remotes/origin/xping-history
+xping stats
+```
+
+```
+History       2026-03-04 to 2026-12-01, last compacted 2026-12-01
+Runs          7830 recorded
+Test results  1204312: 412 flaky, 1033 failed (0.1 % failed first time)
+Tests         5012 in 3 environments
+Changes       412 analyzed, 9 with findings (2026-03-10 to 2026-12-01)
+
+Findings on analyzed changes:
+  XP001  Assertion removed or weakened       6, 1 suppressed
+  XP003  Test skipped, disabled or deleted   4
+  XP009  Expected value changed             11
+
+xping 2.0.0. Totals only: no repository, branch, test, file or user names. Nothing was sent anywhere.
+```
+
+The output holds only numbers, dates, rule IDs and titles, and fixed words: never a repository, branch, commit, test, environment, job, path or user. Check it, then paste it wherever you want to share it; Xping never sends it anywhere. `--format json` writes the same totals as [`stats.schema.json`](https://docs.xping.io/schema/stats.schema.json), and `--output <file>` writes them to a file. Every number covers the whole history, beyond retention. Changes count only what `record` analyzed on default-branch pushes, so they are a lower bound. Exit codes: [exit-codes.md](exit-codes.md#xping-stats).
 
 ## Size
 

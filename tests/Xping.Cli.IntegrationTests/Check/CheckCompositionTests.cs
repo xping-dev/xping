@@ -18,7 +18,7 @@ public sealed class CheckCompositionTests
     [Fact]
     public void ThePipelineIsCheckOwn()
     {
-        foreach (string file in new[] { Path.Combine("Check", "CheckPipeline.cs"), Path.Combine("Commands", "AnalyzeCommand.cs") })
+        foreach (string file in new[] { Path.Combine("Check", "CheckPipeline.cs"), Path.Combine("Commands", "AnalyzeCommand.cs"), Path.Combine("Record", "ChangeStage.cs") })
         {
             string text = Source(file);
             Assert.Contains("DiffPipeline", text, StringComparison.Ordinal);

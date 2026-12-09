@@ -32,11 +32,14 @@ public sealed class HistoryVerifierTests
 
         DateTimeOffset day = HistoryModels.T0.AddDays(4);
         log.Append(day, Pass(A), Pass(B));
+        log.AppendChange(day.AddMinutes(10), Finding("XP001", 1, 1));
         log.Append(day.AddDays(1), Fail(A), Flaky(B));
+        log.AppendChange(day.AddDays(1).AddMinutes(10));
         log.Append(day.AddDays(2), [Alias(A, Fp)], Pass(Fp));
         await log.CompactAsync(After(day.AddDays(2)), window: 5);
         log.Append(day.AddDays(3), Pass(Fp));
         log.Append(day.AddDays(4), Flaky(Fp), Pass(B));
+        log.AppendChange(day.AddDays(4).AddMinutes(10), Finding("XP003", 0, 2));
         await log.CompactAsync(After(day.AddDays(4)), window: 3, retainDays: 3);
         log.Append(day.AddDays(5), Pass(Fp));
         await log.CompactAsync(After(day.AddDays(5)), window: 3, retainDays: 3);
@@ -46,6 +49,8 @@ public sealed class HistoryVerifierTests
 
         Assert.Contains(log.History.State!.Aliases, a => a.From == A && a.To == Fp && a.Status == AliasStatus.Applied);
         Assert.NotNull(log.History.State!.PrunedBefore);
+        Assert.Equal(2, log.History.State!.ChangeTotals?.Analyzed);
+        Assert.Single(log.History.Changes);
         Assert.Empty(verification.Mismatches);
         Assert.True(verification.Passed);
         Assert.False(verification.NewerMajor);
@@ -180,14 +185,94 @@ public sealed class HistoryVerifierTests
     [Fact]
     public async Task AnEditedChangeFileIsReported()
     {
-        const string Change = "changes/1a2b3c4.json";
         HistoryLogBuilder log = await StandardAsync();
-        log.Commit(f => f[Change] = "{}\n"u8.ToArray());
-        string bad = log.Commit(f => f[Change] = "{ }\n"u8.ToArray());
+        string change = log.AppendChange(Day(4), Finding("XP001", 1));
+        ChangeFile stored = HistoryJson.ReadChange(log.Files[change], change).Value!;
+        string bad = log.Commit(f => f[change] = HistoryJson.Write(stored with { Findings = [Finding("XP001", 2)] }));
 
         HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
 
-        Assert.Equal((bad, HistoryMismatchKind.Edited, Change), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Equal((bad, HistoryMismatchKind.Edited, change), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+    }
+
+    [Fact]
+    public async Task AChangeFileDeletedOutsideACompactionIsReported()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        string change = log.AppendChange(Day(4));
+        string bad = log.Commit(f => f.Remove(change));
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal((bad, HistoryMismatchKind.Deleted, change), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+    }
+
+    [Fact]
+    public async Task AWrongPrunedRunsIsReported()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.Append(Day(4), Pass(A));
+        await log.History.CompactAsync(After(Day(4)), retainDays: 2);
+        long pruned = log.History.State!.PrunedRuns;
+        log.EditState(s => s with { PrunedRuns = s.PrunedRuns + 1 });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.True(pruned > 0);
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, HistoryPaths.State), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Contains($"prunedRuns {pruned + 1}, replay {pruned}", mismatch.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AWrongChangeTotalsIsReported()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        log.AppendChange(Day(1), Finding("XP001", 1));
+        log.Append(Day(4), Pass(A));
+        await log.History.CompactAsync(After(Day(4)), retainDays: 2);
+        log.EditState(s => s with { ChangeTotals = s.ChangeTotals! with { Findings = [Finding("XP001", 2)] } });
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, HistoryPaths.State), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Contains("changeTotals 1 analyzed, 1 with findings", mismatch.Detail, StringComparison.Ordinal);
+        Assert.Contains("XP001 2/0, replay 1 analyzed", mismatch.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFoldedChangeFileKeptIsReported()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        string change = log.AppendChange(Day(1), Finding("XP003", 0, 1));
+        byte[] content = log.Files[change];
+        log.Append(Day(4), Pass(A));
+        CompactionPlan plan = await log.History.CompactAsync(After(Day(4)), retainDays: 2);
+        log.Files[change] = content;
+        string bad = log.Commit();
+
+        HistoryMismatch mismatch = Assert.Single((await log.VerifyAsync()).Mismatches);
+
+        Assert.Equal([change], plan.FoldedChanges);
+        Assert.Equal((bad, HistoryMismatchKind.Compaction, change), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.EndsWith($"{change}, kept, but the replay deletes it.", mismatch.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnInvalidChangeFileAtTheTipIsReported()
+    {
+        HistoryLogBuilder log = await StandardAsync();
+        ChangeFile change = NewChange(77, Day(4), Finding("XP001", 1));
+        string misnamed = HistoryPaths.Change(Sha(78));
+        log.Commit(f => f[misnamed] = HistoryJson.Write(change));
+
+        HistoryVerification verification = await log.VerifyAsync();
+
+        HistoryMismatch mismatch = Assert.Single(verification.Mismatches);
+        Assert.Equal((null, HistoryMismatchKind.Invalid, misnamed), (mismatch.Commit, mismatch.Kind, mismatch.Path));
+        Assert.Contains("the one its commitSha names", mismatch.Message, StringComparison.Ordinal);
+        Assert.Equal(log.Tip, verification.LastGood);
     }
 
     [Fact]
@@ -235,6 +320,7 @@ public sealed class HistoryVerifierTests
     [InlineData("eligible")]
     [InlineData("before prunedBefore")]
     [InlineData("alias")]
+    [InlineData("old change file")]
     public async Task ACompactionRebuiltOnANewerTipPasses(string landing)
     {
         var log = new HistoryLogBuilder();
@@ -255,6 +341,7 @@ public sealed class HistoryVerifierTests
         {
             "eligible" => log.Append(Day(1.5), Pass(B)),
             "before prunedBefore" => log.Append(Day(0.1), Pass(B)),
+            "old change file" => log.AppendChange(Day(0.5), Finding("XP001", 1)),
             _ => log.Append(Day(2.5), [Alias(B, Fp)], Pass(Fp)),
         };
         log.Append(Day(2.6), Pass(B));

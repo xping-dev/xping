@@ -148,7 +148,7 @@ internal sealed class VerifierWalk
         if (target >= 0 || diff.All.Any(p => p.StartsWith(HistoryPaths.Stats, StringComparison.Ordinal)))
             _sinceStats.Clear();
         else
-            _sinceStats.Add(new SinceStats(index, found.Count == 0, [.. diff.Added.Where(HistoryFiles.IsRun)]));
+            _sinceStats.Add(new SinceStats(index, found.Count == 0, [.. diff.Added.Where(p => HistoryFiles.IsRun(p) || IsChange(p))]));
 
         if (_mismatches.Count == 0 && tree.ContainsKey(HistoryPaths.Meta))
             _goodByHead[HeadKey(tree)] = index;
@@ -241,7 +241,7 @@ internal sealed class VerifierWalk
         StatsState? parentState = parent.TryGetValue(HistoryPaths.State, out string? parentStateBlob)
             ? (await _blobs.StateAsync(parentStateBlob).ConfigureAwait(false)).Value
             : null;
-        foreach (int candidate in await CandidatesAsync(parent, parentState, state.CompactedAt).ConfigureAwait(false))
+        foreach (int candidate in await CandidatesAsync(parent, parentState, state.CompactedAt, state.RetainDays).ConfigureAwait(false))
         {
             IReadOnlyDictionary<string, string> source = await TreeAsync(_chain[candidate].Sha).ConfigureAwait(false);
             Replay replay = await ReplayAsync(source, parent, options, state.CompactedAt).ConfigureAwait(false);
@@ -269,16 +269,18 @@ internal sealed class VerifierWalk
 
         IReadOnlyDictionary<string, HistoryRead<StatsShard>> shards = new Dictionary<string, HistoryRead<StatsShard>>();
         IReadOnlyDictionary<string, HistoryRead<RunFile>> runs = new Dictionary<string, HistoryRead<RunFile>>();
+        IReadOnlyDictionary<string, HistoryRead<ChangeFile>> changeFiles = new Dictionary<string, HistoryRead<ChangeFile>>();
         if (meta is not { IsValid: false } && state is not { IsValid: false })
         {
-            // As HistoryCompaction.PlanAsync: shards with the stored window, the pending runs.
+            // As HistoryCompaction.PlanAsync: shards with the stored window, the pending runs, every change file.
             int window = state?.Value?.Window ?? options.Window;
             var folded = new HashSet<string>(state?.Value?.Folded.Select(f => f.Path) ?? [], StringComparer.Ordinal);
             shards = await _blobs.ShardsAsync(Files(source, HistoryFiles.IsShard), window).ConfigureAwait(false);
             runs = await _blobs.RunsAsync(Files(source, p => HistoryFiles.IsRun(p) && !folded.Contains(p))).ConfigureAwait(false);
+            changeFiles = await _blobs.ChangesAsync(Files(source, IsChange)).ConfigureAwait(false);
         }
 
-        CompactionPlan plan = HistoryCompaction.Plan(meta, state, shards, runs, options, now);
+        CompactionPlan plan = HistoryCompaction.Plan(meta, state, shards, runs, changeFiles, options, now);
         if (plan.Refused)
             return Replay.Failed(null, "the replay is refused: " + string.Join(" ", plan.Diagnostics.Select(d => d.Message)));
         if (plan.IsEmpty)
@@ -381,12 +383,13 @@ internal sealed class VerifierWalk
 
     /// <summary>
     /// §4.3 step 5: the parents of appends since the last stats change that added a run the plan from
-    /// the parent folds, drops or reads aliases from; newest first.
+    /// the parent folds, drops or reads aliases from, or a change file it folds; newest first.
     /// </summary>
     private async Task<List<int>> CandidatesAsync(
-        IReadOnlyDictionary<string, string> parent, StatsState? parentState, DateTimeOffset compactedAt)
+        IReadOnlyDictionary<string, string> parent, StatsState? parentState, DateTimeOffset compactedAt, int retainDays)
     {
         DateTimeOffset settled = compactedAt - HistoryCompaction.SettleTime;
+        DateTimeOffset cutoff = compactedAt.AddDays(-retainDays);
         List<int> candidates = [];
         for (int k = _sinceStats.Count - 1; k >= 0; k--)
         {
@@ -394,16 +397,19 @@ internal sealed class VerifierWalk
             if (!seen.IsAppend || seen.Index == 0)
                 break;
 
-            List<(string Path, string Blob)> added = [.. seen.AddedRuns.Where(parent.ContainsKey).Select(p => (p, parent[p]))];
+            List<(string Path, string Blob)> added = [.. seen.Added.Where(parent.ContainsKey).Select(p => (p, parent[p]))];
             if (added.Count == 0)
                 continue;
 
-            // TODO(spec 083): a change file with recordedAt before compactedAt − retainDays is a candidate too.
-            Dictionary<string, HistoryRead<RunFile>> runs = await _blobs.RunsAsync(added).ConfigureAwait(false);
+            Dictionary<string, HistoryRead<RunFile>> runs = await _blobs.RunsAsync([.. added.Where(a => !IsChange(a.Path))]).ConfigureAwait(false);
+            Dictionary<string, HistoryRead<ChangeFile>> changes = await _blobs.ChangesAsync([.. added.Where(a => IsChange(a.Path))]).ConfigureAwait(false);
             bool changesPlan = runs.Values.Any(r => r.IsValid
-                && (r.Value.Run.StartedAt <= settled
-                    || r.Value.Run.StartedAt < parentState?.PrunedBefore
-                    || r.Value.Aliases.Count > 0));
+                    && (r.Value.Run.StartedAt <= settled
+                        || r.Value.Run.StartedAt < parentState?.PrunedBefore
+                        || r.Value.Aliases.Count > 0))
+
+                // A change file the plan from the parent folds (Spec 083 §5.4).
+                || changes.Values.Any(c => c.IsValid && c.Value.RecordedAt < cutoff);
             if (changesPlan)
                 candidates.Add(seen.Index - 1);
         }
@@ -499,8 +505,15 @@ internal sealed class VerifierWalk
         IReadOnlySet<string> valid = await _blobs.ValidAsync(files).ConfigureAwait(false);
         List<(string Path, string Blob)> runs = [.. files.Where(f => !valid.Contains(f.Path) && HistoryFiles.IsRun(f.Path))];
         Dictionary<string, HistoryRead<RunFile>> reads = await _blobs.RunsAsync(runs).ConfigureAwait(false);
+        Dictionary<string, HistoryRead<ChangeFile>> changeReads =
+            await _blobs.ChangesAsync([.. files.Where(f => !valid.Contains(f.Path) && IsChange(f.Path))]).ConfigureAwait(false);
         foreach ((string path, _) in files.Where(f => !valid.Contains(f.Path)))
-            invalid.Add((path, reads.TryGetValue(path, out HistoryRead<RunFile>? read) ? read.Reason! : "it is not named as a run file"));
+        {
+            string reason = reads.TryGetValue(path, out HistoryRead<RunFile>? read) ? read.Reason!
+                : changeReads.TryGetValue(path, out HistoryRead<ChangeFile>? change) ? change.Reason!
+                : "it is not named as a run file";
+            invalid.Add((path, reason));
+        }
 
         return
         [
@@ -542,9 +555,11 @@ internal sealed class VerifierWalk
     private static bool IsRunOrChange(string path) =>
         path.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal) || path.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal);
 
+    private static bool IsChange(string path) => path.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal);
+
     private static bool IsStats(string path) => path.StartsWith(HistoryPaths.Stats, StringComparison.Ordinal);
 
-    private sealed record SinceStats(int Index, bool IsAppend, IReadOnlyList<string> AddedRuns);
+    private sealed record SinceStats(int Index, bool IsAppend, IReadOnlyList<string> Added);
 }
 
 /// <summary>A compaction replayed on a tree: the tree it must give, or why there is none.</summary>

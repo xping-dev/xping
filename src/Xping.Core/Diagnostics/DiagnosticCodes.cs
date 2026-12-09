@@ -363,6 +363,20 @@ public static class DiagnosticCodes
     public const string FingerprintAttributeUnavailable = "XPD063";
 
     /// <summary>
+    /// <c>stats</c> has no usable history (Spec 083 §4.2, §4.3): no local copy of the history ref
+    /// (with the fetch command), a ref that isn't Xping history (no <c>meta.json</c>), or a history it
+    /// can't read (after XPD042, XPD013 or XPD014). No totals are printed. Exit 2.
+    /// </summary>
+    public const string StatsHistoryUnavailable = "XPD071";
+
+    /// <summary>
+    /// <c>record</c> couldn't analyze the change it records (Spec 083 §5.2): HEAD is not the run's
+    /// commit, the first parent can't be fetched or read, or the change stage failed. The run is
+    /// recorded; the change isn't counted. The exit code doesn't change.
+    /// </summary>
+    public const string ChangeNotAnalyzed = "XPD072";
+
+    /// <summary>
     /// History verification found a commit that breaks the history's rules, or an invalid file at
     /// the verified commit (Spec 084 §7.2). One per mismatch, naming the commit, the path and what is
     /// wrong; capped at 10 per commit and 100 in total unless <c>--verbose</c>.
@@ -417,7 +431,7 @@ public static class DiagnosticCodes
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
             or ProviderAmbiguous or DiffBaseNotFound or HistoryWriteRefused or HistoryNotVerified or HistoryMismatch
-            or HistoryNotRepaired or BackfillUnavailable => DiagnosticSeverity.Error,
+            or HistoryNotRepaired or BackfillUnavailable or StatsHistoryUnavailable => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
@@ -429,7 +443,7 @@ public static class DiagnosticCodes
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
             or ResultsPredateChanges or RunAlreadyRecorded or NothingRecorded or HistoryNotWritten
-            or OtherJobsNotRecorded or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
+            or OtherJobsNotRecorded or ChangeNotAnalyzed or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
             or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory => DiagnosticSeverity.Info,

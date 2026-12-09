@@ -70,7 +70,7 @@ public sealed class RecordTests : IDisposable
         RecordLimits? limits = null,
         ResultServices? results = null,
         SummaryTarget? summary = null) =>
-        RunAsync(_repo.Root, context, options ?? Results, history ?? Factory(), secrets, api, limits, results, summary, Ct);
+        RunAsync(_repo.Root, context, options ?? Results, history ?? Factory(), secrets, api, limits, results, summary, cancellationToken: Ct);
 
     private string[] RunFiles() => [.. _history.Paths().Where(path => path.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal))];
 
@@ -544,6 +544,7 @@ public sealed class RecordTests : IDisposable
             CompactedAt = JobStart.AddDays(-1),
             Window = 100,
             RetainDays = 90,
+            PrunedRuns = 0,
             Aliases = [new AliasRecord(from, to, "runs/earlier.json", JobStart.AddDays(-2), AliasStatus.Applied)],
         };
         _history.Seed(

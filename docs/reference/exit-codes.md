@@ -89,6 +89,16 @@ Precedence: `130` (cancelled) > `64` (the command line) > `70` > `4` > `2` > `0`
 
 Precedence: `130` (cancelled: the pending batch is not written) > `64` (the command line) > `70` > `2` > `0`.
 
+## `xping stats`
+
+`stats` never exits 1: it has no findings. It reads only the local copy of the history branch and makes no network call, so it behaves the same on a laptop and in CI.
+
+- `0`: the totals were printed, including an empty history (a branch with `meta.json` and nothing else) and history files skipped for bad content (XPD013).
+- `2`: no usable history (XPD071): no local copy of the history branch (the message gives the `git fetch` that makes one), a branch that isn't Xping history, or a history it can't read (after XPD042 for a blob a blobless clone lacks, XPD013 for an invalid `meta.json` or `stats/state.json`, or XPD014 for a file written by a newer Xping); `.xping.yml` in the working tree invalid (XPD009) or of another major `schemaVersion` (XPD003); not in a git repository (XPD017); `history.ref` the default or the current branch (XPD043); `--output` not written (XPD046).
+- `64`: a bad `--history-ref`, or a `--format` other than `text` or `json` (`sarif` included).
+
+Precedence: `130` (cancelled) > `64` (the command line) > `70` > `2` > `0`.
+
 ## `xping history verify`
 
 `history verify` never exits 1: it has no findings. It writes nothing, so it may run on any CI job that can read the history branch, pull requests included.

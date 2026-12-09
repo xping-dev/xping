@@ -399,6 +399,6 @@ The feature branch merges into `main` only after phase 2: `compact` never ships 
 Waiting for other specs, as `TODO(spec)` markers (Specs 083 and 087 are not built when phase 1 is):
 
 - §4.6.1's badge stage, `BadgeStage` in the constructor, the badge-only commit and the `Updated badge` / `Would update badge` lines: Spec 087. Until then an empty plan prints ``Nothing to compact.``.
-- §4.8's ``Folded <n> change files into the change totals.`` line and `OldChangeFilesAreFoldedEvenWithNoRunToFold`: Spec 083 (`CompactionPlan.FoldedChanges` doesn't exist yet).
+- §4.8's ``Folded <n> change files into the change totals.`` line: built with Spec 083 phase 1 (`CompactSummary`, unit-tested in `CompactPipelineTests`). `OldChangeFilesAreFoldedEvenWithNoRunToFold` end to end follows with Spec 083 phase 3, which first writes change files through `record`; the fold itself is covered by `Xping.History.Tests` (`OldChangeFilesFoldIntoChangeTotalsAndAreDeleted`).
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

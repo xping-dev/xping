@@ -67,6 +67,14 @@ internal sealed class HistoryLogBuilder
         return path;
     }
 
+    /// <summary>Adds a change file and commits it; returns its path.</summary>
+    public string AppendChange(DateTimeOffset recordedAt, params ChangeFindingCount[] findings)
+    {
+        string path = History.AddChange(recordedAt, findings);
+        Commit();
+        return path;
+    }
+
     /// <summary>Runs a real compaction and commits it.</summary>
     public async Task<string> CompactAsync(DateTimeOffset now, int window = 100, int retainDays = 3650)
     {

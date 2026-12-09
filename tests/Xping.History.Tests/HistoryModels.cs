@@ -88,6 +88,13 @@ internal static class HistoryModels
         Window = 100,
         RetainDays = 90,
         PrunedBefore = T0.AddDays(-90),
+        PrunedRuns = 12,
+        ChangeTotals = new ChangeTotals(
+            3,
+            1,
+            T0.AddDays(-100),
+            T0.AddDays(-91),
+            [new ChangeFindingCount("XP003", 0, 1), new ChangeFindingCount("XP001", 2, 0)]),
         Folded =
         [
             new FoldedRun("runs/b.json", T0.AddDays(1)),

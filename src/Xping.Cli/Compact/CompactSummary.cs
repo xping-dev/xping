@@ -15,6 +15,7 @@ namespace Xping.Cli.Compact;
 /// <param name="RetainDays">The retention used.</param>
 /// <param name="DroppedRuns">The pending runs retention already passed, deleted unfolded.</param>
 /// <param name="PrunedBefore">The stored <c>prunedBefore</c> (§4.4) the dropped runs started before.</param>
+/// <param name="FoldedChanges">The change files folded into the change totals and deleted (Spec 083 §5.4).</param>
 internal sealed record CompactSummary(
     int FoldedRuns,
     int ShardsWritten,
@@ -23,7 +24,8 @@ internal sealed record CompactSummary(
     DateTimeOffset Cutoff,
     int RetainDays,
     IReadOnlyList<string> DroppedRuns,
-    DateTimeOffset? PrunedBefore)
+    DateTimeOffset? PrunedBefore,
+    int FoldedChanges)
 {
     /// <summary>The summary of a plan.</summary>
     /// <param name="plan">A plan that isn't empty.</param>
@@ -43,7 +45,8 @@ internal sealed record CompactSummary(
             now.ToUniversalTime().AddDays(-retainDays),
             retainDays,
             plan.DroppedRuns,
-            prunedBefore);
+            prunedBefore,
+            plan.FoldedChanges.Count);
     }
 
     /// <summary>The stdout lines (§4.8), before the printable-text rule. A line whose count is zero is left out.</summary>
@@ -64,7 +67,9 @@ internal sealed record CompactSummary(
                 + $"(retainDays {RetainDays.ToString(CultureInfo.InvariantCulture)}).");
         }
 
-        // TODO(spec 083): "Folded <n> change files into the change totals." from FoldedChanges.Count.
+        if (FoldedChanges > 0)
+            lines.Add($"{(dryRun ? "Would fold" : "Folded")} {Count(FoldedChanges, "change file")} into the change totals.");
+
         string before = PrunedBefore is { } prunedBefore ? $"started before {Time(prunedBefore)}" : "started before the last prune";
         foreach (string run in DroppedRuns)
             lines.Add($"{(dryRun ? "Would drop" : "Dropped")} {run}: {before}, which retention already passed.");

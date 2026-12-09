@@ -4,6 +4,7 @@
 using System.Text.Json.Nodes;
 using Xping.Core.Config;
 using Xping.Core.Results;
+using Xping.Core.Stats;
 using Xping.History.Serialization;
 using Xping.Session;
 using Xping.Testing;
@@ -27,6 +28,7 @@ public sealed class SchemaCompatibilityTests
         ["check-result.schema.json"] = CheckResultSchema.Current,
         ["config.schema.json"] = XpingConfig.CurrentSchemaVersion,
         ["history.schema.json"] = HistoryJson.CurrentVersion,
+        ["stats.schema.json"] = StatsReport.CurrentSchemaVersion,
     };
 
     public static TheoryData<string> Schemas() => [.. SchemaFiles()];

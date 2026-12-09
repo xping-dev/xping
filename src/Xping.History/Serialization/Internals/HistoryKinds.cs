@@ -10,4 +10,5 @@ internal static class HistoryKinds
     public const string Run = "run";
     public const string State = "state";
     public const string Shard = "shard";
+    public const string Change = "change";
 }
