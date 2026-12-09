@@ -1,6 +1,6 @@
 ---
 spec: "062"
-status: in-progress
+status: done
 depends_on: []
 ---
 
