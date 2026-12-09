@@ -474,7 +474,8 @@ public static class BackfillArchive
     // per entry before anything can count them. The reader takes the zip64 record only when an EOCD
     // field is saturated, so a zip64 record can disagree with what it walks: both records' counts are
     // taken, and the headers are walked from both records' central-directory offsets; the largest
-    // wins. 0 when there is no record; the reader then finds the archive corrupt.
+    // wins. A saturated EOCD field is zip64's sentinel and is left out. 0 when there is no record;
+    // the reader then finds the archive corrupt.
     internal static async Task<long> CountEntriesAsync(FileStream file, int limit, CancellationToken ct)
     {
         const int EndRecord = 22, Locator = 20, Zip64Record = 56, Header = 46;
@@ -492,8 +493,10 @@ public static class BackfillArchive
             end--;
         if (end < 0)
             return 0;
-        long declared = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
-        List<ulong> starts = [BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16))];
+        ushort endCount = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
+        uint endStart = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
+        long declared = endCount;
+        List<ulong> starts = [endStart];
 
         long endAt = tailAt + end;
         byte[] block = new byte[Zip64Record];
@@ -508,7 +511,11 @@ public static class BackfillArchive
                 await file.ReadExactlyAsync(block, ct).ConfigureAwait(false);
                 if (BinaryPrimitives.ReadUInt32LittleEndian(block) == 0x06064B50)
                 {
-                    declared = Math.Max(declared, (long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(32)), long.MaxValue));
+                    // A saturated EOCD field is zip64's sentinel, not a value: the reader takes zip64's.
+                    long zip64Count = (long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(32)), long.MaxValue);
+                    declared = endCount == ushort.MaxValue ? zip64Count : Math.Max(declared, zip64Count);
+                    if (endStart == uint.MaxValue)
+                        starts.Clear();
                     starts.Add(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(48)));
                 }
             }

@@ -167,24 +167,49 @@ public sealed class BackfillArchiveTests : IDisposable
         int end = zip.Length - 22;
         BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 8), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 10), 1);
+
+        Assert.Equal(4, await CountAsync(WithZip64(zip, count: 1, start: 0)));
+    }
+
+    [Fact]
+    public async Task ASaturatedEocdTakesZip64sCount()
+    {
+        // A writer that forces zip64 on a small archive: the EOCD holds the sentinels, zip64 the values.
+        byte[] zip = Zip(("a", "1"), ("b", "2"), ("c", "3"));
+        int end = zip.Length - 22;
+        uint start = BinaryPrimitives.ReadUInt32LittleEndian(zip.AsSpan(end + 16));
+        BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 8), ushort.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 10), ushort.MaxValue);
+        BinaryPrimitives.WriteUInt32LittleEndian(zip.AsSpan(end + 16), uint.MaxValue);
+
+        Assert.Equal(3, await CountAsync(WithZip64(zip, count: 3, start: start)));
+    }
+
+    // Puts a zip64 record and its locator before the EOCD.
+    private static byte[] WithZip64(byte[] zip, ulong count, ulong start)
+    {
+        int end = zip.Length - 22;
         byte[] record = new byte[56];
         BinaryPrimitives.WriteUInt32LittleEndian(record, 0x06064B50);
         BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(4), 44);
-        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(24), 1);
-        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(32), 1);
+        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(24), count);
+        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(32), count);
+        BinaryPrimitives.WriteUInt64LittleEndian(record.AsSpan(48), start);
         byte[] locator = new byte[20];
         BinaryPrimitives.WriteUInt32LittleEndian(locator, 0x07064B50);
         BinaryPrimitives.WriteUInt64LittleEndian(locator.AsSpan(8), (ulong)end);
         BinaryPrimitives.WriteUInt32LittleEndian(locator.AsSpan(16), 1);
-        byte[] crafted = [.. zip.AsSpan(0, end), .. record, .. locator, .. zip.AsSpan(end)];
+        return [.. zip.AsSpan(0, end), .. record, .. locator, .. zip.AsSpan(end)];
+    }
 
+    private static async Task<long> CountAsync(byte[] zip)
+    {
         string path = Path.Combine(Path.GetTempPath(), "xping-zip64-" + Guid.NewGuid().ToString("N") + ".zip");
         try
         {
-            await File.WriteAllBytesAsync(path, crafted, TestContext.Current.CancellationToken);
+            await File.WriteAllBytesAsync(path, zip, TestContext.Current.CancellationToken);
             await using FileStream file = File.OpenRead(path);
-
-            Assert.Equal(4, await BackfillArchive.CountEntriesAsync(file, 3, TestContext.Current.CancellationToken));
+            return await BackfillArchive.CountEntriesAsync(file, 3, TestContext.Current.CancellationToken);
         }
         finally
         {
