@@ -105,9 +105,10 @@ public sealed partial class SecretScrubber
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex HeaderValue();
 
-    // The look-behind keeps "token=" from matching the tail of an unlisted "csrf_token=": the
-    // underscore is a word character, so that is not a field named "token". Names that are secrets
-    // in their own right ("access_token") are listed in full for the same reason.
+    // The look-behind scopes this row to whole field names: "token=" here does not match the tail
+    // of "csrf_token=", so names that are secrets in their own right ("access_token") are listed in
+    // full. It does not make such a field safe: KeyValue runs first, has no anchor, and already
+    // masks "csrf_token=abc".
     [GeneratedRegex(
         @"(?<name>(?<![A-Za-z0-9_])(?:refresh_token|access_token|id_token|client_secret|token)=)[^&\s]+",
         RegexOptions.CultureInvariant)]
