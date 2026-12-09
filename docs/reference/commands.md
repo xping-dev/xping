@@ -9,7 +9,7 @@ Exit codes are listed in [exit-codes.md](exit-codes.md). Text output is for peop
 |---|---|
 | [xping check](#xping-check) | Check a pull/merge request (or the working tree with --local) for weakened tests. |
 | [xping record](#xping-record) | Append this default-branch run to execution history. |
-| [xping compact](#xping-compact) | Roll raw history runs up into baselines and prune old runs. |
+| [xping compact](#xping-compact) | Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential. |
 | [xping history](#xping-history) | Check and repair the history branch. |
 | [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. |
 | [xping init](#xping-init) | Add Xping CI steps, .xping.yml, AGENTS.md rules and test fingerprints to this repository. |
@@ -63,7 +63,7 @@ xping record [options]
 
 ## xping compact
 
-Roll raw history runs up into baselines and prune old runs.
+Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential.
 
 ```text
 xping compact [options]

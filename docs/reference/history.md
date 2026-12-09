@@ -135,6 +135,25 @@ The filter can't tell apart siblings that share a job name and leg (shards, or G
 
 `xping init` writes these steps.
 
+## Compacting
+
+`xping compact` is the only command that writes `stats/`. It runs once a day, in a scheduled job on the default branch, with `XPING_HISTORY_TOKEN` mapped into the `compact` step only. It may run wherever `record` may (a push, scheduled or manual default-branch run); anywhere else it refuses with XPD056 and exit 2, before it reads `.xping.yml` (from `HEAD`; a depth-1 checkout is enough).
+
+Each run, in one commit (`xping compact [skip ci]`):
+
+1. **Verifies** the history up to the commit it compacts, exactly as `xping history verify` does ([Verifying history](#verifying-history)). A history that fails is never compacted: XPD061, exit 4, nothing written, until it is [repaired](#repairing-history). This also runs when there is nothing to fold, so tampering shows up the next morning. No separate `history verify` step is needed.
+2. **Folds** every run started more than 6 hours before the job into the stats, and applies the FQN → fingerprint aliases first seen in them. Younger runs stay pending; `check` reads them anyway.
+3. **Deletes** folded runs older than `history.retainDays` (or `--retain-days`), and drops a pending run that retention already passed (one recorded late).
+
+```
+Folded 58 runs into 41 stats shards.
+Deleted 61 runs started before 2026-09-03T03:00:00Z (retainDays 90).
+```
+
+`--dry-run` runs every stage, verification included, with the same credential, and prints the same lines with "Would", then `Dry run: nothing written.` Use it to see what a lower `--retain-days` would delete before you set it.
+
+A `record` that lands meanwhile is kept and stays pending. Two `compact` runs at once: one commits, the other prints `Another compaction landed first; nothing written.` and exits 0. A transient store failure is warning XPD059 and exit 0: the next day's run folds two days. A failed full fetch for verification is exit 2, since it would fail the same way every day. Run it off-peak, at a fixed minute rather than `:00`. Exit codes: [exit-codes.md](exit-codes.md#xping-compact).
+
 ## Commits
 
 Xping builds each commit with git plumbing on the fetched tip, never in a working tree, and pushes without force. If another job pushed first, it rebuilds on the new tip and tries again (up to 10 times). It never edits a run file, except that `history repair` may restore one's earlier bytes, and refuses a branch whose tip has no `meta.json` (a rollback that restores a deleted `meta.json` is checked on the commit it pushes).

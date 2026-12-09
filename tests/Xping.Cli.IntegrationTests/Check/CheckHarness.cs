@@ -216,9 +216,12 @@ internal sealed class HistoryBranch : IDisposable
     };
 
     /// <summary>Appends the runs as pending run files.</summary>
-    public async Task AppendAsync(IEnumerable<RunFile> runs, CancellationToken cancellationToken)
+    /// <param name="runs">The runs.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <param name="time">The clock for a new branch's <c>meta.json</c>; the system's by default.</param>
+    public async Task AppendAsync(IEnumerable<RunFile> runs, CancellationToken cancellationToken, TimeProvider? time = null)
     {
-        await using GitHistoryStore store = Store(writable: true);
+        await using GitHistoryStore store = Store(writable: true, time);
         foreach (RunFile[] chunk in runs.Chunk(100))
         {
             await store.AppendRunsAsync(

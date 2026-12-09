@@ -210,7 +210,7 @@ public sealed class HistoryRepairTests : IDisposable
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Diagnostic diagnostic = Assert.Single(run.Diagnostics);
-        Assert.Equal(DiagnosticCodes.RecordRefused, diagnostic.Code);
+        Assert.Equal(DiagnosticCodes.HistoryWriteRefused, diagnostic.Code);
         Assert.Equal("History is written only from default-branch runs; this is a pullRequest run.", diagnostic.Message);
         Assert.Equal(0, factory.Opens);
         Assert.Equal(tip, Tip());
@@ -227,7 +227,7 @@ public sealed class HistoryRepairTests : IDisposable
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Diagnostic diagnostic = Assert.Single(run.Diagnostics);
-        Assert.Equal(DiagnosticCodes.RecordRefused, diagnostic.Code);
+        Assert.Equal(DiagnosticCodes.HistoryWriteRefused, diagnostic.Code);
         Assert.Equal("history repair runs only in CI: --provider none turns CI off.", diagnostic.Message);
         Assert.Equal(0, factory.Opens);
         Assert.Equal(tip, Tip());
@@ -268,7 +268,7 @@ public sealed class HistoryRepairTests : IDisposable
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Diagnostic diagnostic = Assert.Single(run.Diagnostics);
-        Assert.Equal(DiagnosticCodes.RecordRefused, diagnostic.Code);
+        Assert.Equal(DiagnosticCodes.HistoryWriteRefused, diagnostic.Code);
         Assert.StartsWith("The writer credential was rejected: ", diagnostic.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(RecordHarness.WriterToken, run.Error, StringComparison.Ordinal);
         Assert.Empty(run.Output);
