@@ -36,3 +36,16 @@ When several codes apply, the first of these wins:
 5. Otherwise the result's own code: `1` for any `block` finding, else `0`.
 
 Time never changes the code: a check over its 30 s budget only says so in `timing`.
+
+## `xping check --local`
+
+The same precedence and the same verdict as in CI: `1` for a `block` finding, else `0`. Exit 2 locally means one of these:
+
+- `.xping.yml` in the working tree is invalid (XPD009) or of another major `schemaVersion` (XPD003);
+- the current directory is not in a git repository (XPD017);
+- no diff base: no `origin/HEAD` and no `--base`, a `--base` that isn't a commit, no merge base (a shallow clone or unrelated history; nothing is fetched), the base commit missing when its config is read, or a blob of a changed file missing from a partial clone (XPD024, with the `git fetch --refetch --no-filter origin` hint);
+- `history.ref` is the default or the current branch (XPD043);
+- a `--results` file can't be read or imported;
+- the `--format` output can't be written (XPD046).
+
+`64` also covers `--provider`, `--env` or `--no-comment` with `--local`, and `--agent` without `--local`. Results older than the changes (XPD054) and a missing local history branch (XPD055) never change the code.

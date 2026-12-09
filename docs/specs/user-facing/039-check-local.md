@@ -316,7 +316,7 @@ Then:
 - `ConfigResultsAreNotReadLocally` (a config `results` glob matching an old JUnit file is ignored)
 - `OnlyTheLatestRunIsRead` (two runs 10 minutes apart; the older one's failures don't appear)
 - `AgentAppliesTheOverlay` (`policy.applied: agent`, signal `agentFlag`)
-- `Problem3Locally`: Spec 032 §13.2's fixture through the command → Spec 007's `problem3-triage.json` through `ForComparison`. The fixture leaves `src/Billing/FeeCalculator.cs` uncommitted and sets its modification time before the sessions' ends (`File.SetLastWriteTimeUtc`), so no XPD054.
+- `Problem3Locally`: Spec 032 §13.2's fixture through the command → the shape of Spec 007's `problem3-triage.json`: `mode: local`, outcome `pass`, two XP005 `info` verdicts (`rerun`/`flakyOnMain`, `investigate`/`neverFailsOnMain` with a `changeLink`) from history of another environment, `base.fetchedAt`, `head.workingTree: true`. Not byte for byte: that sample is hand-written (fixed SHAs, other test names and counts), so no real repository reproduces it. The fixture leaves `src/Billing/FeeCalculator.cs` uncommitted and sets its modification time before the sessions' ends (`File.SetLastWriteTimeUtc`), so no XPD054.
 - `ABlobMissingFromAPartialCloneIsXPD042`
 - `FetchedAtComesFromTheReflogOrFetchHead` (a clone's default `+refs/heads/*` refspec, an scp-like `git@host:path` URL and an `insteadOf` rewrite, each through `remote.origin.url` with `FETCH_HEAD` written in git's form; no reflog, reflog only, a fresh clone with only the `origin/HEAD` entry, `remote set-head` after it doesn't count, a newer `FETCH_HEAD` for `main`, a newer `FETCH_HEAD` for another branch or another remote's URL only)
 - `ADirtySubmoduleIsNotAnUncommittedChange`

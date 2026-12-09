@@ -54,4 +54,29 @@ internal static class CheckInputFields
 
         return inputs with { Head = new HeadInput(headSha, context?.Branch) };
     }
+
+    /// <summary>
+    /// <c>base</c>, <c>head</c> and <c>changes</c> of a local check (Spec 039 §4.7): base's ref is
+    /// <c>--base</c> as given, else <c>origin/&lt;default&gt;</c>; head's is the checked-out branch;
+    /// <c>workingTree</c> when uncommitted changes were analyzed (§4.3).
+    /// </summary>
+    /// <param name="inputs">The inputs so far.</param>
+    /// <param name="baseRef">The base as given or resolved.</param>
+    /// <param name="fetchedAt">When the base was last fetched (§7.1); null when unknown.</param>
+    /// <param name="changes">The change set.</param>
+    /// <param name="headSha"><c>HEAD</c>.</param>
+    /// <param name="branch">The checked-out branch; null when detached.</param>
+    /// <returns>The inputs with base, head and changes.</returns>
+    public static CheckInputs ForLocal(
+        CheckInputs inputs, string baseRef, DateTimeOffset? fetchedAt, ChangeSet changes, string headSha, string? branch)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(changes);
+        return inputs with
+        {
+            Base = new BaseInput(changes.Range.MergeBaseSha, baseRef, fetchedAt),
+            Head = new HeadInput(headSha, branch, changes.HasUncommitted),
+            Changes = new ChangeCounts(changes.Files.Count, changes.Files.Count(file => file.Role == FileRole.Test)),
+        };
+    }
 }
