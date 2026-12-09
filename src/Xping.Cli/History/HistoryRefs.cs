@@ -59,12 +59,13 @@ internal static class HistoryRefs
     private static string? LocalBranch(GitRunner git, string repoRoot, CancellationToken cancellationToken) =>
         SymbolicRef(git, repoRoot, ["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken);
 
-    // Unknown (no origin/HEAD, a detached HEAD, not a repo) isn't checked.
+    // Unknown (no origin/HEAD, a detached HEAD, not a repo) isn't checked. A ref read never needs
+    // an object, so no call here may fetch one (stats promises no network call, Spec 083 §4.2).
     private static string? SymbolicRef(GitRunner git, string repoRoot, string[] arguments, CancellationToken cancellationToken)
     {
         try
         {
-            GitResult result = git.Run(repoRoot, arguments, cancellationToken);
+            GitResult result = git.Run(repoRoot, arguments, new GitRunOptions { NoLazyFetch = true }, cancellationToken);
             return result.Succeeded && result.FirstLine.Length > 0 ? result.FirstLine : null;
         }
         catch (GitException)

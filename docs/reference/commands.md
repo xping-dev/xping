@@ -12,6 +12,7 @@ Exit codes are listed in [exit-codes.md](exit-codes.md). Text output is for peop
 | [xping compact](#xping-compact) | Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential. |
 | [xping history](#xping-history) | Check and repair the history branch. |
 | [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. Runs once, in a manual default-branch job with the writer credential, followed by compact. |
+| [xping stats](#xping-stats) | Print totals from the local copy of the history branch: runs, test results, tests, environments and findings per rule. Numbers, dates and rule IDs only. Never fetches; nothing is sent anywhere. |
 | [xping init](#xping-init) | Add Xping CI steps, .xping.yml, AGENTS.md rules and test fingerprints to this repository. |
 | [xping fingerprint](#xping-fingerprint) | Manage stable test fingerprints. |
 | [xping skills](#xping-skills) | Manage coding-agent skills. |
@@ -131,6 +132,20 @@ xping backfill [options]
 | `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
 | `--dry-run` | | | Show what would change without writing anything. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+
+## xping stats
+
+Print totals from the local copy of the history branch: runs, test results, tests, environments and findings per rule. Numbers, dates and rule IDs only. Never fetches; nothing is sent anywhere.
+
+```text
+xping stats [options]
+```
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
+| `--format` | `json`, `text` | `text` | Output format. |
+| `--output` | `<value>` | | Write the totals to this file instead of standard output. |
 
 ## xping init
 

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "2.0.0"
+  },
+  "history": {
+    "firstRun": "2026-03-04",
+    "lastRun": "2026-12-01",
+    "lastCompaction": "2026-12-01"
+  },
+  "runs": 7830,
+  "testResults": {
+    "total": 1204312,
+    "flaky": 412,
+    "failed": 1033
+  },
+  "tests": 5012,
+  "environments": 3,
+  "changes": {
+    "analyzed": 412,
+    "withFindings": 9,
+    "first": "2026-03-10",
+    "last": "2026-12-01"
+  },
+  "findings": [
+    {
+      "ruleId": "XP001",
+      "count": 6,
+      "suppressed": 1
+    },
+    {
+      "ruleId": "XP003",
+      "count": 4,
+      "suppressed": 0
+    },
+    {
+      "ruleId": "XP009",
+      "count": 11,
+      "suppressed": 0
+    }
+  ],
+  "skippedFiles": 0
+}

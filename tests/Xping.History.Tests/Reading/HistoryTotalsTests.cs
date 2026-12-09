@@ -161,18 +161,26 @@ public sealed class HistoryTotalsTests
     [Fact(Explicit = true)]
     public async Task RegenerateStatsHistory()
     {
-        var history = new TestHistory();
-        history.Add(Day(0), Linux, [], Pass(A), Pass(B));
-        history.Add(Day(1), Windows, [], Fail(A), Pass(B));
-        history.Add(Day(2), Linux, [], Flaky(B));
-        history.Add(Day(40), Linux, [Alias(A, Fp)], Pass(Fp), Pass(B));
+        // Every name carries the marker zq7, so stats' end-to-end privacy test (Spec 083 §12.2) can
+        // look for it in the output. The counts don't depend on names.
+        const string MarkedA = "fqn:Zq7Shop.Tests.Zq7CartTests.Zq7AddsItem";
+        const string MarkedB = "fqn:Zq7Shop.Tests.Zq7CartTests.Zq7RemovesItem";
+        const string MarkedFp = "fp:zq7-3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93";
+        const string MarkedLinux = "linux-x64-zq7/test-zq7";
+        const string MarkedWindows = "windows-x64-zq7/test-zq7";
+
+        var history = new TestHistory { Repository = "zq7-org/zq7-shop", Branch = "main-zq7" };
+        history.Add(Day(0), MarkedLinux, [], Pass(MarkedA), Pass(MarkedB));
+        history.Add(Day(1), MarkedWindows, [], Fail(MarkedA), Pass(MarkedB));
+        history.Add(Day(2), MarkedLinux, [], Flaky(MarkedB));
+        history.Add(Day(40), MarkedLinux, [Alias(MarkedA, MarkedFp)], Pass(MarkedFp), Pass(MarkedB));
         history.AddChange(Day(1), Finding("XP001", 2, 1), Finding("XP003", 1));
         history.AddChange(Day(2), Finding("XP003", 0, 1));
         history.AddChange(Day(3));
         await history.CompactAsync(After(Day(40)), retainDays: 30);
 
-        history.Add(Day(41), Windows, [], Pass(Fp), Fail(B));
-        history.Add(Day(41.5), Linux, [], Pass(Fp));
+        history.Add(Day(41), MarkedWindows, [], Pass(MarkedFp), Fail(MarkedB));
+        history.Add(Day(41.5), MarkedLinux, [], Pass(MarkedFp));
         history.AddChange(Day(40.5), Finding("XP009", 1));
         history.AddChange(Day(41), Finding("XP001", 0, 2));
 
