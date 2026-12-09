@@ -46,17 +46,17 @@ public sealed class ResolvedExpectationsTests
     public void AHelperArgumentIsResolvedInTheCaller(string body, string name)
     {
         // The helper's own local of the same name is another value.
-        const string Members = """
+        var members = $$"""
             private const decimal Fee = 42.50m;
 
             private static void AssertTotal(Cart cart, decimal total)
             {
-                var other = 1;
+                var {{name}} = 1m;
                 Assert.Equal(total, cart.Total);
             }
             """;
 
-        Assert.Equal(new ExpectedValue { Fingerprint = name, Resolved = "42.5" }, Expected(body, Members));
+        Assert.Equal(new ExpectedValue { Fingerprint = name, Resolved = "42.5" }, Expected(body, members));
     }
 
     [Fact]
