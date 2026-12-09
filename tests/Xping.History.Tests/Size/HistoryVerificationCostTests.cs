@@ -29,6 +29,9 @@ public sealed class HistoryVerificationCostTests
         Assert.Equal(1 + report.History.Runs + report.History.Compactions, report.Verification.Commits);
         Assert.Equal(report.History.Compactions, report.Verification.Compactions);
         Assert.InRange(report.History.Rebuilt, 1, report.History.Compactions);
+
+        // The verifier's own count, not the generator's: each late run must force the §4.3 step 5 replay.
+        Assert.Equal(report.History.Rebuilt, report.Verification.Rebuilt);
     }
 
     [Fact(Explicit = true)]
@@ -154,7 +157,7 @@ internal sealed record VerificationCostReport(
         Line("| Measure | Value |");
         Line("|---|---|");
         Line($"| Commits walked | {Verification.Commits} ({History.Runs} run files, {History.Compactions} compactions) |");
-        Line($"| Compactions replayed | {Verification.Compactions}, of which {History.Rebuilt} rebuilt over a late run |");
+        Line($"| Compactions replayed | {Verification.Compactions}, of which {Verification.Rebuilt} matched a candidate replay (§4.3 step 5; {History.Rebuilt} rebuilt over a late run) |");
         Line($"| Result | {(Verification.Passed ? "Passed" : $"Failed, {Verification.Mismatches.Count} mismatches")} |");
         Line($"| Verify (fetch excluded) | {Minutes(Verify)} |");
         Line($"| Managed heap: before / peak (sampled every 50 ms) | {Mb(BaselineHeapBytes)} / {Mb(PeakHeapBytes)} |");

@@ -648,7 +648,7 @@ public sealed class HistoryVerifierTests
             .. Enumerable.Range(0, 15).Select(i => new HistoryMismatch("aaaaaaaaaa", HistoryMismatchKind.Edited, $"runs/{i:D2}.json", $"changed runs/{i:D2}.json")),
             .. Enumerable.Range(0, 120).Select(i => new HistoryMismatch($"c{i / 10:D9}", HistoryMismatchKind.Deleted, $"runs/{i:D3}.json", $"deleted runs/{i:D3}.json")),
         ];
-        var verification = new HistoryVerification(false, false, "tip", null, 13, 0, 0, mismatches, [], []);
+        var verification = new HistoryVerification(false, false, "tip", null, 13, 0, 0, 0, mismatches, [], []);
 
         IReadOnlyList<Diagnostic> capped = verification.MismatchDiagnostics(all: false);
         IReadOnlyList<Diagnostic> all = verification.MismatchDiagnostics(all: true);

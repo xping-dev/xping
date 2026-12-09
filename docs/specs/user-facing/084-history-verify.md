@@ -243,7 +243,9 @@ public static class HistoryVerifier
 
 public sealed record HistoryVerification(
     bool Passed, bool NewerMajor, string Verified, string? LastGood,
-    int Commits, int Compactions, int Files,
+    int Commits, int Compactions,
+    int Rebuilt,                                    // of Compactions, those matched only by a §4.3 step 5 candidate
+    int Files,
     IReadOnlyList<HistoryMismatch> Mismatches, IReadOnlyList<HistoryRollbackSeen> RolledBack,
     IReadOnlyList<Diagnostic> Diagnostics)                                                        // XPD014 only
 {
@@ -341,7 +343,7 @@ Spec 041 §11.2's setup: `TempGitRepo`, `FakeProviderAdapter`, a bare repo as th
 
 ### 13.4 Cost (explicit)
 
-`TheFullVerificationCost` (`Xping.History.Tests/Size/`, explicit, as Spec 006's `TheFullSizeEstimate`): build the one-year history with Spec 006's generator, with a compaction rebuilt over a late run every week, verify it, record the time and peak memory in §10. `TheVerificationCostRuns` (not explicit) runs it at the small scale: the verification passes, every commit is walked and every compaction replayed, rebuilt ones included.
+`TheFullVerificationCost` (`Xping.History.Tests/Size/`, explicit, as Spec 006's `TheFullSizeEstimate`): build the one-year history with Spec 006's generator, with a compaction rebuilt over a late run every week, verify it, record the time and peak memory in §10. `TheVerificationCostRuns` (not explicit) runs it at the small scale: the verification passes, every commit is walked and every compaction replayed, rebuilt ones included, and the verifier's `Rebuilt` count equals the generator's: each late run took the step 5 candidate path.
 
 ## 14. Code changes
 
