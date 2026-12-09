@@ -211,6 +211,10 @@ Verification replays every compaction on every `compact` run. The cost grows wit
 
 **Target:** the one-year scenario verifies in at most 10 minutes on the measurement machine, fetch excluded, so fetch, verify and compact fit a 60-minute job (GitLab's default job timeout). Phase 4 measures it with Spec 006 §12's generator and records the result here.
 
+**Measurement.** `TheFullVerificationCost` (§13.4) builds the year with Spec 006 §12's generator (`HistorySizeScenario.Full`), plus one late run every 7 days that lands between a compaction's plan and its commit, started before the settle time: 52 compactions are rebuilt over an eligible run, so each costs one extra fold (§4.3 step 5). It then verifies the tip through the real `GitHistoryLog` over the generated bare repo, with a fixed clock, and reports the verify time, the managed heap before and at its peak, the peak working set (both sampled every 50 ms; the runtime reports no peak on every platform) and the bytes allocated, to `artifacts/history-verify-cost.md`. Run it in Release: `dotnet test --project tests/Xping.History.Tests -c Release -- --filter-method "*TheFullVerificationCost" --explicit only` (generation alone took 1 h 34 min in Spec 006 §12.1). `TheVerificationCostRuns` runs the same at the small scale with every test run and checks that the rebuilt compactions pass.
+
+**Result: not measured yet.** Phase 4 built the measurement, but the full-year run (about 1.5 h) wasn't run in the automated phase run, so no time or memory is recorded and the replay window isn't built. A person runs the command above and records the table here (tracked as FU-084-0001); the window is built only if the time is over the target.
+
 **If it misses**, the fallback is a replay window: replay only the compactions of the last `retainDays`, and check older commits by class only (§4.2). This is sound only where the ref can't be force-pushed (Spec 010 T2): every compaction was then replayed by the `compact` after it, and an old commit can't change. Where T2 fails, a careful rewrite passes the full replay too (§16), so the window loses little. It is not built unless the measurement needs it.
 
 ## 11. C# API
@@ -239,7 +243,9 @@ public static class HistoryVerifier
 
 public sealed record HistoryVerification(
     bool Passed, bool NewerMajor, string Verified, string? LastGood,
-    int Commits, int Compactions, int Files,
+    int Commits, int Compactions,
+    int Rebuilt,                                    // of Compactions, those matched only by a §4.3 step 5 candidate
+    int Files,
     IReadOnlyList<HistoryMismatch> Mismatches, IReadOnlyList<HistoryRollbackSeen> RolledBack,
     IReadOnlyList<Diagnostic> Diagnostics)                                                        // XPD014 only
 {
@@ -337,7 +343,7 @@ Spec 041 §11.2's setup: `TempGitRepo`, `FakeProviderAdapter`, a bare repo as th
 
 ### 13.4 Cost (explicit)
 
-`TheFullVerificationCost` (`Xping.History.Tests/Size/`, explicit, as Spec 006's `TheFullSizeEstimate`): build the one-year history with Spec 006's generator, verify it, record the time and peak memory in §10.
+`TheFullVerificationCost` (`Xping.History.Tests/Size/`, explicit, as Spec 006's `TheFullSizeEstimate`): build the one-year history with Spec 006's generator, with a compaction rebuilt over a late run every week, verify it, record the time and peak memory in §10. `TheVerificationCostRuns` (not explicit) runs it at the small scale: the verification passes, every commit is walked and every compaction replayed, rebuilt ones included, and the verifier's `Rebuilt` count equals the generator's: each late run took the step 5 candidate path.
 
 ## 14. Code changes
 
@@ -391,7 +397,7 @@ No new config key or package.
 - **A careful rewrite passes.** Without Spec 010 T2 (no force push), someone can rewrite the ref into a history that replays. Verification has no memory of yesterday's tip. `compact` checks only that its snapshot is still on the chain (§4.6).
 - **A compaction with other settings passes** (§4.3). A `window: 1` compaction loses evidence. It still replays exactly, so the counts stay true.
 - **The fold must not change within a major.** The replay runs this CLI's fold on old compactions. A fix that changes the fold's output for the same input would fail every past compaction. Spec 006 §4 now says the fold's output is part of the format: a change needs a new major, or a fold revision in `state.json` that the verifier replays with. That spec decides when it happens. Nothing is released, so it costs nothing today.
-- **Cost grows with age** (§10). Measured in phase 4; the replay window is the fallback.
+- **Cost grows with age** (§10). Measurement built in phase 4, not run yet (FU-084-0001); the replay window is the fallback.
 - **Repair races `record`.** Handled by rebuilding on the new tip (§6 step 8). Ten lost races fail the job with XPD074; a re-run starts over.
 - **A rollback far back** restores many pruned runs; past Spec 026's read cap, the next `compact` can't read them (§12). Reset instead.
 

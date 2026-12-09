@@ -67,6 +67,18 @@ internal sealed class GitCli(string root)
     public static long PackBytes(string gitDirectory) =>
         Directory.EnumerateFiles(Path.Combine(gitDirectory, "objects", "pack"), "*.pack").Sum(f => new FileInfo(f).Length);
 
+    /// <summary>Deletes a generator's folder and the repositories in it.</summary>
+    public static void DeleteRoot(string root)
+    {
+        if (!Directory.Exists(root))
+            return;
+
+        // Git marks object files read-only, which Directory.Delete refuses on Windows.
+        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
+        Directory.Delete(root, recursive: true);
+    }
+
     public static string Url(string directory) => new Uri(Path.GetFullPath(directory)).AbsoluteUri;
 
     public static string Unix(DateTimeOffset time) => time.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);

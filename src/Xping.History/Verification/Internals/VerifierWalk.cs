@@ -41,6 +41,7 @@ internal sealed class VerifierWalk
     private (int Index, IReadOnlyDictionary<string, string> Tree)? _target;
     private IReadOnlyList<HistoryCommit> _chain = [];
     private int _compactions;
+    private int _rebuilt;
     private int _walked;
 
     public VerifierWalk(IHistoryLog log, DateTimeOffset now, int maxFileBytes, CancellationToken cancellationToken)
@@ -61,7 +62,7 @@ internal sealed class VerifierWalk
             if (end < 0)
             {
                 HistoryMismatch rewritten = new(upTo, HistoryMismatchKind.Rewritten, null, "is not on the history ref any more; the ref was rewritten");
-                return new HistoryVerification(false, false, upTo, null, 0, 0, 0, [rewritten], [], []);
+                return new HistoryVerification(false, false, upTo, null, 0, 0, 0, 0, [rewritten], [], []);
             }
 
             chain = [.. chain.Take(end + 1)];
@@ -87,11 +88,11 @@ internal sealed class VerifierWalk
 
             List<HistoryMismatch> mismatches = [.. _mismatches.Select(m => m.Mismatch), .. invalid];
             return new HistoryVerification(
-                mismatches.Count == 0, false, verified, lastGood, chain.Count, _compactions, tree.Count, mismatches, _rolledBack, []);
+                mismatches.Count == 0, false, verified, lastGood, chain.Count, _compactions, _rebuilt, tree.Count, mismatches, _rolledBack, []);
         }
         catch (NewerMajorException ex)
         {
-            return new HistoryVerification(false, true, verified, null, _walked, _compactions, 0, [], _rolledBack, [ex.Diagnostic]);
+            return new HistoryVerification(false, true, verified, null, _walked, _compactions, _rebuilt, 0, [], _rolledBack, [ex.Diagnostic]);
         }
     }
 
@@ -245,7 +246,10 @@ internal sealed class VerifierWalk
             IReadOnlyDictionary<string, string> source = await TreeAsync(_chain[candidate].Sha).ConfigureAwait(false);
             Replay replay = await ReplayAsync(source, parent, options, state.CompactedAt).ConfigureAwait(false);
             if (await MatchesAsync(replay, tree, state.Window, otherMinor).ConfigureAwait(false))
+            {
+                _rebuilt++;
                 return [];
+            }
         }
 
         var differences = new ReplayDifferences(_blobs, sha, state.Window);

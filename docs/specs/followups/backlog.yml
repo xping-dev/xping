@@ -100,3 +100,19 @@
     and the assembly-dependent steps of Spec 006 §5.2 (1 run-attempt filter, 2 Indistinct drop, 4 first-in-Tests-order
     grouping, 5 assembled attempt order and Number), as Spec 006 §5.1, §5.2 and §15 now say.
   created: '2026-12-02'
+- id: FU-084-0001
+  from:
+    spec: 084
+    phase: 4
+    pr: 298
+    finding: R1-1
+  target_spec: null
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: true
+  summary: Run `dotnet test --project tests/Xping.History.Tests -c Release -- --filter-method "*TheFullVerificationCost"
+    --explicit only`, record the time and memory table in Spec 084 §10 in place of "not measured yet",
+    change §16's "Measured in phase 4" to point at it, and build the §10 replay window only if verify
+    takes over 10 minutes.
+  created: '2026-12-09'

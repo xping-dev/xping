@@ -17,6 +17,10 @@ namespace Xping.History.Verification;
 /// </param>
 /// <param name="Commits">The commits walked.</param>
 /// <param name="Compactions">The compactions replayed.</param>
+/// <param name="Rebuilt">
+/// Of those, the ones that matched only a replay planned on an earlier commit (§4.3 step 5), so
+/// cost an extra fold per candidate tried (§10).
+/// </param>
 /// <param name="Files">The history files checked at <paramref name="Verified"/>.</param>
 /// <param name="Mismatches">The mismatches left, in walk order, then by path.</param>
 /// <param name="RolledBack">The rollbacks that cleared mismatches.</param>
@@ -28,6 +32,7 @@ public sealed record HistoryVerification(
     string? LastGood,
     int Commits,
     int Compactions,
+    int Rebuilt,
     int Files,
     IReadOnlyList<HistoryMismatch> Mismatches,
     IReadOnlyList<HistoryRollbackSeen> RolledBack,
