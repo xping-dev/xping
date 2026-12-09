@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System;
-using System.IO;
-using System.Linq;
-
 namespace Xping.Session.Diagnostics;
 
 /// <summary>

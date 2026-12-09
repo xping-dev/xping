@@ -625,7 +625,11 @@ internal sealed partial class FingerprintAddPipeline
             for (int i = 0; i < file.Plan!.Tests.Count; i++)
             {
                 if (IsMarked(file.Plan.Tests[i].Action))
-                    LogMarkedTest(_context.Log, $"{file.Path}:{file.Replanned!.Tests[i].Span.Line}", file.Plan.Tests[i].Name);
+                {
+                    // Computed first: CA1873 flags a computed [LoggerMessage] argument even behind IsEnabled.
+                    string location = $"{file.Path}:{file.Replanned!.Tests[i].Span.Line}";
+                    LogMarkedTest(_context.Log, location, file.Plan.Tests[i].Name);
+                }
             }
         }
     }

@@ -75,7 +75,12 @@ internal sealed partial class ChangeStage
         // Step 0: a scheduled or manual run re-tests a commit a push already brought (§5.1).
         if (context.Event != RunEvent.Push)
         {
-            LogSkipped(_log, $"not a push run ({context.Event})");
+            if (_log.IsEnabled(LogLevel.Information))
+            {
+                string reason = $"not a push run ({context.Event})";
+                LogSkipped(_log, reason);
+            }
+
             return Skipped();
         }
 
@@ -95,14 +100,24 @@ internal sealed partial class ChangeStage
             string path = HistoryPaths.Change(head);
             if (snapshot is not null && snapshot.List(path).Contains(path, StringComparer.Ordinal))
             {
-                LogSkipped(_log, $"{path} is already in history");
+                if (_log.IsEnabled(LogLevel.Information))
+                {
+                    string reason = $"{path} is already in history";
+                    LogSkipped(_log, reason);
+                }
+
                 return Skipped();
             }
 
             // Step 3.
             if (FirstParent(repoRoot, head, cancellationToken) is not { } parent)
             {
-                LogSkipped(_log, $"{Short(head)} is a root commit");
+                if (_log.IsEnabled(LogLevel.Information))
+                {
+                    string reason = $"{Short(head)} is a root commit";
+                    LogSkipped(_log, reason);
+                }
+
                 return Skipped();
             }
 
@@ -116,7 +131,12 @@ internal sealed partial class ChangeStage
                 diff.Changes.Range.BaseSha,
                 _time.GetUtcNow(),
                 Count(evaluation.Policy.Findings));
-            LogParent(_log, Short(head), Short(parent));
+            if (_log.IsEnabled(LogLevel.Information))
+            {
+                string shortHead = Short(head);
+                string shortParent = Short(parent);
+                LogParent(_log, shortHead, shortParent);
+            }
 
             // Step 6 is the pipeline's append. Spec 005 §10: an invalid base config is the base defaults and
             // XPD012, and still counted; the rest is about a merged change nobody can act on here.
@@ -134,7 +154,12 @@ internal sealed partial class ChangeStage
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogFailed(_log, Redaction.Scrub(ex.ToString()));
+            if (_log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogFailed(_log, detail);
+            }
+
             return Failed(
                 $"Change {Short(head)} not analyzed: {ex.GetType().FullName}: {ex.Message.TrimEnd('.')}. "
                 + "Its run is recorded; its findings are not counted.");

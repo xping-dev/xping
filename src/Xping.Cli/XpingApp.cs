@@ -4,6 +4,7 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.CommandLine.Parsing;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -76,6 +77,7 @@ internal static class XpingApp
         }
     }
 
+    [SuppressMessage("Design", "CA1031", Justification = "The top-level handlers: anything that escapes a command becomes a scrubbed internal error, or Cancelled after Ctrl+C, instead of the runtime's raw message and stack trace.")]
     public static int Run(
         IReadOnlyList<string> args,
         TextWriter output,

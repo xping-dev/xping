@@ -29,16 +29,20 @@ public sealed class AttributeClassFileTests : IDisposable
     {
         const string Usage = "class CartTests { [Xping.TestFingerprint(\"3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93\")] public void AddsItem() { } }";
         CSharpParseOptions options = new(version);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         CSharpCompilation compilation = CSharpCompilation.Create(
             "Shop.Tests",
-            [CSharpSyntaxTree.ParseText(AttributeClassFile.Text("\n"), options), CSharpSyntaxTree.ParseText(Usage, options)],
+            [
+                CSharpSyntaxTree.ParseText(AttributeClassFile.Text("\n"), options, cancellationToken: cancellationToken),
+                CSharpSyntaxTree.ParseText(Usage, options, cancellationToken: cancellationToken),
+            ],
             [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
                 .Split(Path.PathSeparator)
                 .Where(p => Path.GetFileName(p) is "System.Runtime.dll" or "System.Private.CoreLib.dll")
                 .Select(p => MetadataReference.CreateFromFile(p))],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        Assert.Empty(compilation.GetDiagnostics().Where(d => d.Severity >= DiagnosticSeverity.Warning));
+        Assert.Empty(compilation.GetDiagnostics(cancellationToken).Where(d => d.Severity >= DiagnosticSeverity.Warning));
     }
 
     [Fact]

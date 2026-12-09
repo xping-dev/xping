@@ -10,7 +10,6 @@ using Xping.Cli.Backfill;
 using Xping.Cli.Check;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
-using Xping.Cli.IntegrationTests.Check;
 using Xping.Cli.Pipeline;
 using Xping.Core.Changes;
 using Xping.Core.Diagnostics;

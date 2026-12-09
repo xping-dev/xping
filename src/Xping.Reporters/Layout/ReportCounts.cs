@@ -13,7 +13,7 @@ namespace Xping.Reporters.Layout;
 /// <param name="ExpectationsChanged">Findings in <see cref="ReportSectionKind.ExpectationsChanged"/>.</param>
 /// <param name="Info">Findings in <see cref="ReportSectionKind.Info"/>.</param>
 /// <param name="Suppressed">Suppressed findings.</param>
-/// <param name="SuppressedNew">Suppressed findings whose suppression was added in this change.</param>
+/// <param name="SuppressedInChange">Suppressed findings whose suppression was added in this change.</param>
 /// <param name="DiagnosticErrors">Diagnostics at <c>error</c>.</param>
 /// <param name="DiagnosticWarnings">Diagnostics at <c>warning</c>.</param>
 /// <param name="DiagnosticInfos">Diagnostics at <c>info</c>.</param>
@@ -24,7 +24,7 @@ public sealed record ReportCounts(
     int ExpectationsChanged,
     int Info,
     int Suppressed,
-    int SuppressedNew,
+    int SuppressedInChange,
     int DiagnosticErrors,
     int DiagnosticWarnings,
     int DiagnosticInfos)

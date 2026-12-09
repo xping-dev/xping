@@ -12,7 +12,6 @@ using Xping.Core;
 using Xping.Core.Changes;
 using Xping.Core.Config;
 using Xping.Core.Diagnostics;
-using Xping.Core.Facts;
 using Xping.Core.Git;
 using Xping.Core.Results;
 using Xping.Core.Rules.Inputs;
@@ -130,13 +129,24 @@ internal sealed partial class RecordPipeline
         {
             // §6.3: type and message on stderr, scrubbed; the stack trace to the verbose log.
             Raise(DiagnosticCodes.Create(DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}"));
-            LogInternalError(_cli.Log, Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogInternalError(_cli.Log, detail);
+            }
+
             return ExitCodes.InternalError;
         }
         finally
         {
-            foreach (StageTiming stage in clock.Stages.Where(stage => stage.Name != CheckStages.Startup))
-                LogStage(_cli.Log, stage.Name, CheckPipeline.Milliseconds(stage.DurationMs));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                foreach (StageTiming stage in clock.Stages.Where(stage => stage.Name != CheckStages.Startup))
+                {
+                    string milliseconds = CheckPipeline.Milliseconds(stage.DurationMs);
+                    LogStage(_cli.Log, stage.Name, milliseconds);
+                }
+            }
         }
     }
 
@@ -277,7 +287,12 @@ internal sealed partial class RecordPipeline
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogContained(_cli.Log, "Code Quality base report", Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogContained(_cli.Log, "Code Quality base report", detail);
+            }
+
             return DiagnosticCodes.Create(DiagnosticCodes.SummaryNotWritten, $"CI summary not written: {ex.GetType().FullName}.");
         }
     }
@@ -299,7 +314,12 @@ internal sealed partial class RecordPipeline
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogContained(_cli.Log, "SARIF baseline", Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogContained(_cli.Log, "SARIF baseline", detail);
+            }
+
             return DiagnosticCodes.Create(
                 DiagnosticCodes.SarifBaselineNotWritten, $"SARIF baseline not written to {path}: {ex.GetType().FullName}.");
         }

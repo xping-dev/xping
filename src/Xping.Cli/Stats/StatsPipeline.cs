@@ -70,7 +70,12 @@ internal sealed partial class StatsPipeline
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             Raise(DiagnosticCodes.Create(DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}"));
-            LogInternalError(_cli.Log, Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogInternalError(_cli.Log, detail);
+            }
+
             return ExitCodes.InternalError;
         }
     }

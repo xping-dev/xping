@@ -14,7 +14,6 @@ using Xping.Core;
 using Xping.Core.Changes;
 using Xping.Core.Config;
 using Xping.Core.Diagnostics;
-using Xping.Core.Facts;
 using Xping.Core.Git;
 using Xping.Core.Policy;
 using Xping.Core.Results;
@@ -112,7 +111,12 @@ internal sealed partial class CheckPipeline
                 // goes to the verbose log, as XpingApp would have written it.
                 if (outcome.Unwritten)
                 {
-                    LogInternalError(_cli.Log, Redaction.Scrub(ex.ToString()));
+                    if (_cli.Log.IsEnabled(LogLevel.Information))
+                    {
+                        string detail = Redaction.Scrub(ex.ToString());
+                        LogInternalError(_cli.Log, detail);
+                    }
+
                     return ExitCodes.InputError;
                 }
             }
@@ -253,8 +257,12 @@ internal sealed partial class CheckPipeline
                 CheckStages.Git,
                 () => (BaseFreshness.Read(_gitRunner, root, baseRef, cancellationToken), CurrentBranch(root, cancellationToken)));
             run.Inputs = CheckInputFields.ForLocal(run.Inputs, baseRef, fetchedAt, changes, headSha, branch);
-            if (fetchedAt is { } fetched)
-                LogBaseAge(_cli.Log, baseRef, changes.Range.MergeBaseSha[..Math.Min(7, changes.Range.MergeBaseSha.Length)], fetched.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+            if (fetchedAt is { } fetched && _cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string mergeBase = changes.Range.MergeBaseSha[..Math.Min(7, changes.Range.MergeBaseSha.Length)];
+                string fetchedText = fetched.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+                LogBaseAge(_cli.Log, baseRef, mergeBase, fetchedText);
+            }
         }
         else
         {
@@ -441,7 +449,12 @@ internal sealed partial class CheckPipeline
 #pragma warning restore CA1031
         {
             // The type only: this warning reaches the PR comment. The rest goes to the verbose log.
-            LogContained(_cli.Log, "history", Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogContained(_cli.Log, "history", detail);
+            }
+
             run.Own.Add(DiagnosticCodes.Create(DiagnosticCodes.HistoryUnavailable, $"History is unavailable: {ex.GetType().FullName}."));
             run.Inputs = run.Inputs with { History = unreadable };
             return (null, null);
@@ -526,7 +539,12 @@ internal sealed partial class CheckPipeline
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogContained(_cli.Log, "PR comment", Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogContained(_cli.Log, "PR comment", detail);
+            }
+
             return [DiagnosticCodes.Create(DiagnosticCodes.CommentNotPosted, $"The PR comment was not posted: {ex.GetType().FullName}.")];
         }
     }
@@ -552,7 +570,12 @@ internal sealed partial class CheckPipeline
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogContained(_cli.Log, "CI summary", Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogContained(_cli.Log, "CI summary", detail);
+            }
+
             return [DiagnosticCodes.Create(DiagnosticCodes.SummaryNotWritten, $"CI summary not written: {ex.GetType().FullName}.")];
         }
     }
@@ -718,8 +741,13 @@ internal sealed partial class CheckPipeline
         if (!_cli.Log.IsEnabled(LogLevel.Information))
             return;
 
+        // The arguments are computed first: CA1873 flags a computed argument to a [LoggerMessage]
+        // method even behind an IsEnabled check.
         foreach (StageTiming stage in stages)
-            LogStage(_cli.Log, stage.Name, Milliseconds(stage.DurationMs));
+        {
+            string stageMs = Milliseconds(stage.DurationMs);
+            LogStage(_cli.Log, stage.Name, stageMs);
+        }
 
         foreach (RuleRun rule in rules)
         {
@@ -731,11 +759,15 @@ internal sealed partial class CheckPipeline
                 RuleRunState.Skipped => "skipped",
                 _ => "failed",
             };
-            LogRule(_cli.Log, rule.RuleId, state, Milliseconds((long)rule.Elapsed.TotalMilliseconds), findings);
+            string ruleMs = Milliseconds((long)rule.Elapsed.TotalMilliseconds);
+            LogRule(_cli.Log, rule.RuleId, state, ruleMs, findings);
 
             // A rule's exception can quote a file a pull request controls, or a token.
             if (rule.Error is { } error)
-                LogRuleError(_cli.Log, rule.RuleId, Redaction.Scrub(error.ToString()));
+            {
+                string detail = Redaction.Scrub(error.ToString());
+                LogRuleError(_cli.Log, rule.RuleId, detail);
+            }
         }
     }
 

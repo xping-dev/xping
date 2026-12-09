@@ -4,7 +4,6 @@
 using System.Text;
 using Xping.Core.Git;
 using Xping.History.Git;
-using Xping.History.Stores;
 
 namespace Xping.History.Tests.Git;
 
@@ -97,9 +96,9 @@ public sealed class GitHistoryStoreCredentialTests : IAsyncDisposable
 /// parallel ones.
 /// </summary>
 [CollectionDefinition(DisableParallelization = true)]
-public sealed class ProcessEnvironmentCollection;
+public sealed class ProcessEnvironmentTests;
 
-[Collection(typeof(ProcessEnvironmentCollection))]
+[Collection(typeof(ProcessEnvironmentTests))]
 public sealed class GitHistoryStoreEnvironmentTests : IAsyncDisposable
 {
     private const string Secret = "ghs_s3cretTokenValue0123456789";

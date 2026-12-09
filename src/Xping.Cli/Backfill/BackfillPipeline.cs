@@ -135,13 +135,24 @@ internal sealed partial class BackfillPipeline
         {
             // §8, as Spec 040 §6.3: type and message on stderr, scrubbed; the stack trace to the verbose log.
             Raise(DiagnosticCodes.Create(DiagnosticCodes.InternalError, $"{ex.GetType().FullName}: {ex.Message}"));
-            LogInternalError(_cli.Log, Redaction.Scrub(ex.ToString()));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                string detail = Redaction.Scrub(ex.ToString());
+                LogInternalError(_cli.Log, detail);
+            }
+
             return ExitCodes.InternalError;
         }
         finally
         {
-            foreach (StageTiming stage in clock.Stages.Where(stage => stage.Name != CheckStages.Startup))
-                LogStage(_cli.Log, stage.Name, CheckPipeline.Milliseconds(stage.DurationMs));
+            if (_cli.Log.IsEnabled(LogLevel.Information))
+            {
+                foreach (StageTiming stage in clock.Stages.Where(stage => stage.Name != CheckStages.Startup))
+                {
+                    string milliseconds = CheckPipeline.Milliseconds(stage.DurationMs);
+                    LogStage(_cli.Log, stage.Name, milliseconds);
+                }
+            }
         }
     }
 
@@ -676,7 +687,11 @@ internal sealed partial class BackfillPipeline
                 try
                 {
                     BackfillFetch fetch = await source.FetchAsync(job, directory, cancellationToken).ConfigureAwait(false);
-                    LogJob(Log, run.Run.RunId!, job.JobAttempt, $"fetch {fetch.State}" + (fetch.Reason is { } why ? ": " + Redaction.Scrub(why) : string.Empty));
+                    if (Log.IsEnabled(LogLevel.Information))
+                    {
+                        string detail = $"fetch {fetch.State}" + (fetch.Reason is { } why ? ": " + Redaction.Scrub(why) : string.Empty);
+                        LogJob(Log, run.Run.RunId!, job.JobAttempt, detail);
+                    }
                     switch (fetch.State)
                     {
                         case BackfillFetchState.NoResults:
@@ -698,8 +713,11 @@ internal sealed partial class BackfillPipeline
                     {
                         if (paths.Add(file.Path))
                             files.Add(file);
-                        else
-                            LogJob(Log, run.Run.RunId!, job.JobAttempt, $"{file.Path} is another job's path too; the first job's file is kept");
+                        else if (Log.IsEnabled(LogLevel.Information))
+                        {
+                            string detail = $"{file.Path} is another job's path too; the first job's file is kept";
+                            LogJob(Log, run.Run.RunId!, job.JobAttempt, detail);
+                        }
                     }
                 }
                 finally
@@ -726,8 +744,14 @@ internal sealed partial class BackfillPipeline
             ResultRead read = await pipeline._results.ImportAsync(listing, import, cancellationToken).ConfigureAwait(false);
 
             // Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
-            foreach (Diagnostic diagnostic in read.Diagnostics)
-                LogJob(Log, run.Run.RunId!, job.JobAttempt, $"{diagnostic.Code} {pipeline._scrubber.Scrub(diagnostic).Message}");
+            if (Log.IsEnabled(LogLevel.Information))
+            {
+                foreach (Diagnostic diagnostic in read.Diagnostics)
+                {
+                    string detail = $"{diagnostic.Code} {pipeline._scrubber.Scrub(diagnostic).Message}";
+                    LogJob(Log, run.Run.RunId!, job.JobAttempt, detail);
+                }
+            }
 
             // A walk turns a broken file into a warning (XPD041); here it costs the run, so a
             // truncated report never becomes a partial run.
@@ -742,8 +766,14 @@ internal sealed partial class BackfillPipeline
                 return ([], null);
 
             RunAssembly assembly = RunAssembler.Assemble(read.Inputs);
-            foreach (Diagnostic diagnostic in assembly.Diagnostics)
-                LogJob(Log, run.Run.RunId!, job.JobAttempt, $"{diagnostic.Code} {pipeline._scrubber.Scrub(diagnostic).Message}");
+            if (Log.IsEnabled(LogLevel.Information))
+            {
+                foreach (Diagnostic diagnostic in assembly.Diagnostics)
+                {
+                    string detail = $"{diagnostic.Code} {pipeline._scrubber.Scrub(diagnostic).Message}";
+                    LogJob(Log, run.Run.RunId!, job.JobAttempt, detail);
+                }
+            }
 
             RunProjectionOptions projection = new()
             {
@@ -767,7 +797,11 @@ internal sealed partial class BackfillPipeline
                 string path = RunFileNames.Path(file);
                 if (file.Tests.Count == 0)
                 {
-                    LogJob(Log, run.Run.RunId!, job.JobAttempt, $"{path} has no test to write; dropped");
+                    if (Log.IsEnabled(LogLevel.Information))
+                    {
+                        string detail = $"{path} has no test to write; dropped";
+                        LogJob(Log, run.Run.RunId!, job.JobAttempt, detail);
+                    }
                     continue;
                 }
 
@@ -835,7 +869,12 @@ internal sealed partial class BackfillPipeline
             _known.Add(pending.Key);
             _batchFiles += pending.Files.Count;
             _batchBytes += bytes;
-            LogRun(Log, runId, $"{Count(pending.Files.Count, "run file")} pending");
+            if (Log.IsEnabled(LogLevel.Information))
+            {
+                string outcome = $"{Count(pending.Files.Count, "run file")} pending";
+                LogRun(Log, runId, outcome);
+            }
+
             return _batch.Count >= pipeline._limits.BatchRuns ? await FlushAsync(cancellationToken).ConfigureAwait(false) : null;
         }
 
@@ -999,7 +1038,11 @@ internal sealed partial class BackfillPipeline
         {
             string runId = run.Run.RunId ?? "(none)";
             _skipped.Add((runId, reason));
-            LogRun(Log, runId, $"{ReasonName(reason)}: {Redaction.Scrub(detail)}");
+            if (Log.IsEnabled(LogLevel.Information))
+            {
+                string outcome = $"{ReasonName(reason)}: {Redaction.Scrub(detail)}";
+                LogRun(Log, runId, outcome);
+            }
         }
 
         // §5.3: XPD081 for a stop a rerun fixes; XPD079 for a refused token.

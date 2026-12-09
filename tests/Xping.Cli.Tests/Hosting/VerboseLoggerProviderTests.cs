@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+// CA1848: these tests drive ILogger.LogInformation on purpose, as any caller of the provider might.
+#pragma warning disable CA1848
+
 using Microsoft.Extensions.Logging;
 using Xping.Cli.Hosting;
 

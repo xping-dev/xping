@@ -14,7 +14,6 @@ using Xping.History;
 using Xping.History.Fold;
 using Xping.History.Git;
 using Xping.History.Model;
-using Xping.History.Projection;
 using Xping.History.Serialization;
 using Xping.Providers;
 using Xping.Providers.Backfill;
