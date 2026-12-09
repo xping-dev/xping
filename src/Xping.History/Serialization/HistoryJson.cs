@@ -127,6 +127,13 @@ public static partial class HistoryJson
     internal static HistoryRead<StatsShard> ReadShard(ReadOnlyMemory<byte> content, string path, int window, int maxBytes) =>
         Read(content, path, maxBytes, HistoryKinds.Shard, HistoryBinder.Shard, shard => HistoryInvariants.Of(shard, window));
 
+    /// <summary>
+    /// Checks a shard read with any window (<see cref="int.MaxValue"/>) against a stored window, so
+    /// one parse serves every window (Spec 084 §10).
+    /// </summary>
+    internal static HistoryRead<StatsShard> WithWindow(HistoryRead<StatsShard> read, string path, int window) =>
+        read.IsValid && HistoryInvariants.Of(read.Value, window) is { } broken ? Invalid<StatsShard>(path, broken) : read;
+
     private static byte[] Checked<T>(Func<string> write, int maxBytes, Func<byte[], int, HistoryRead<T>> read)
         where T : class
     {

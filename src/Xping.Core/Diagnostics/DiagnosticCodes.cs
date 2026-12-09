@@ -352,6 +352,13 @@ public static class DiagnosticCodes
     /// </summary>
     public const string FingerprintAttributeUnavailable = "XPD063";
 
+    /// <summary>
+    /// History verification found a commit that breaks the history's rules, or an invalid file at
+    /// the verified commit (Spec 084 §7.2). One per mismatch, naming the commit, the path and what is
+    /// wrong; capped at 10 per commit and 100 in total unless <c>--verbose</c>.
+    /// </summary>
+    public const string HistoryMismatch = "XPD073";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -361,7 +368,7 @@ public static class DiagnosticCodes
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
-            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused => DiagnosticSeverity.Error,
+            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused or HistoryMismatch => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped

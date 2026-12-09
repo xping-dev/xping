@@ -76,7 +76,7 @@ For a compaction commit C with parent P:
 1. Read C's `stats/state.json`. Deleted (and not a rollback, §4.5) → `stats` mismatch: nothing to replay with. Invalid → mismatch. A newer major → stop, `NewerMajor` (§4.6).
 2. `compactedAt` later than the verification's start plus one hour → mismatch (`future`). A forged future time would move `prunedBefore` ahead and make the fold drop every run recorded after it (Spec 006 §7.6 step 1). The hour allows for clock skew between runners.
 3. Plan the compaction as `compact` did: `HistoryCompaction.Plan` (Spec 006 §7.6) over P's files, with `now = compactedAt`, and `Window`, `RetainDays` and `Producer` from C's `state.json`. Spec 006 §7.6 now truncates `now` to whole milliseconds before planning (§14), so the stored `compactedAt` is exactly the time the plan used.
-4. Apply the plan's `Changes()` to P's tree. A refused or empty plan, or a `HistoryWriteException` from `Changes()` (a file over 64 MiB), is a `compaction` mismatch naming the file, never an exception. The result must equal C's tree, path for path and blob ID for blob ID. Blob IDs of the replay's bytes are computed in process (`blob <length>\0<bytes>`, SHA-1 or SHA-256 by the repo's object format), so stored shards are never read for the comparison.
+4. Apply the plan's `Changes()` to P's tree. A `compactedAt` and `retainDays` the plan's date arithmetic can't take (`compactedAt` within `retainDays` or the settle time of the earliest representable time; the reader bounds neither), a refused or empty plan, or a `HistoryWriteException` from `Changes()` (a file over 64 MiB), is a `compaction` mismatch naming the file, never an exception. The result must equal C's tree, path for path and blob ID for blob ID. Blob IDs of the replay's bytes are computed in process (`blob <length>\0<bytes>`, SHA-1 or SHA-256 by the repo's object format), so stored shards are never read for the comparison.
    **Other minors.** That is the rule when C's `state.json` has this CLI's `schemaVersion`. When its minor differs, a stats file other than a fold marker whose blob ID differs is read with this CLI's reader and compared as a model with the replay's: properties of a minor newer than the stored file's are left out of the replay's side, and properties this CLI doesn't know are ignored on the stored side. So a newer minor's additions to `stats/` are not verified by an older CLI, and a mixed-minor setup (`record` and `compact` pinned apart) still verifies. Spec 006 §4 now says a minor may add to stats files only properties the fold can leave out for an older minor. Fold markers (`stats/folded/<name>.json`, Spec 006 §6.4) are empty files with no model: whatever the minor, they are compared by path and blob ID only, never read, so an added, missing or non-empty marker is a `compaction` mismatch.
 5. No match from P: the plan may have been made on an earlier commit S and rebuilt on a newer tip (Spec 026 §6.5 step 4), with only appends between S and P. A run that landed in between changes the plan only if the plan from P folds, drops or deletes it, or reads aliases from it: it is eligible at `compactedAt` (Spec 006 §7.6 step 2), started before `prunedBefore` (step 1), or lists aliases (§8.2); or a change file with `recordedAt` before `compactedAt − retainDays` (step 6). So the candidates for S are the parents of appends that added such a file, back to the last commit that changed `stats/` (or the root), newest first; the changes are applied to P's tree each time. The first match passes. None → mismatch, reported against the replay from P. A normal race adds only fresh runs without aliases, so it has no candidate and costs no extra fold.
 
@@ -164,7 +164,7 @@ One XPD073 per mismatch on stderr, in walk order, then by path. The message name
 | `future` | ``Compaction 9a8b7c6 has compactedAt 2027-03-01T00:00:00.000Z, after this run.`` |
 | `merge` | ``Commit 9a8b7c6 has 2 parents; history is linear.`` |
 | `invalid` | ``runs/3f2b…json is invalid: <XPD013 reason>.`` |
-| `rewritten` | ``Commit 1a2b3c4 is not on `<ref>` any more; the ref was rewritten.`` |
+| `rewritten` | ``Commit 1a2b3c4 is not on the history ref any more; the ref was rewritten.`` (the verifier doesn't know the ref's name; XPD061 names it) |
 
 At most 10 per commit and 100 in total; then one XPD073 ``… and <n> more mismatches.`` `--verbose` prints them all. The cap keeps a tampered history from flooding a CI log.
 
@@ -247,7 +247,16 @@ public sealed record HistoryVerification(
     public IReadOnlyList<Diagnostic> MismatchDiagnostics(bool all);
 }
 
-public sealed record HistoryMismatch(string? Commit, HistoryMismatchKind Kind, string? Path, string Detail);
+public sealed record HistoryMismatch(string? Commit, HistoryMismatchKind Kind, string? Path, string Detail)
+{
+    public string Message { get; }                 // §7.2's XPD073 text; Detail is it without the commit and the final period
+    public static string ShortSha(string? sha);
+}
+
+public static class HistoryBlobId { public static string Compute(ReadOnlySpan<byte> content, string objectFormat); }   // §4.3 step 4
+
+// Tests' log: Add(files, params parents) commits a full tree (history paths or not) and returns a content-derived ID.
+public sealed class InMemoryHistoryLog : IHistoryLog { public InMemoryHistoryLog(string objectFormat = "sha1"); public string Add(IReadOnlyDictionary<string, byte[]> files, params string[] parents); }
 public enum HistoryMismatchKind { Edited, Deleted, Meta, Stats, Compaction, Future, Merge, Invalid, Rewritten }
 public sealed record HistoryRollbackSeen(string Commit, string Target, string FirstUndone, string LastUndone);
 
@@ -301,13 +310,15 @@ It also says what a rollback costs: the undone compactions' work is redone by th
 Over an in-memory `IHistoryLog` built by a `HistoryLogBuilder`: commits of appends and real compactions (`HistoryCompaction.Plan`), from `samples/history/` files and generated runs, with a fixed clock.
 
 - **Breakdown acceptance:** `AnUntouchedHistoryPasses` (appends, compactions, retention, change files folded, an applied alias, a window change) / `ACommitEditingAnOldRunFileIsReported` / `AHandEditedWindowDurationInAShardIsReported` (shards hold no p99; Spec 025 derives it from the window, so the fixture edits a window duration) / `AMalformedFileIsReported` / `TheSameHistoryGivesTheSameReport`.
-- `AForgedCompactionIsReported` (stats and `state.json` edited together) / `AWrongPrunedRunsIsReported` / `AWrongChangeTotalsIsReported` / `AFoldedChangeFileKeptIsReported` / `ARunDeletedOutsideACompactionIsReported` / `AnEditedChangeFileIsReported` / `MetaChangedIsReported` / `StatsChangedWithoutStateIsReported` / `AFileAddedInACompactionIsReported`.
-- `ACompactionRebuiltOnANewerTipPasses` (theory: landing between plan and commit, a run that is eligible, started before `prunedBefore`, or lists an alias, and a change file old enough to fold) / `ACompactionWithSubMillisecondNowReplays` / `ACompactedAtInTheFutureIsReported` / `AMergeCommitIsReported` / `NonHistoryFilesAreIgnored`.
+- `AForgedCompactionIsReported` (stats and `state.json` edited together) / `AWrongPrunedBeforeIsReported` / `AWrongPrunedRunsIsReported` / `AWrongChangeTotalsIsReported` / `AFoldedChangeFileKeptIsReported` / `ARunDeletedOutsideACompactionIsReported` / `AnEditedChangeFileIsReported` / `MetaChangedIsReported` / `StatsChangedWithoutStateIsReported` / `AFileAddedInACompactionIsReported`.
+- `ACompactionRebuiltOnANewerTipPasses` (theory: landing between plan and commit, a run that is eligible, started before `prunedBefore`, or lists an alias, and a change file old enough to fold) / `ACompactionWithSubMillisecondNowReplays` / `ACompactedAtInTheFutureIsReported` / `ACompactionThatCantBeReplayedIsReported` / `AStateDifferenceTheDetailCantNameIsDescribedAsAWhole` / `AMergeCommitIsReported` / `NonHistoryFilesAreIgnored`.
 - `DeletingAnInvalidFilePasses` / `AnInvalidFileRemovedBeforeTheTipPasses` / `AnInvalidFileAtTheTipFailsWithTheTipAsLastGood`.
 - Rollback: `ARevertedEditPasses` / `ARollbackUndoesAForgedCompaction` / `ARollbackKeepsLaterRuns` / `ARollbackThatDropsANewRunIsReported` / `ARollbackToABadCommitIsReported` / `ARollbackKeepsTheFirstAddOfAReaddedPath` / `DeletingStateOutsideARollbackIsReported` / `AnOversizedReplayIsAMismatch` / `CommitsAfterARollbackAreJudgedAsUsual`.
 - `AFileOfANewerMajorStopsWithNewerMajor` / `VerificationStopsAtUpTo` / `AnUpToNotOnTheChainIsRewritten` / `LastGoodIsTheParentOfTheFirstBadCommit` / `MismatchDiagnosticsAreCappedUnlessAll`.
-- `RollbackPlanRestoresEditedAndDeletedFilesAndKeepsNewRuns` / `RollbackPlanRemovesInvalidFiles` / `NoRollbackFromABadRoot`.
-- `EachBlobIsParsedOnce` (a counting log).
+- `RollbackPlanRestoresEditedAndDeletedFilesAndKeepsNewRuns` / `RollbackPlanRemovesInvalidFiles` / `NoRollbackFromABadRoot` (phase 3, with `HistoryRollback`).
+- `EachBlobIsParsedOnce` (a counting log; also: no shard blob is read from the log).
+
+**Change files wait for Spec 083.** This spec lands first, so change files, `state.prunedRuns` and `state.changeTotals` don't exist yet. Phase 1 treats `changes/` as history paths (adds allowed, edits and deletes are mismatches) but has no reader for them: every change file counts as valid, and none is a replay candidate (§4.3 step 5); both are `TODO(spec 083)`. `AWrongPrunedRunsIsReported`, `AWrongChangeTotalsIsReported`, `AFoldedChangeFileKeptIsReported`, the change-file case of `ACompactionRebuiltOnANewerTipPasses` and the folded change files of `AnUntouchedHistoryPasses` move to Spec 083 §12.1, which owns those files. `AWrongPrunedBeforeIsReported` covers a wrong `state.json` property meanwhile.
 
 ### 13.2 Git (`Xping.History.Tests/Git`)
 
@@ -405,9 +416,9 @@ Built on `feat/spec-084-history-verify` off `main`, one branch per phase (`phase
 
 | Phase | Branch suffix | Covers | Tests from §13 | Depends on |
 |---|---|---|---|---|
-| 1. Verifier | `1-verifier` | §4, §11's `Xping.History/Verification`, the in-memory log, `Plan`'s truncation. | §13.1. | — (Spec 006 [done]) |
-| 2. Verify command | `2-verify` | `GitHistoryLog`, §5, §7.1, §7.2, §8 for `verify`, exit code 4, XPD073, XPD061 shared, the docs' "Verifying history". | §13.2 except the store methods; §13.3 `verify`. | 1 (Spec 026 phase 2, Spec 040 merged [`ProviderStage`]) |
-| 3. Repair | `3-repair` | §6, §7.3, `HistoryRollback`, the store methods and the `NotHistory` exemption, XPD074, "Repairing history". | The rest of §13.2 and §13.3. | 2 |
+| 1. Verifier | `1-verifier` | §4, §11's `Xping.History/Verification` but `HistoryRollback`, the in-memory log, `Plan`'s truncation, XPD073 (`MismatchDiagnostics` needs it). | §13.1 but the `RollbackPlan…` tests and those that move to Spec 083 (§13.1). | — (Spec 006 [done]) |
+| 2. Verify command | `2-verify` | `GitHistoryLog`, §5, §7.1, §7.2's output, §8 for `verify`, exit code 4, XPD061 shared, the docs' "Verifying history". | §13.2 except the store methods; §13.3 `verify`. | 1 (Spec 026 phase 2, Spec 040 merged [`ProviderStage`]) |
+| 3. Repair | `3-repair` | §6, §7.3, `HistoryRollback`, the store methods and the `NotHistory` exemption, XPD074, "Repairing history". | §13.1's `RollbackPlan…` tests; the rest of §13.2 and §13.3. | 2 |
 | 4. Cost | `4-cost` | §10's measurement, recorded here; the replay window only if the target is missed. | §13.4. | 2 |
 
 Spec 041 builds on this spec once it is on `main` (its `depends_on` lists 084), so nothing here waits for Spec 041. The feature branch merges into `main` after phase 4.

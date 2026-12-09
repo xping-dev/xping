@@ -72,7 +72,7 @@ public static class HistoryCompaction
     /// <param name="shards">Every shard on the branch, by path, read with the stored window.</param>
     /// <param name="runs">The run files, by path. Those already in <c>state.folded</c> are ignored.</param>
     /// <param name="options">The settings.</param>
-    /// <param name="now">The time the compaction runs.</param>
+    /// <param name="now">The time the compaction runs; truncated to whole milliseconds, UTC.</param>
     /// <returns>The plan: refused, empty, or the changes.</returns>
     public static CompactionPlan Plan(
         HistoryRead<HistoryMeta>? meta,
@@ -87,6 +87,10 @@ public static class HistoryCompaction
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Window, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.RetainDays, 1);
+
+        // compactedAt is stored to the millisecond: planning with the same truncated time lets
+        // Spec 084's replay plan exactly what this compaction planned.
+        now = DateTimeOffset.FromUnixTimeMilliseconds(now.ToUnixTimeMilliseconds());
 
         // Step 0: refuse a damaged or newer history.
         if (Refusal(meta, state, shards, runs) is { } refused)
