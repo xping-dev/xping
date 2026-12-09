@@ -147,6 +147,61 @@ public sealed class GitHistoryLogTests : IAsyncDisposable
         Assert.Equal(remote.Files().Length, verification.Files);
     }
 
+    [Fact]
+    public async Task RefreshFetchesOnlyNewCommits()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        string root = remote.SeedHistory(("runs/a.json", "a"));
+        string second = remote.Seed(("runs/b.json", "b"));
+        GitHistoryStore store = _fixture.Store(remote, writable: false);
+        GitHistoryClone clone = (await store.FetchFullAsync(Ct))!;
+        int before = Objects(clone.Path);
+
+        string third = remote.Seed(("runs/c.json", "c"), ("runs/a.json", null));
+        GitHistoryClone refreshed = (await store.RefreshFullAsync(clone, Ct))!;
+
+        // The new commit, its trees and the one new blob: nothing the clone already held.
+        int added = remote.TextOf("rev-list", "--objects", third, "^" + second).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        Assert.Equal((clone.Path, third), (refreshed.Path, refreshed.Tip));
+        Assert.Equal(before + added, Objects(clone.Path));
+        Assert.Equal(
+            [new HistoryCommit(root, 0), new HistoryCommit(second, 1), new HistoryCommit(third, 1)],
+            await new GitHistoryLog(_fixture.Git, refreshed, GitHistoryLimits.Default).ChainAsync(refreshed.Tip, Ct));
+    }
+
+    [Fact]
+    public async Task APushFromTheCloneIsFastForwardOnly()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        remote.SeedHistory(("runs/a.json", "a"), ("README.md", "notes"));
+        string bad = remote.Seed(("runs/a.json", "edited"), ("runs/x.json", "x"));
+        GitHistoryStore store = _fixture.Store(remote);
+        GitHistoryClone clone = (await store.FetchFullAsync(Ct))!;
+        string good = Git(clone.Path, null, "rev-parse", bad + "~1");
+        string original = Git(clone.Path, null, "rev-parse", good + ":runs/a.json");
+        HistoryRollbackPlan plan = new(good, new Dictionary<string, string?> { ["runs/a.json"] = original, ["runs/x.json"] = null }, 1, 0, 0, 1);
+
+        string rollback = await store.CommitRollbackAsync(clone, plan, Ct);
+        string unrelated = Git(
+            clone.Path, null, "-c", "user.name=Seed", "-c", "user.email=seed@example.com", "commit-tree", good + "^{tree}", "-p", good, "-m", "unrelated");
+
+        await Assert.ThrowsAsync<ArgumentException>(() => store.PushFromCloneAsync(clone, unrelated, Ct));
+        Assert.True(await store.PushFromCloneAsync(clone, rollback, Ct));
+        Assert.Equal(rollback, remote.Tip());
+        Assert.Equal(bad, remote.Run("rev-parse", rollback + "^"));
+        Assert.Equal(remote.Run("rev-parse", good + "^{tree}"), remote.Run("rev-parse", rollback + "^{tree}"));
+        Assert.Equal($"xping history repair: roll back to {good[..7]} [skip ci]", remote.Run("log", "-1", "--format=%s", rollback));
+
+        // The clone's tip is behind the ref now: a second rollback on it is a lost race, never forced.
+        string stale = await store.CommitRollbackAsync(clone, plan with { Paths = new Dictionary<string, string?> { ["runs/a.json"] = original } }, Ct);
+        Assert.False(await store.PushFromCloneAsync(clone, stale, Ct));
+        Assert.Equal(rollback, remote.Tip());
+    }
+
+    private static int Objects(string repo) =>
+        Runner.Run(repo, ["cat-file", "--batch-all-objects", "--batch-check"], CancellationToken.None)
+            .OutputText.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+
     private async Task<GitHistoryLog> FullLogAsync(HistoryRemote remote)
     {
         GitHistoryClone clone = (await _fixture.Store(remote, writable: false).FetchFullAsync(Ct))!;

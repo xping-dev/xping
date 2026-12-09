@@ -24,17 +24,19 @@ internal static class RecordRefusals
 {
     /// <summary>No CI context: none detected, or <c>--provider none</c>.</summary>
     /// <param name="providerNone">Whether <c>--provider none</c> turned CI off.</param>
+    /// <param name="command">The write command the message names: <c>record</c> or <c>history repair</c> (Spec 084 §6).</param>
     /// <returns>XPD056.</returns>
-    public static Diagnostic NoContext(bool providerNone) => Refused(
+    public static Diagnostic NoContext(bool providerNone, string command = "record") => Refused(
         providerNone
-            ? "record runs only in CI: --provider none turns CI off."
-            : "record runs only in CI: no CI provider detected.");
+            ? $"{command} runs only in CI: --provider none turns CI off."
+            : $"{command} runs only in CI: no CI provider detected.");
 
     /// <summary>The gate (§4.2): why <see cref="ProviderCapabilities.HistoryWrite"/> is off.</summary>
     /// <param name="reason">The capability's reason.</param>
     /// <param name="context">The completed context.</param>
+    /// <param name="command">The write command the message names: <c>record</c> or <c>history repair</c> (Spec 084 §6).</param>
     /// <returns>XPD056.</returns>
-    public static Diagnostic For(CapabilityReason reason, ProviderContext context)
+    public static Diagnostic For(CapabilityReason reason, ProviderContext context, string command = "record")
     {
         ArgumentNullException.ThrowIfNull(context);
         return Refused(reason switch
@@ -44,9 +46,9 @@ internal static class RecordRefusals
             CapabilityReason.NotDefaultBranch =>
                 $"History is written only from default-branch runs; this is a {JsonNamingPolicy.CamelCase.ConvertName(context.Event.ToString())} run.",
             CapabilityReason.DefaultBranchUnknown =>
-                "The default branch is unknown, so record can't tell whether this run may write history." + UnknownBranchHint(context),
+                $"The default branch is unknown, so {command} can't tell whether this run may write history." + UnknownBranchHint(context, command),
             CapabilityReason.NoToken =>
-                "XPING_HISTORY_TOKEN is not set. record writes history only with the writer credential, never the job token.",
+                $"XPING_HISTORY_TOKEN is not set. {command} writes history only with the writer credential, never the job token.",
             CapabilityReason.UnsupportedRepository =>
                 "History can't be written: the repository isn't hosted by the CI provider.",
             _ => $"History can't be written from this run ({reason}).",
@@ -141,7 +143,7 @@ internal static class RecordRefusals
     private static Diagnostic Refused(string message) => DiagnosticCodes.Create(DiagnosticCodes.RecordRefused, message);
 
     // Spec 008 §6: GitHub and Azure DevOps name the default branch only through their API.
-    private static string UnknownBranchHint(ProviderContext context)
+    private static string UnknownBranchHint(ProviderContext context, string command)
     {
         string hint = context.Branch is null
             ? BranchVariable(context) is { } variable
@@ -152,8 +154,8 @@ internal static class RecordRefusals
         {
             hint += context.Provider switch
             {
-                SessionCiProvider.GitHub => " Map GITHUB_TOKEN into the record step so the default branch can be looked up.",
-                SessionCiProvider.AzureDevOps => " Map SYSTEM_ACCESSTOKEN into the record step so the default branch can be looked up.",
+                SessionCiProvider.GitHub => $" Map GITHUB_TOKEN into the {command} step so the default branch can be looked up.",
+                SessionCiProvider.AzureDevOps => $" Map SYSTEM_ACCESSTOKEN into the {command} step so the default branch can be looked up.",
                 _ => string.Empty,
             };
         }

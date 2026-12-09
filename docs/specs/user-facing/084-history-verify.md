@@ -130,10 +130,10 @@ The report depends only on the history and the clock of step 2 of §4.3: the sam
 2. **Config and ref.** As Spec 041 §4.3: `.xping.yml` at `HEAD`, the ref guard.
 3. **Fetch.** `HistoryStores.OpenForWrite`, then `FetchFullAsync` with the writer credential. No remote → XPD056, exit 2. `null` → ``No history on `<ref>` yet; nothing to repair.``, exit 0. `AuthenticationFailed` and `RefProtected` → XPD056 with Spec 040 §6.1's messages, exit 2, as in step 8: the writer credential fails here first. Any other `HistoryStoreException` → XPD074 with the reason, exit 2.
 4. **Verify** at the tip. `NewerMajor` → as §5 step 5 with "upgrade to repair", exit 2. Passed → ``History on `<ref>` verifies; nothing to repair.``, exit 0.
-5. **Plan.** `HistoryRollback.PlanAsync(log, verification, ct)` (§11): the rollback tree of `LastGood` as seen from a new commit on the tip. No `LastGood`, or no valid `meta.json` at it (the root commit added none, or an invalid one) → a refusal reason, XPD074 (``History on `<ref>` can't be rolled back: <reason>; reset it (see docs/reference/history.md#repairing-history).``), exit 4.
-6. **Build.** In the full clone: a temporary index (`GIT_INDEX_FILE`) read from the tip, the plan's paths updated, `write-tree`, `commit-tree -p <tip>` with Spec 026 §6.1's identity and the message `xping history repair: roll back to <short sha> [skip ci]`. Every blob is already in the clone.
+5. **Plan.** `HistoryRollback.PlanAsync(log, verification, ct)` (§11): the rollback tree of `LastGood` as seen from a new commit on the tip. No `LastGood`, or no valid `meta.json` at it (the root commit added none, or an invalid one) → a refusal reason, XPD074 (``History on `<ref>` can't be rolled back: <reason>; reset it (see docs/reference/history.md#repairing-history).``), exit 4. The reasons: `its first commit is already bad, so no commit is good`, `the last good commit <short sha> has no meta.json`, `the last good commit <short sha> has an invalid meta.json`.
+6. **Build.** `GitHistoryStore.CommitRollbackAsync` (§11), in the full clone: a temporary index (`GIT_INDEX_FILE`) read from the tip, the plan's paths updated, `write-tree`, `commit-tree -p <tip>` with Spec 026 §6.1's identity and the message `xping history repair: roll back to <short sha> [skip ci]`. Every blob is already in the clone.
 7. **Check.** Verify with the new commit as the tip (§4). It must pass; otherwise it is a bug: XPD018, exit 70, nothing pushed. Every commit `repair` pushes passes this step first.
-8. **Push.** `--dry-run`: print §7.3's lines with "Would", then `Dry run: nothing written.`, exit 0. Otherwise `PushFromCloneAsync` (§11). Rejected (the tip moved): wait with Spec 026 §6.4's capped, jittered back-off, then `RefreshFullAsync`. `null` (the ref was deleted meanwhile) → XPD074 (``History on `<ref>` was deleted while repair ran.``), exit 2. If every new commit is an append, add its valid files to the plan, delete the invalid files it added, and rebuild on the new tip (steps 6–8, step 7 included: the walk then covers only the new commits, since the earlier ones are unchanged); any other new commit → start again at step 4. Up to 10 pushes, as Spec 026 §6.4. Exhausted, or a `HistoryStoreException` → XPD074 with the reason, exit 2. `AuthenticationFailed` and `RefProtected` → XPD056 with Spec 040 §6.1's messages, exit 2.
+8. **Push.** `--dry-run`: print §7.3's lines with "Would", then `Dry run: nothing written.`, exit 0. Otherwise `PushFromCloneAsync` (§11). Rejected (the tip moved): wait with Spec 026 §6.4's capped, jittered back-off (`GitHistoryStore.BackOffAsync`), then `RefreshFullAsync`. `null` (the ref was deleted meanwhile) → XPD074 (``History on `<ref>` was deleted while repair ran.``), exit 2. Then start again at step 4 on the new tip, whatever landed: an append is kept by the new plan (its valid files are added since `LastGood`, its invalid ones are left out), a repair by someone else makes it "nothing to repair", and anything else is judged afresh. Each round verifies the whole chain again; a lost race is rare, so the simpler loop is worth the extra walk. Up to 10 pushes, as Spec 026 §6.4. Exhausted → XPD074 (``History on `<ref>` wasn't repaired: 10 pushes lost the race to other writers.``), exit 2; a `HistoryStoreException` → XPD074 with the reason, exit 2. `AuthenticationFailed` and `RefProtected` → XPD056 with Spec 040 §6.1's messages, exit 2.
 
 After a repair, the next `compact` verifies and folds as usual. Repair never runs `compact` itself.
 
@@ -174,7 +174,7 @@ At most 10 per commit and 100 in total; then one XPD073 ``… and <n> more misma
 Rolled back `xping-history` to 1a2b3c4: undid 3 commits, kept 41 run files and 2 change files added since, removed 1 invalid file.
 ```
 
-Parts with a zero count are left out. A dry run prints the same with "Would roll back", then one line per restored or removed path with `--verbose`.
+Parts with a zero count are left out. A dry run prints the same with "Would roll back", then one line per restored or removed path with `--verbose` (``Would restore <path>``, ``Would remove <path>``). `repair` prints no XPD073: listing mismatches is `verify`'s job, and the refusals and failures above are its only diagnostics.
 
 ## 8. Exit codes
 
@@ -283,10 +283,13 @@ public sealed class GitHistoryStore
     // … Spec 026 §8 …
     public Task<GitHistoryClone?> RefreshFullAsync(GitHistoryClone clone, CancellationToken ct);   // fetch new commits into the same clone; null: ref gone
     public Task<bool> PushFromCloneAsync(GitHistoryClone clone, string commit, CancellationToken ct); // one fast-forward push from clone.Tip; false: rejected
+    public Task<string> CommitRollbackAsync(GitHistoryClone clone, HistoryRollbackPlan plan, CancellationToken ct); // §6 step 6; nothing pushed
+    public Task BackOffAsync(int attempt, CancellationToken ct);                                    // Spec 026 §6.4's delay before push `attempt`
 }
 ```
 
 - `GitHistoryLog` reads with `rev-list --first-parent --reverse`, the parent count from the commit objects (`cat-file --batch`: with `--first-parent`, `--parents` lists only the first parent, so a merge would read as linear; sizes are checked first with `--batch-check`, a commit over 1 MiB is `Unreadable`, and the reads are batched under the store's batch limit), one `ls-tree -r -z` per commit it needs (regular files under history paths only, with the store's tree limits), `cat-file --batch` for blobs (a blob over the store's 64 MiB per-file limit is returned empty, never read, as the store does), and `rev-parse --show-object-format`. Every call has `GIT_NO_LAZY_FETCH=1`. A git failure or a missing object is a `HistoryStoreException` (`Unreadable`), which `verify` reports as a failed fetch (§5 step 3).
+- `CommitRollbackAsync` and `BackOffAsync` keep the commit identity and the back-off in the store, where `record` and `compact` get theirs.
 - `PushFromCloneAsync` pushes as Spec 026 §6.4 (no force, push options, credential) but once, without its own retry: `repair` loops (§6 step 8). Writable stores only. Spec 026 §3.2's `NotHistory` check looks at the pushed commit, not the tip: a rollback restoring a deleted `meta.json` may push onto a tip without one.
 - Spec 041's CLI `IHistoryVerifier` returns this `HistoryVerification`; its own record goes (Spec 041 §8 updated).
 - `Xping.Cli/History`: `HistoryVerifyPipeline`, `HistoryRepairPipeline`; `IHistoryStoreFactory` gains `OpenForVerify`, whose no-remote refusal carries Spec 026 §3.1's bare reason for XPD061. `Xping.Cli/Commands/HistoryCommand` (the `history` group, beside the other commands). `XpingApp` adds the group.
@@ -329,7 +332,7 @@ Over an in-memory `IHistoryLog` built by a `HistoryLogBuilder`: commits of appen
 Spec 041 §11.2's setup: `TempGitRepo`, `FakeProviderAdapter`, a bare repo as the remote, a fixed `TimeProvider`.
 
 - `verify`: `AnUntouchedHistoryExits0` / `AnEditedRunFileExits4WithXPD073AndXPD061` / `NoHistoryIsNothingToVerify` / `OutsideCIIsXPD061AndExit2` / `AFailedFullFetchIsExit2` / `ANewerHistorySaysUpgrade` / `APullRequestMayVerify`.
-- `repair`: `RepairRollsBackAndTheNextCompactPasses` (edit a run file, repair, then `compact` with the real verifier folds) / `ADeletedMetaIsRepaired` (the push is allowed: the pushed commit has `meta.json`) / `NoRollbackToACommitWithoutMeta` (exit 4) / `ADryRunPushesNothing` / `NothingToRepairIsExit0` / `ARecordDuringRepairIsKept` (the test factory appends a run before the first push) / `AnUnrepairableHistoryIsExit4WithXPD074` / `APullRequestRefusesRepair` (XPD056) / `ARejectedTokenIsXPD056AndExit2`.
+- `repair`: `RepairRollsBackAndTheNextCompactPasses` (edit a run file, repair, then `compact` with the real verifier folds; until Spec 041 builds `compact`, the test folds with the harness's compaction and runs `history verify` on the result, with a `TODO(spec 041)`) / `ADeletedMetaIsRepaired` (the push is allowed: the pushed commit has `meta.json`) / `NoRollbackToACommitWithoutMeta` (exit 4) / `ADryRunPushesNothing` / `NothingToRepairIsExit0` / `ARecordDuringRepairIsKept` (the test factory appends a run before the first push) / `AnUnrepairableHistoryIsExit4WithXPD074` / `APullRequestRefusesRepair` (XPD056) / `ARejectedTokenIsXPD056AndExit2`.
 - `TheExitCodesPageListsCode4` is the existing sync test.
 
 ### 13.4 Cost (explicit)
@@ -341,7 +344,8 @@ Spec 041 §11.2's setup: `TempGitRepo`, `FakeProviderAdapter`, a bare repo as th
 | Where | Change |
 |---|---|
 | `Xping.History/Verification` | New: §11's verifier, rollback plan, `IHistoryLog`, in-memory log for tests. |
-| `Xping.History/Git` | `GitHistoryLog`; `GitHistoryStore.RefreshFullAsync`, `PushFromCloneAsync`. |
+| `Xping.History/Git` | `GitHistoryLog`; `GitHistoryStore.RefreshFullAsync`, `PushFromCloneAsync`, `CommitRollbackAsync`, `BackOffAsync`. |
+| `Xping.Cli/Record/RecordRefusals.cs` | The gate's XPD056 messages name the command, so `history repair` reuses them (§6 step 1). |
 | `Xping.History/Fold/HistoryCompaction.cs` | `Plan` truncates `now` to whole milliseconds, UTC, before anything else (Spec 006 §7.6). |
 | `Xping.Cli/History` | New: `HistoryCommand`, `HistoryVerifyPipeline`, `HistoryRepairPipeline`. |
 | `Xping.Cli/XpingApp.cs` | Adds the `history` group. |

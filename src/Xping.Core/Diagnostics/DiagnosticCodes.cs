@@ -367,6 +367,13 @@ public static class DiagnosticCodes
     /// </summary>
     public const string HistoryMismatch = "XPD073";
 
+    /// <summary>
+    /// <c>history repair</c> couldn't write the rollback (Spec 084 §6): no good commit to roll back to
+    /// (exit 4), or the fetch or push failed, every push lost the race, or the ref was deleted while
+    /// it ran (exit 2). Names the ref and the reason.
+    /// </summary>
+    public const string HistoryNotRepaired = "XPD074";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -376,7 +383,8 @@ public static class DiagnosticCodes
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
-            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused or HistoryNotVerified or HistoryMismatch => DiagnosticSeverity.Error,
+            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused or HistoryNotVerified or HistoryMismatch
+            or HistoryNotRepaired => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
