@@ -15,6 +15,7 @@ using Xping.History.Git;
 using Xping.History.Stores;
 using Xping.Providers;
 using Xping.Providers.Comments;
+using Xping.Providers.Summary;
 using Xping.Session.Models.Environments;
 using Xping.Testing.Providers;
 
@@ -70,14 +71,17 @@ internal static class RecordHarness
         IProviderApi? api = null,
         RecordLimits? limits = null,
         ResultServices? results = null,
+        SummaryTarget? summary = null,
         CancellationToken cancellationToken = default)
     {
-        var adapter = new FakeProviderAdapter
+        // The adapter stamps its own provider on the context it reads, so it takes the context's.
+        var adapter = new FakeProviderAdapter(context?.Provider ?? SessionCiProvider.GitHub)
         {
             Active = context is not null,
             Context = context ?? new ProviderContext { Provider = SessionCiProvider.GitHub, Event = RunEvent.Push },
             Secrets = secrets ?? Secrets,
             Api = api ?? NoProviderApi.Instance,
+            SummaryTarget = summary ?? new NoSummaryTarget("FAKE_SUMMARY", SummaryVariableProblem.Unset),
         };
         using var output = new StringWriter();
         using var error = new StringWriter();

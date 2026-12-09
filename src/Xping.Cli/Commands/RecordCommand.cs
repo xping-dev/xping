@@ -21,7 +21,6 @@ internal static class RecordCommand
                 + "For one record job over sessions other jobs uploaded, such as shards.",
         };
 
-        // TODO(spec 040 phase 2): the empty SARIF baseline is written to this file (§4.4).
         var sarif = new Option<string>("--sarif")
         {
             Description = "Write an empty SARIF log to this file: the default branch's code-scanning baseline.",

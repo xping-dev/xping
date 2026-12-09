@@ -72,7 +72,7 @@ Both commands use the same `ProviderStage` (§8): detection and reads in one cal
 The run is now **accepted**: it may write history. Before anything that can fail on the results, `record` writes the empty base reports, so a later import error still leaves the PR widgets a base (Spec 036 §6.4):
 
 1. GitLab only: `CodeQualityReport.WriteEmpty` to the adapter's `CodeQualityFile` target (`$CI_PROJECT_DIR/xping-code-quality.json`). A failure is XPD051, with Spec 036 §9's message.
-2. With `--sarif <file>`: `SarifLog.WriteEmpty(producer, stream)` to that file, with the `ProducerInfo` `check` builds (Spec 007 §3.1). Written as Spec 034 §3 writes `--output` (missing directories created, a temp file moved over). A failure is XPD052.
+2. With `--sarif <file>`: `SarifLog.WriteEmpty(producer, stream)` to that file, with the `ProducerInfo` `check` builds (Spec 007 §3.1). Written as Spec 034 §3 writes `--output` (a relative path from the current directory, missing directories created, a temp file moved over). A failure is XPD052.
 
 Neither changes the exit code. A refused run (§5) writes neither: a PR job must never produce the target branch's base report.
 
@@ -369,7 +369,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 - **Breakdown acceptance:** `TwoParallelRecordsBothLand` (two concurrent `RecordPipeline.RunAsync` calls in-process, two jobs of one run through two `FakeProviderAdapter` contexts, each with its own store instance over one bare remote, as Spec 026 §2 says concurrent writers are: both files on the tip) / `APullRequestRefusesWithXPD056AndExit2`.
 - Refusals, one per row of §5: `NoContextRefuses` / `ProviderNoneRefuses` / `APushToAnotherBranchRefuses` / `ATagRunRefuses` / `AnUnknownDefaultBranchRefuses` / `NoWriterTokenRefusesAndNeverUsesTheJobToken` / `ANewerHistoryRefuses` / `ARunWithoutAStartTimeRefuses` / `ABranchWithoutMetaIsNeverWritten`.
-- `ARefusedRunReadsNoConfigAndWritesNoBaseReport` (an invalid `.xping.yml` and a PR context: XPD056, no XPD009, no Code Quality file). Phase 1 builds it as `ARefusedRunReadsNoConfig`; phase 2 adds the Code Quality check.
+- `ARefusedRunReadsNoConfigAndWritesNoBaseReport` (an invalid `.xping.yml` and a GitLab MR context with `--sarif`: XPD056, no XPD009, no Code Quality file, no SARIF file). Phase 1 builds it as `ARefusedRunReadsNoConfig`; phase 2 adds the base-report checks.
 - `ConfigComesFromHeadNotTheWorkingTree` (an uncommitted `.xping.yml` with `history.ref: other` is ignored).
 - `TheFirstRecordCreatesTheBranch` / `ASecondRecordOfTheSameJobIsXPD057AndExit0` / `GitHubLegsWithoutEnvCollideWithAHint` / `LegsWithEnvGetTwoFiles`.
 - `AFanInJobRecordsEachLegUnderItsOwnKey` (two legs' session files in one `.xping/`, `--fan-in`: two run files, each leg's key) / `WithoutFanInOtherJobsAreXPD060` (the same files without the option: none written, XPD058 and XPD060) / `ASiblingsSessionsAreNotWritten` (this job's and a sibling's sessions: only this job's file).
@@ -381,7 +381,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `StoredAliasesAreLeftOut` / `AnInvalidStateListsEveryAlias`.
 - `ATransientPushFailureIsXPD059AndExit0` / `ARejectedTokenIsXPD056AndExit2` / `AProtectedRefIsXPD056AndExit2`.
 - `JUnitResultsGetFingerprintKeys` (the identity scan, with the `analysis` section at `HEAD`) / `TheIdentityScanRunsOnlyForJUnitOrTrx`.
-- `GitLabWritesAnEmptyCodeQualityReport` / `ACodeQualityReportIsWrittenEvenWhenImportFails` / `SarifWritesAnEmptyLog` / `AnUnwritableSarifIsXPD052AndKeepsTheExitCode`.
+- `GitLabWritesAnEmptyCodeQualityReport` / `OnlyGitLabGetsACodeQualityReport` / `ACodeQualityReportIsWrittenEvenWhenImportFails` / `AMissingProjectDirIsXPD051AndKeepsTheExitCode` / `AnUnwritableCodeQualityReportIsXPD051AndKeepsTheExitCode` / `SarifWritesAnEmptyLog` / `AnUnwritableSarifIsXPD052AndKeepsTheExitCode`.
 - `MalformedJUnitExits2` / `AnUnexpectedExceptionExits70` (the history stage throws; the projection is a pure function with no seam to make it throw).
 - `TheRunFileHoldsNoSensitiveField` (runner name, messages, stack traces from a session that has them; Spec 006 §14's check, end to end).
 - The badge stage's tests (§4.7.2) are Spec 087 §13.2.
