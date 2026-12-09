@@ -6,7 +6,7 @@ Instructions for coding agents (and people) working in this repo. Keep it short:
 
 `xping` is an open-source (MIT), CI-native CLI. It detects when tests are weakened (assertions removed, timeouts loosened, tests skipped, class under test mocked) and backs findings with execution history stored in the customer's own repo. Source of truth for requirements: `docs/specs/xping-redesign-prespec.md`. Migration status: `docs/specs/migration-plan.md`. Specs: index in `docs/specs/work-breakdown.md`; each spec's file is `docs/specs/<section>/NNN-name.md`.
 
-Nothing is released yet. There is no compatibility contract: rename, reshape or delete APIs freely. No `[Obsolete]` shims. **Exception:** `schema/*.json` and the files they describe become a public contract at the first release (additive within a major). Nothing from the pilot is kept readable: no reader for old SDK session files, no migration. Change the SDK instead.
+Nothing is released yet. There is no compatibility contract: rename, reshape or delete APIs freely. No `[Obsolete]` shims. **Exception:** `schema/*.json` and the files they describe become a public contract at the first release, `2.0.0-beta.1` (additive within a major). Alphas carry no contract. Nothing from the pilot is kept readable: no reader for old SDK session files, no migration. Change the SDK instead.
 
 ## Hard rules
 
