@@ -261,7 +261,7 @@ internal sealed partial class CompactPipeline
                 Raise(plan.Refusal == CompactionRefusal.NewerMajor
                     ? WriteRefusals.NewerHistory(historyRef, Command)
                     : WriteRefusals.Refused(
-                        $"History on {WriteRefusals.Code(historyRef)} is damaged ({DamageReason(plan)}); compact writes nothing into it."));
+                        $"History on {WriteRefusals.Code(historyRef)} is damaged ({DamageReason(plan, head.StateMissing)}); compact writes nothing into it."));
                 return ExitCodes.InputError;
             }
 
@@ -352,7 +352,7 @@ internal sealed partial class CompactPipeline
         }
 
         if (!files.TryGetValue(HistoryPaths.State, out ReadOnlyMemory<byte> stateBytes))
-            return new Head(false, null);
+            return new Head(false, null, StateMissing: true);
 
         HistoryRead<StatsState> state = HistoryJson.ReadState(stateBytes, HistoryPaths.State);
         if (state.Status == HistoryReadStatus.NewerMajor)
@@ -406,11 +406,16 @@ internal sealed partial class CompactPipeline
         return null;
     }
 
-    // §4.6: the plan's reason, from the diagnostic that names the file.
-    private static string DamageReason(CompactionPlan plan) =>
-        plan.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.HistoryFileInvalid) is { } invalid
-            ? invalid.File is { } path ? $"{path} is invalid" : "an invalid file"
-            : "shards without stats/state.json";
+    // §4.6: the plan's reason. The plan names a missing state.json with the same XPD013 as an invalid one,
+    // so §4.4's read tells them apart; otherwise the first diagnostic that names the file.
+    private static string DamageReason(CompactionPlan plan, bool stateMissing)
+    {
+        if (stateMissing)
+            return $"shards without {HistoryPaths.State}";
+        return plan.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.HistoryFileInvalid)?.File is { } path
+            ? $"{path} is invalid"
+            : "an invalid file";
+    }
 
     // CompactionPlan.Changes names the file first: "<path>: <reason>".
     private static string TooLargePath(HistoryWriteException ex)
@@ -451,7 +456,7 @@ internal sealed partial class CompactPipeline
     private sealed record Setup(string Root, string HistoryRef, HistoryOptions Options);
 
     /// <summary>What §4.4 step 3 read.</summary>
-    private sealed record Head(bool Refused, DateTimeOffset? PrunedBefore)
+    private sealed record Head(bool Refused, DateTimeOffset? PrunedBefore, bool StateMissing = false)
     {
         public static Head Refusal { get; } = new(true, null);
     }

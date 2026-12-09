@@ -457,6 +457,27 @@ public sealed class CompactTests : IDisposable
         Assert.Equal(tip, Tip(_history));
     }
 
+    [Fact]
+    public async Task ThePlanGuardsShardsWithoutAState()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-2)));
+        await FoldAsync(_history, Now.AddDays(-1), retainDays: 90, Ct);
+        await AppendAsync(Run(2, Linux, Now.AddDays(-1)));
+        SortedDictionary<string, byte[]> tree = TipTree(_history);
+        Assert.True(tree.Remove(HistoryPaths.State));
+        Seed(_history, tree);
+        string? tip = Tip(_history);
+
+        CompactRun run = await CompactAsync();
+
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Assert.StartsWith(
+            "History on `xping-history` is damaged (shards without stats/state.json)",
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message,
+            StringComparison.Ordinal);
+        Assert.Equal(tip, Tip(_history));
+    }
+
     // ---- §4.3, §5: the gate and the config ----
 
     [Fact]
