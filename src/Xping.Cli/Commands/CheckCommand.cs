@@ -61,14 +61,16 @@ internal static class CheckCommand
         // these would do nothing silently. A parse error is exit 64 before anything runs.
         command.Validators.Add(result =>
         {
+            // Local and agent are judged by value, not by being typed: `--local false` is CI mode.
+            // The CI-only options are judged by being typed, since any value of them does nothing locally.
             bool Given(Option option) => result.GetResult(option) is { Implicit: false };
 
-            if (Given(local))
+            if (result.GetValue(local))
             {
                 foreach (Option ciOnly in new Option[] { provider, env, noComment }.Where(Given))
                     result.AddError($"{ciOnly.Name} can't be used with --local: local mode reads no CI provider and posts nothing.");
             }
-            else if (Given(agent))
+            else if (result.GetValue(agent))
             {
                 result.AddError("--agent needs --local: in CI, authorship is detected from the commits and the provider.");
             }

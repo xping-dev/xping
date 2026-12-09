@@ -39,6 +39,7 @@ public sealed class CliCombinationsTests
     [Theory]
     [InlineData("--agent")]
     [InlineData("--agent", "--base", "main")]
+    [InlineData("--local", "false", "--agent")]
     public void AgentWithoutLocalExits64(params string[] args)
     {
         var (exitCode, error) = Run(args);
