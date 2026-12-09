@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) Xping
+
+using System.Globalization;
+using System.Text;
+using Xping.Core.Git;
+using Xping.History.Fold;
+using Xping.History.Git;
+using Xping.History.Git.Internals;
+using Xping.History.Model;
+using Xping.History.Serialization;
+using Xping.History.Stores;
+using Xping.History.Tests.Fold;
+using Xping.History.Verification;
+
+namespace Xping.History.Tests.Git;
+
+/// <summary><see cref="GitHistoryLog"/> over real repositories (Spec 084 §13.2).</summary>
+public sealed class GitHistoryLogTests : IAsyncDisposable
+{
+    private static readonly GitRunner Runner = new();
+
+    private readonly GitFixture _fixture = new();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public ValueTask DisposeAsync() => _fixture.DisposeAsync();
+
+    [Fact]
+    public async Task TheChainIsFirstParentOldestFirst()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        string root = remote.SeedHistory(("runs/a.json", "{}"));
+        string second = remote.Seed(("runs/b.json", "{}"));
+
+        // A side commit off the root, merged in as the second parent: not on the chain.
+        string tree = remote.Run("rev-parse", second + "^{tree}");
+        string side = CommitTree(remote, tree, "side", root);
+        string merge = CommitTree(remote, tree, "merge", second, side);
+        remote.Run("update-ref", HistoryRemote.RefName, merge);
+        string last = remote.Seed(("runs/c.json", "{}"));
+
+        GitHistoryLog log = await FullLogAsync(remote);
+        IReadOnlyList<HistoryCommit> chain = await log.ChainAsync(last, Ct);
+
+        Assert.Equal(
+            [new HistoryCommit(root, 0), new HistoryCommit(second, 1), new HistoryCommit(merge, 2), new HistoryCommit(last, 1)],
+            chain);
+        Assert.Equal([new HistoryCommit(root, 0), new HistoryCommit(second, 1)], await log.ChainAsync(second, Ct));
+    }
+
+    [Theory]
+    [InlineData(HistoryBlobId.Sha1)]
+    [InlineData(HistoryBlobId.Sha256)]
+    public async Task BlobIdsMatchGit(string objectFormat)
+    {
+        string repo = Path.Combine(_fixture.Folder, objectFormat + ".git");
+        Git(_fixture.Folder, null, "init", "--bare", "-q", "--object-format=" + objectFormat, repo);
+        byte[] meta = HistoryJson.Write(HistoryModels.Meta());
+        byte[] run = HistoryJson.Write(HistoryModels.Run());
+        string tip = FastImport(repo, ("meta.json", meta), ("runs/r.json", run), ("README.md", "# team notes\n"u8.ToArray()));
+
+        GitHistoryLog log = new(_fixture.Git, new GitHistoryClone(repo, tip), GitHistoryLimits.Default);
+        IReadOnlyDictionary<string, string> files = await log.TreeAsync(tip, Ct);
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> blobs = await log.ReadBlobsAsync([.. files.Values], Ct);
+
+        Assert.Equal(objectFormat, log.ObjectFormat);
+        Assert.Equal(["meta.json", "runs/r.json"], files.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(HistoryBlobId.Compute(meta, objectFormat), files["meta.json"]);
+        Assert.Equal(HistoryBlobId.Compute(run, objectFormat), files["runs/r.json"]);
+        Assert.Equal(meta, blobs[files["meta.json"]].ToArray());
+        Assert.Equal(run, blobs[files["runs/r.json"]].ToArray());
+    }
+
+    [Fact]
+    public async Task TheVerifierPassesOnARealHistory()
+    {
+        HistoryRemote remote = _fixture.Remote();
+        GitHistoryStore store = _fixture.Store(remote);
+        TestHistory runs = new();
+        DateTimeOffset start = GitFixture.Now.AddDays(-20);
+
+        await AppendAsync(store, runs, start, TestHistory.Pass("fqn:A", 10), TestHistory.Fail("fqn:B"));
+        await AppendAsync(store, runs, start.AddDays(1), TestHistory.Pass("fqn:A", 12), TestHistory.Flaky("fqn:B"));
+        await CompactAsync(store, GitFixture.Now.AddDays(-10));
+        await AppendAsync(store, runs, start.AddDays(12), TestHistory.Pass("fqn:A", 11));
+        await CompactAsync(store, GitFixture.Now.AddMilliseconds(-0.5));
+        await AppendAsync(store, runs, GitFixture.Now.AddMinutes(-5), TestHistory.Pass("fqn:C", 3));
+
+        GitHistoryClone clone = (await _fixture.Store(remote, writable: false).FetchFullAsync(Ct))!;
+        HistoryVerification verification = await HistoryVerifier.VerifyAsync(
+            new GitHistoryLog(_fixture.Git, clone, GitHistoryLimits.Default), clone.Tip, null, GitFixture.Now, Ct);
+
+        Assert.True(verification.Passed, string.Join("; ", verification.Mismatches.Select(m => m.Message)));
+        Assert.Equal((6, 2, clone.Tip), (verification.Commits, verification.Compactions, verification.Verified));
+        Assert.Equal(remote.Files().Length, verification.Files);
+    }
+
+    private async Task<GitHistoryLog> FullLogAsync(HistoryRemote remote)
+    {
+        GitHistoryClone clone = (await _fixture.Store(remote, writable: false).FetchFullAsync(Ct))!;
+        return new GitHistoryLog(_fixture.Git, clone, GitHistoryLimits.Default);
+    }
+
+    private static async Task AppendAsync(GitHistoryStore store, TestHistory runs, DateTimeOffset startedAt, params RunTest[] tests)
+    {
+        string path = runs.Add(startedAt, tests);
+        await store.AppendRunAsync(path, runs.Files[path], Ct);
+    }
+
+    private static async Task CompactAsync(GitHistoryStore store, DateTimeOffset now)
+    {
+        IHistorySnapshot snapshot = (await store.OpenAsync(Ct))!;
+        CompactionPlan plan = await HistoryCompaction.PlanAsync(
+            snapshot, new HistoryOptions { Producer = HistoryModels.Producer, Window = 100, RetainDays = 3650 }, now, Ct);
+        Assert.False(plan.Refused);
+        Assert.Equal(CompactResult.Committed, await store.CommitCompactionAsync(snapshot, plan.Changes(), Ct));
+    }
+
+    private static string CommitTree(HistoryRemote remote, string tree, string message, params string[] parents) =>
+        remote.Run(
+        [
+            "-c", "user.name=Seed", "-c", "user.email=seed@example.com", "commit-tree", tree, "-m", message,
+            .. parents.SelectMany(p => new[] { "-p", p }),
+        ]);
+
+    private static string FastImport(string repo, params (string Path, byte[] Content)[] files)
+    {
+        using MemoryStream script = new();
+        void Write(string text) => script.Write(Encoding.UTF8.GetBytes(text));
+        Write("commit refs/heads/xping-history\ncommitter Seed <seed@example.com> 1767225600 +0000\ndata 5\nseed\n");
+        foreach ((string path, byte[] content) in files)
+        {
+            Write(string.Create(CultureInfo.InvariantCulture, $"M 100644 inline {path}\ndata {content.Length}\n"));
+            script.Write(content);
+            Write("\n");
+        }
+
+        Write("\n");
+        Git(repo, script.ToArray(), "fast-import", "--quiet");
+        return Git(repo, null, "rev-parse", "refs/heads/xping-history");
+    }
+
+    private static string Git(string directory, byte[]? input, params string[] args)
+    {
+        GitResult result = Runner.Run(
+            directory,
+            args,
+            new GitRunOptions
+            {
+                Input = input,
+                Environment = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["GIT_CONFIG_GLOBAL"] = TestFolders.EmptyConfig,
+                    ["GIT_CONFIG_NOSYSTEM"] = "1",
+                },
+            },
+            CancellationToken.None);
+        return result.Succeeded ? result.FirstLine : throw new InvalidOperationException($"git {string.Join(' ', args)}: {result.Error}");
+    }
+}
