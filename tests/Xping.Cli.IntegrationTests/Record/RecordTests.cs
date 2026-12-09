@@ -544,6 +544,7 @@ public sealed class RecordTests : IDisposable
             CompactedAt = JobStart.AddDays(-1),
             Window = 100,
             RetainDays = 90,
+            PrunedRuns = 0,
             Aliases = [new AliasRecord(from, to, "runs/earlier.json", JobStart.AddDays(-2), AliasStatus.Applied)],
         };
         _history.Seed(

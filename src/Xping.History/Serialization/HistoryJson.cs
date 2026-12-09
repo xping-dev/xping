@@ -60,6 +60,12 @@ public static partial class HistoryJson
     /// <exception cref="HistoryWriteException">Readers would reject the file.</exception>
     public static byte[] Write(StatsShard shard, int window) => Write(shard, window, MaxFileBytes);
 
+    /// <summary>Writes a change file (Spec 083 §5.3), to be stored at <see cref="HistoryPaths.Change"/>.</summary>
+    /// <param name="change">The file.</param>
+    /// <returns>UTF-8 without BOM, ending with a newline.</returns>
+    /// <exception cref="HistoryWriteException">Readers would reject the file.</exception>
+    public static byte[] Write(ChangeFile change) => Write(change, MaxFileBytes);
+
     /// <summary>Reads <c>meta.json</c>.</summary>
     /// <param name="content">The file's bytes.</param>
     /// <param name="path">Its path, for the diagnostic.</param>
@@ -90,6 +96,30 @@ public static partial class HistoryJson
     /// <returns>The file, or why it can't be used.</returns>
     public static HistoryRead<StatsShard> ReadShard(ReadOnlyMemory<byte> content, string path, int window) =>
         ReadShard(content, path, window, MaxFileBytes);
+
+    /// <summary>
+    /// Reads a change file (Spec 083 §5.3). Beyond the schema, its path must be
+    /// <c>changes/&lt;xx&gt;/&lt;commitSha&gt;.json</c> for its own <c>commitSha</c>.
+    /// </summary>
+    /// <param name="content">The file's bytes.</param>
+    /// <param name="path">Its path on the branch: checked, and named in the diagnostic.</param>
+    /// <returns>The file, or why it can't be used.</returns>
+    public static HistoryRead<ChangeFile> ReadChange(ReadOnlyMemory<byte> content, string path) =>
+        ReadChange(content, path, MaxFileBytes);
+
+    internal static byte[] Write(ChangeFile change, int maxBytes)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        ArgumentNullException.ThrowIfNull(change.CommitSha);
+
+        // The path the file will have, so the reader's path check passes for a valid SHA and fails
+        // for any other.
+        string path = change.CommitSha.Length >= 2 ? HistoryPaths.Change(change.CommitSha) : HistoryPaths.Changes;
+        return Checked(() => HistoryWriter.Change(change), maxBytes, (bytes, limit) => ReadChange(bytes, path, limit));
+    }
+
+    internal static HistoryRead<ChangeFile> ReadChange(ReadOnlyMemory<byte> content, string path, int maxBytes) =>
+        Read(content, path, maxBytes, HistoryKinds.Change, HistoryBinder.Change, change => HistoryInvariants.Of(change, path));
 
     internal static byte[] Write(HistoryMeta meta, int maxBytes)
     {

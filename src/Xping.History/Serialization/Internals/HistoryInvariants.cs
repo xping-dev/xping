@@ -16,7 +16,40 @@ internal static class HistoryInvariants
 
     public static string? Of(StatsState state) =>
         FirstDuplicate(state.Folded.Select(f => f.Path), "folded", p => $"path '{p}'")
-        ?? FirstDuplicate(state.Aliases.Select(a => (a.From, a.To)), "aliases", a => $"pair '{a.From}' → '{a.To}'");
+        ?? FirstDuplicate(state.Aliases.Select(a => (a.From, a.To)), "aliases", a => $"pair '{a.From}' → '{a.To}'")
+        ?? (state.ChangeTotals is { } totals ? Of(totals) : null);
+
+    /// <summary>Spec 083 §5.3: beyond the schema, the file is at the path its commit names.</summary>
+    public static string? Of(ChangeFile change, string path)
+    {
+        string expected = HistoryPaths.Change(change.CommitSha);
+        return path != expected
+            ? $"its path is not {expected}, the one its commitSha names"
+            : Of(change.Findings, "findings");
+    }
+
+    // Spec 083 §5.3: each rule once, each with something to count. Not in the schema: an anyOf
+    // there would name a passing branch's error instead of the real one.
+    private static string? Of(IReadOnlyList<ChangeFindingCount> findings, string list)
+    {
+        for (int i = 0; i < findings.Count; i++)
+        {
+            if (findings[i].Count == 0 && findings[i].Suppressed == 0)
+                return $"/{list}/{i}: count and suppressed are both 0";
+        }
+
+        return FirstDuplicate(findings.Select(f => f.RuleId), list, r => $"ruleId '{r}'");
+    }
+
+    // Spec 083 §6.
+    private static string? Of(ChangeTotals totals)
+    {
+        if (totals.WithFindings > totals.Analyzed)
+            return $"/changeTotals: withFindings ({totals.WithFindings}) exceeds analyzed ({totals.Analyzed})";
+        if (totals.FirstRecordedAt > totals.LastRecordedAt)
+            return "/changeTotals: firstRecordedAt is after lastRecordedAt";
+        return Of(totals.Findings, "changeTotals/findings");
+    }
 
     /// <param name="shard">The shard.</param>
     /// <param name="window">The stored window, <c>state.window</c>: never the configured one.</param>

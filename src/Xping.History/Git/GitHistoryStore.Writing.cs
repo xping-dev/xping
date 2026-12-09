@@ -15,8 +15,7 @@ namespace Xping.History.Git;
 // The write path (Spec 026 §6): commits built with plumbing on the fetched tip, never in a
 // working tree, pushed without force, rebuilt on the new tip after a race.
 // TODO(spec 087): the outputs overload of AppendRunsAsync and output writes in compactions
-// (Spec 087 §6.3), with outputs in the landed check. TODO(spec 083): record's change file and
-// changes/ deletes (Spec 083 §5.4). IHistoryStore has neither yet (Spec 026 §16).
+// (Spec 087 §6.3), with outputs in the landed check. IHistoryStore has none yet (Spec 026 §16).
 public sealed partial class GitHistoryStore
 {
     private const string AuthorName = "xping";
@@ -76,10 +75,7 @@ public sealed partial class GitHistoryStore
                     if (tip is null)
                         edits.Add(new(HistoryPaths.Meta, HashObject(NewMeta(), cancellationToken)));
 
-                    string message = added.Length == 1
-                        ? $"xping record: {added[0]} [skip ci]"
-                        : string.Create(CultureInfo.InvariantCulture, $"xping record: {added.Length} run files [skip ci]");
-                    lastCommit = Commit(_repo!, tip, BuildTree(root, edits, cancellationToken), message, cancellationToken);
+                    lastCommit = Commit(_repo!, tip, BuildTree(root, edits, cancellationToken), AppendMessage(added), cancellationToken);
                     lastResults = results;
                     return new WriteStep<IReadOnlyList<AppendResult>>(lastCommit, results);
                 },
@@ -89,6 +85,18 @@ public sealed partial class GitHistoryStore
         {
             _gate.Release();
         }
+    }
+
+    // Spec 026 §6.2: one run file by name, several by count; change files by name after them.
+    private static string AppendMessage(string[] added)
+    {
+        string[] runs = [.. added.Where(p => !p.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))];
+        List<string> parts = [.. added.Where(p => p.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))];
+        if (runs.Length == 1)
+            parts.Insert(0, runs[0]);
+        else if (runs.Length > 1)
+            parts.Insert(0, string.Create(CultureInfo.InvariantCulture, $"{runs.Length} run files"));
+        return $"xping record: {string.Join(", ", parts)} [skip ci]";
     }
 
     /// <inheritdoc/>
@@ -112,7 +120,8 @@ public sealed partial class GitHistoryStore
             [
                 .. requested.Select(c => new KeyValuePair<string, string?>(c.Key, c.Value is { } content ? HashObject(content, cancellationToken) : null)),
             ];
-            string[] deletedRuns = [.. requested.Where(c => c.Value is null && c.Key.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal)).Select(c => c.Key)];
+            // Runs and change files: the stats tree alone can't show these deletes landed (§6.4).
+            string[] deletedRuns = [.. requested.Where(c => c.Value is null && !c.Key.StartsWith(StatsFolder + "/", StringComparison.Ordinal)).Select(c => c.Key)];
             string? lastCommit = null;
             string? lastStats = null;
 

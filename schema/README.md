@@ -5,7 +5,7 @@ Public, versioned data contracts. Teams query these files directly, so a change 
 | File | `$id` | Status |
 |---|---|---|
 | [`session.schema.json`](session.schema.json) | `urn:xping:schema:session:v1` | v1.0 (Spec 001), unreleased |
-| [`history.schema.json`](history.schema.json) | `urn:xping:schema:history:v1` | v1.0 (Spec 006), unreleased. One schema for the four files on the history branch (`kind`: `meta`, `run`, `state`, `shard`); embedded in `Xping.History`, which validates every file it reads |
+| [`history.schema.json`](history.schema.json) | `urn:xping:schema:history:v1` | v1.0 (Spec 006), unreleased. One schema for the five files on the history branch (`kind`: `meta`, `run`, `state`, `shard`, `change`; the last is Spec 083's); embedded in `Xping.History`, which validates every file it reads |
 | [`check-result.schema.json`](check-result.schema.json) | `urn:xping:schema:check-result:v1` | v1.0 (Spec 007), unreleased. What `xping check --format json` writes and `xping comment --from` reads. Describes exactly what its version writes (closed enums, closed objects); readers of a result follow Spec 007 §9 instead, so a later minor still reads |
 | [`config.schema.json`](config.schema.json) | `urn:xping:schema:config:v1` | v1.0 (Spec 005), unreleased. Describes `.xping.yml`; embedded in `Xping.Core` and used to validate it |
 

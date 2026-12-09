@@ -1,4 +1,4 @@
-{"schemaVersion":"1.0","kind":"state","producer":{"name":"xping","version":"0.0.0"},"compactedAt":"2026-09-09T03:00:00.000Z","window":100,"retainDays":90,"prunedBefore":"2026-06-11T03:00:00.000Z","folded":[
+{"schemaVersion":"1.0","kind":"state","producer":{"name":"xping","version":"0.0.0"},"compactedAt":"2026-09-09T03:00:00.000Z","window":100,"retainDays":90,"prunedBefore":"2026-06-11T03:00:00.000Z","prunedRuns":8,"folded":[
 {"path":"runs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-00012-1-965c7f9d.json","startedAt":"2026-06-16T04:00:00.000Z"},
 {"path":"runs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-00018-1-965c7f9d.json","startedAt":"2026-06-25T04:00:00.000Z"},
 {"path":"runs/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-00024-1-965c7f9d.json","startedAt":"2026-07-04T04:00:00.000Z"},

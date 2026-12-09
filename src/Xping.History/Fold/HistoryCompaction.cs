@@ -41,11 +41,21 @@ public static class HistoryCompaction
 
         IReadOnlyList<string> shardPaths = HistoryFiles.Shards(snapshot);
         if (meta is { IsValid: false } || state is { IsValid: false })
-            return Plan(meta, state, new Dictionary<string, HistoryRead<StatsShard>>(), new Dictionary<string, HistoryRead<RunFile>>(), options, now);
+        {
+            return Plan(
+                meta,
+                state,
+                new Dictionary<string, HistoryRead<StatsShard>>(),
+                new Dictionary<string, HistoryRead<RunFile>>(),
+                new Dictionary<string, HistoryRead<ChangeFile>>(),
+                options,
+                now);
+        }
 
         IReadOnlyList<string> runPaths = HistoryFiles.Pending(snapshot, state?.Value);
+        IReadOnlyList<string> changePaths = HistoryFiles.Changes(snapshot);
         IReadOnlyDictionary<string, ReadOnlyMemory<byte>> files =
-            await snapshot.ReadManyAsync([.. shardPaths, .. runPaths], cancellationToken).ConfigureAwait(false);
+            await snapshot.ReadManyAsync([.. shardPaths, .. runPaths, .. changePaths], cancellationToken).ConfigureAwait(false);
 
         // Without state.json, Plan refuses any shard; the window only matters for reading it.
         int window = state?.Value?.Window ?? options.Window;
@@ -63,7 +73,14 @@ public static class HistoryCompaction
                 runs[path] = HistoryJson.ReadRun(content, path);
         }
 
-        return Plan(meta, state, shards, runs, options, now);
+        var changes = new Dictionary<string, HistoryRead<ChangeFile>>(StringComparer.Ordinal);
+        foreach (string path in changePaths)
+        {
+            if (files.TryGetValue(path, out ReadOnlyMemory<byte> content))
+                changes[path] = HistoryJson.ReadChange(content, path);
+        }
+
+        return Plan(meta, state, shards, runs, changes, options, now);
     }
 
     /// <summary>Plans a compaction over files already read.</summary>
@@ -71,6 +88,7 @@ public static class HistoryCompaction
     /// <param name="state"><c>stats/state.json</c>; null when absent (nothing compacted yet).</param>
     /// <param name="shards">Every shard on the branch, by path, read with the stored window.</param>
     /// <param name="runs">The run files, by path. Those already in <c>state.folded</c> are ignored.</param>
+    /// <param name="changes">Every file under <c>changes/</c>, by path (Spec 083 §5.4).</param>
     /// <param name="options">The settings.</param>
     /// <param name="now">The time the compaction runs; truncated to whole milliseconds, UTC.</param>
     /// <returns>The plan: refused, empty, or the changes.</returns>
@@ -79,11 +97,13 @@ public static class HistoryCompaction
         HistoryRead<StatsState>? state,
         IReadOnlyDictionary<string, HistoryRead<StatsShard>> shards,
         IReadOnlyDictionary<string, HistoryRead<RunFile>> runs,
+        IReadOnlyDictionary<string, HistoryRead<ChangeFile>> changes,
         HistoryOptions options,
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(shards);
         ArgumentNullException.ThrowIfNull(runs);
+        ArgumentNullException.ThrowIfNull(changes);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Window, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(options.RetainDays, 1);
@@ -93,7 +113,7 @@ public static class HistoryCompaction
         now = DateTimeOffset.FromUnixTimeMilliseconds(now.ToUnixTimeMilliseconds());
 
         // Step 0: refuse a damaged or newer history.
-        if (Refusal(meta, state, shards, runs) is { } refused)
+        if (Refusal(meta, state, shards, runs, changes) is { } refused)
             return refused;
 
         StatsState? stored = state?.Value;
@@ -137,8 +157,24 @@ public static class HistoryCompaction
         if (pruned.Count > 0 && (prunedBefore is null || cutoff > prunedBefore))
             prunedBefore = cutoff;
 
-        if (eligible.Count == 0 && pruned.Count == 0 && dropped.Count == 0)
-            return new CompactionPlan(null, null, new Dictionary<string, StatsShard?>(), [], [], [], diagnostics);
+        // Step 6, change files (Spec 083 §5.4): those recorded before the cutoff are folded into
+        // changeTotals and deleted; invalid ones are reported and left, as invalid run files.
+        List<KeyValuePair<string, ChangeFile>> oldChanges = [];
+        foreach (KeyValuePair<string, HistoryRead<ChangeFile>> change in changes.OrderBy(c => c.Key, StringComparer.Ordinal))
+        {
+            if (!change.Value.IsValid)
+            {
+                if (change.Value.Diagnostic is { } diagnostic)
+                    diagnostics.Add(diagnostic);
+            }
+            else if (change.Value.Value.RecordedAt < cutoff)
+            {
+                oldChanges.Add(new(change.Key, change.Value.Value));
+            }
+        }
+
+        if (eligible.Count == 0 && pruned.Count == 0 && dropped.Count == 0 && oldChanges.Count == 0)
+            return new CompactionPlan(null, null, new Dictionary<string, StatsShard?>(), [], [], [], [], diagnostics);
 
         // Step 7.
         var eligiblePaths = new HashSet<string>(eligible.Select(r => r.Path), StringComparer.Ordinal);
@@ -149,6 +185,10 @@ public static class HistoryCompaction
             Window = options.Window,
             RetainDays = options.RetainDays,
             PrunedBefore = prunedBefore,
+
+            // Every run retention deletes was folded, here or before; dropped runs never were (§6).
+            PrunedRuns = (stored?.PrunedRuns ?? 0) + pruned.Count,
+            ChangeTotals = ChangeTally.Fold(stored?.ChangeTotals, oldChanges.Select(c => c.Value)),
             Folded = [.. allFolded.Where(f => f.StartedAt >= cutoff).OrderBy(f => f.Path, StringComparer.Ordinal)],
 
             // A pair is stored when its first-seen run is folded; pairs seen only in runs still
@@ -167,6 +207,7 @@ public static class HistoryCompaction
             [.. eligiblePaths.Order(StringComparer.Ordinal)],
             [.. pruned.Concat(dropped).Order(StringComparer.Ordinal)],
             dropped.Order(StringComparer.Ordinal).ToArray(),
+            [.. oldChanges.Select(c => c.Key)],
             diagnostics);
     }
 
@@ -193,7 +234,8 @@ public static class HistoryCompaction
         HistoryRead<HistoryMeta>? meta,
         HistoryRead<StatsState>? state,
         IReadOnlyDictionary<string, HistoryRead<StatsShard>> shards,
-        IReadOnlyDictionary<string, HistoryRead<RunFile>> runs)
+        IReadOnlyDictionary<string, HistoryRead<RunFile>> runs,
+        IReadOnlyDictionary<string, HistoryRead<ChangeFile>> changes)
     {
         Diagnostic?[] all =
         [
@@ -201,6 +243,7 @@ public static class HistoryCompaction
             state?.Diagnostic,
             .. shards.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => s.Value.Diagnostic),
             .. runs.OrderBy(r => r.Key, StringComparer.Ordinal).Select(r => r.Value.Diagnostic),
+            .. changes.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => c.Value.Diagnostic),
         ];
 
         Diagnostic[] newer = [.. all.OfType<Diagnostic>().Where(d => d.Code == DiagnosticCodes.HistoryVersionUnsupported)];
@@ -225,5 +268,5 @@ public static class HistoryCompaction
     }
 
     private static CompactionPlan Refused(CompactionRefusal refusal, IReadOnlyList<Diagnostic> diagnostics) =>
-        new(refusal, null, new Dictionary<string, StatsShard?>(), [], [], [], diagnostics);
+        new(refusal, null, new Dictionary<string, StatsShard?>(), [], [], [], [], diagnostics);
 }

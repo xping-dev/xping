@@ -1,0 +1,3 @@
+{"schemaVersion":"1.0","kind":"change","producer":{"name":"xping","version":"0.3.0"},"commitSha":"fb5e512425fc9449316ec95969ebe71e2d576dba","parentSha":"48f202b0c39a2e82bc7f6e7b118596cdfe6190a1","recordedAt":"2026-07-11T22:00:00.000Z","findings":[
+{"ruleId":"XP009","count":1,"suppressed":0}
+]}

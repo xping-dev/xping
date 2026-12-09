@@ -102,7 +102,7 @@ public sealed class HistoryJsonTests
             },
             Tests = [new RunTest { Key = "fp:x", Outcome = RunOutcome.Fail, Attempts = [new RunAttempt { Number = 1, Origin = AttemptOrigin.Initial, Outcome = AttemptOutcome.Fail }] }],
         };
-        StatsState state = HistoryModels.State() with { PrunedBefore = null, Folded = [], Aliases = [] };
+        StatsState state = HistoryModels.State() with { PrunedBefore = null, PrunedRuns = 0, ChangeTotals = null, Folded = [], Aliases = [] };
         StatsShard shard = new()
         {
             Entries = [new StatsEntry { Key = "fp:x", EnvironmentKey = "default", Runs = 1, FlakyRuns = 0, FinalFailures = 1, RunsSinceLastFailure = 0, FirstSeen = HistoryModels.T0, Window = [new WindowSample(HistoryModels.T0, RunOutcome.Fail, null, 1)] }],
@@ -118,7 +118,7 @@ public sealed class HistoryJsonTests
             runText);
         Assert.Equal(
             "{\"schemaVersion\":\"1.0\",\"kind\":\"state\",\"producer\":{\"name\":\"xping\",\"version\":\"0.3.0\"},"
-            + "\"compactedAt\":\"2026-11-29T10:00:00.000Z\",\"window\":100,\"retainDays\":90,\"folded\":[],\"aliases\":[]}\n",
+            + "\"compactedAt\":\"2026-11-29T10:00:00.000Z\",\"window\":100,\"retainDays\":90,\"prunedRuns\":0,\"folded\":[],\"aliases\":[]}\n",
             Encoding.UTF8.GetString(HistoryJson.Write(state)));
         Assert.Equal("{\"schemaVersion\":\"1.0\",\"kind\":\"shard\",\"entries\":[]}\n", Encoding.UTF8.GetString(HistoryJson.Write(new StatsShard(), 100)));
 

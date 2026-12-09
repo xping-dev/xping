@@ -49,12 +49,23 @@ internal static class StorePaths
         long bytes = 0;
         foreach (KeyValuePair<string, ReadOnlyMemory<byte>> file in copy)
         {
-            RequireUnder(file.Key, HistoryPaths.Runs, parameter);
-            // Run files are flat (Spec 006 §5.4). A nested path could cross an existing run file
-            // (runs/a vs runs/a/b.json), and git would replace that file with a folder: an append
-            // must never delete a run (Spec 026 §6.6).
-            if (file.Key.IndexOf('/', HistoryPaths.Runs.Length) >= 0)
-                throw new ArgumentException($"'{file.Key}' is in a folder under {HistoryPaths.Runs}; run files are flat.", parameter);
+            ArgumentNullException.ThrowIfNull(file.Key, parameter);
+            if (IsUnder(file.Key, HistoryPaths.Changes))
+            {
+                RequireChangeShape(file.Key, parameter);
+            }
+            else
+            {
+                if (!IsUnder(file.Key, HistoryPaths.Runs))
+                    throw new ArgumentException($"'{file.Key}' is not a file under {HistoryPaths.Runs} or {HistoryPaths.Changes}.", parameter);
+
+                // Run files are flat (Spec 006 §5.4). A nested path could cross an existing run file
+                // (runs/a vs runs/a/b.json), and git would replace that file with a folder: an append
+                // must never delete a run (Spec 026 §6.6).
+                if (file.Key.IndexOf('/', HistoryPaths.Runs.Length) >= 0)
+                    throw new ArgumentException($"'{file.Key}' is in a folder under {HistoryPaths.Runs}; run files are flat.", parameter);
+            }
+
             if (!seen.Add(file.Key))
                 throw new ArgumentException($"'{file.Key}' appears twice in one append.", parameter);
             bytes += file.Value.Length;
@@ -66,6 +77,18 @@ internal static class StorePaths
         return copy;
     }
 
+    // Change files sit exactly one shard folder deep, changes/<xx>/<name> with xx two lowercase hex
+    // characters (Spec 083 §5.4), so no append can turn an existing file into a folder or the reverse.
+    private static void RequireChangeShape(string path, string parameter)
+    {
+        string[] segments = path[HistoryPaths.Changes.Length..].Split('/');
+        bool shard = segments.Length == 2
+            && segments[0].Length == 2
+            && segments[0].All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
+        if (!shard)
+            throw new ArgumentException($"'{path}' is not changes/<xx>/<name>, xx two lowercase hex characters.", parameter);
+    }
+
     /// <summary>Checks compaction changes (Spec 006 §11) and copies them.</summary>
     public static KeyValuePair<string, ReadOnlyMemory<byte>?>[] CheckCompaction(
         IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> changes, string parameter)
@@ -74,7 +97,8 @@ internal static class StorePaths
         KeyValuePair<string, ReadOnlyMemory<byte>?>[] copy = [.. changes];
         foreach (KeyValuePair<string, ReadOnlyMemory<byte>?> change in copy)
         {
-            if (change.Value is null && IsUnder(change.Key, HistoryPaths.Runs))
+            // A compaction deletes the run files retention prunes and the change files it folds (Spec 083 §5.4).
+            if (change.Value is null && (IsUnder(change.Key, HistoryPaths.Runs) || IsUnder(change.Key, HistoryPaths.Changes)))
                 continue;
 
             RequireUnder(change.Key, Stats, parameter);

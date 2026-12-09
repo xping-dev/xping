@@ -1,0 +1,6 @@
+{"schemaVersion":"1.0","kind":"run","producer":{"name":"xping","version":"0.3.0"},"run":{"provider":"gitHub","runId":"00004","jobAttempt":"1","commitSha":"1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d","startedAt":"2026-07-11T10:00:00.000Z","recordedAt":"2026-07-11T10:05:00.000Z"},"environment":{"key":"linux-x64/test","keySource":"override"},"aliases":[
+{"from":"fqn:Acme.Shop.Tests.CartTests.AddsItem","to":"fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93"}
+],"tests":[
+{"key":"fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93","outcome":"pass","durationMs":10},
+{"key":"fqn:Acme.Shop.Tests.CartTests.RemovesItem","outcome":"pass","durationMs":10}
+]}

@@ -22,6 +22,7 @@ public sealed class CompactionPlan
         IReadOnlyList<string> foldedRuns,
         IReadOnlyList<string> deletedRuns,
         IReadOnlyList<string> droppedRuns,
+        IReadOnlyList<string> foldedChanges,
         IReadOnlyList<Diagnostic> diagnostics)
     {
         Refusal = refusal;
@@ -30,6 +31,7 @@ public sealed class CompactionPlan
         FoldedRuns = foldedRuns;
         DeletedRuns = deletedRuns;
         DroppedRuns = droppedRuns;
+        FoldedChanges = foldedChanges;
         Diagnostics = diagnostics;
     }
 
@@ -63,6 +65,12 @@ public sealed class CompactionPlan
     public IReadOnlyList<string> DroppedRuns { get; }
 
     /// <summary>
+    /// The change files folded into <c>state.changeTotals</c> and deleted (Spec 083 §5.4): those
+    /// recorded before the retention cutoff. Ordinal.
+    /// </summary>
+    public IReadOnlyList<string> FoldedChanges { get; }
+
+    /// <summary>
     /// Why the plan is refused (<c>XPD013</c>, <c>XPD014</c>), or the invalid run files left as they
     /// are (<c>XPD013</c>, §7.6 step 3).
     /// </summary>
@@ -94,6 +102,8 @@ public sealed class CompactionPlan
 
         foreach (string run in DeletedRuns)
             changes[run] = null;
+        foreach (string change in FoldedChanges)
+            changes[change] = null;
 
         // The fold markers follow state.folded (§6.4): one for each run folded and kept, none for a run
         // retention deletes. A run folded and pruned in this compaction (backfill of old jobs) never

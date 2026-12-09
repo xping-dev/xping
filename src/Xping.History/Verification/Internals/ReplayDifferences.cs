@@ -63,6 +63,10 @@ internal sealed class ReplayDifferences(ParsedBlobs blobs, string sha, int windo
             return $"producer {stored.Producer.Name} {stored.Producer.Version}, replay {replay.Producer.Name} {replay.Producer.Version}";
         if (stored.PrunedBefore != replay.PrunedBefore)
             return $"prunedBefore {Time(stored.PrunedBefore)}, replay {Time(replay.PrunedBefore)}";
+        if (stored.PrunedRuns != replay.PrunedRuns)
+            return string.Create(CultureInfo.InvariantCulture, $"prunedRuns {stored.PrunedRuns}, replay {replay.PrunedRuns}");
+        if (Totals(stored.ChangeTotals) != Totals(replay.ChangeTotals))
+            return $"changeTotals {Totals(stored.ChangeTotals)}, replay {Totals(replay.ChangeTotals)}";
         if (!stored.Folded.SequenceEqual(replay.Folded))
             return List("folded", stored.Folded.Select(f => f.Path).ToList(), replay.Folded.Select(f => f.Path).ToList(), "runs");
         if (!stored.Aliases.SequenceEqual(replay.Aliases))
@@ -76,6 +80,13 @@ internal sealed class ReplayDifferences(ParsedBlobs blobs, string sha, int windo
 
         return "differs from the replay";
     }
+
+    private static string Totals(ChangeTotals? totals) =>
+        totals is null
+            ? "none"
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{totals.Analyzed} analyzed, {totals.WithFindings} with findings, {Time(totals.FirstRecordedAt)} to {Time(totals.LastRecordedAt)}{string.Concat(totals.Findings.OrderBy(f => f.RuleId, StringComparer.Ordinal).Select(f => string.Create(CultureInfo.InvariantCulture, $", {f.RuleId} {f.Count}/{f.Suppressed}")))}");
 
     private static string List(string name, List<string> stored, List<string> replay, string unit)
     {

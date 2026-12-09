@@ -3,7 +3,7 @@
   "$id": "urn:xping:schema:history:v1",
   "x-xping-version": "1.0",
   "title": "Xping execution history",
-  "description": "One file on the history branch (default xping-history) in the customer's repository (Spec 006): meta.json, runs/<commitSha>-<runId>-<jobAttempt>-<hash>.json (one immutable file per default-branch job), stats/state.json (compaction state) and stats/tests/<xx>.json (stats shards). Plain UTF-8 JSON, not gzip. History holds no text a test or a machine produced: keys, numbers and signatures only. Objects are open: readers ignore unknown properties and read an unknown optional enum value as absent; an unknown value in a required enum makes the file invalid. Writers emit the canonical form of Spec 006 §2 and never write null outside window samples.",
+  "description": "One file on the history branch (default xping-history) in the customer's repository (Spec 006): meta.json, runs/<commitSha>-<runId>-<jobAttempt>-<hash>.json (one immutable file per default-branch job), stats/state.json (compaction state), stats/tests/<xx>.json (stats shards) and changes/<xx>/<commitSha>.json (the findings counts of one default-branch commit, Spec 083). Plain UTF-8 JSON, not gzip. History holds no text a test or a machine produced: keys, numbers and signatures only. Objects are open: readers ignore unknown properties and read an unknown optional enum value as absent; an unknown value in a required enum makes the file invalid. Writers emit the canonical form of Spec 006 §2 and never write null outside window samples.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -21,7 +21,8 @@
         "meta",
         "run",
         "state",
-        "shard"
+        "shard",
+        "change"
       ],
       "description": "Which file this is. Written second."
     }
@@ -73,6 +74,18 @@
       },
       "then": {
         "$ref": "#/$defs/shard"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "change"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/change"
       }
     }
   ],
@@ -546,6 +559,7 @@
         "compactedAt",
         "window",
         "retainDays",
+        "prunedRuns",
         "folded",
         "aliases"
       ],
@@ -574,6 +588,11 @@
           "$ref": "#/$defs/timestamp",
           "description": "The latest retention cutoff that deleted a file. Absent until retention first deletes one."
         },
+        "prunedRuns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many folded run files retention has deleted over the history's life (Spec 083 §6). 0 until retention first deletes one."
+        },
         "folded": {
           "type": "array",
           "items": {
@@ -587,8 +606,118 @@
             "$ref": "#/$defs/aliasRecord"
           },
           "description": "Every alias whose first-seen run has been folded, sorted by from, then to. May be empty."
+        },
+        "changeTotals": {
+          "$ref": "#/$defs/changeTotals"
         }
       }
+    },
+    "changeTotals": {
+      "type": "object",
+      "description": "The change files compact has folded and deleted (Spec 083 §6). Absent until the first is folded. Also checked in code: withFindings <= analyzed; firstRecordedAt <= lastRecordedAt; each ruleId once, each item with a count or suppressed above 0.",
+      "required": [
+        "analyzed",
+        "withFindings",
+        "firstRecordedAt",
+        "lastRecordedAt",
+        "findings"
+      ],
+      "properties": {
+        "analyzed": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Change files folded."
+        },
+        "withFindings": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Folded change files with an item whose count > 0."
+        },
+        "firstRecordedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "lastRecordedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/changeFinding"
+          },
+          "description": "Summed per ruleId over the folded files, sorted by ruleId, each once. May be empty."
+        }
+      }
+    },
+    "change": {
+      "type": "object",
+      "description": "changes/<xx>/<commitSha>.json, xx the SHA's first two characters: the findings counts of one default-branch commit's first-parent change, written once by record (Spec 083 §5.3). Never edited; compact folds it into state.changeTotals and deletes it after retainDays. Rule IDs and counts only. Also checked in code: the path names commitSha; each ruleId once, each item with a count or suppressed above 0.",
+      "required": [
+        "schemaVersion",
+        "kind",
+        "producer",
+        "commitSha",
+        "parentSha",
+        "recordedAt",
+        "findings"
+      ],
+      "properties": {
+        "schemaVersion": true,
+        "kind": {
+          "const": "change"
+        },
+        "producer": {
+          "$ref": "#/$defs/producer"
+        },
+        "commitSha": {
+          "$ref": "#/$defs/commitSha",
+          "description": "H, the commit record ran on."
+        },
+        "parentSha": {
+          "$ref": "#/$defs/commitSha",
+          "description": "P, H's first parent."
+        },
+        "recordedAt": {
+          "$ref": "#/$defs/timestamp",
+          "description": "When record wrote the file. Information only."
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/changeFinding"
+          },
+          "description": "One item per rule with a finding or a suppressed finding, sorted by ruleId, each once. Empty: analyzed, nothing found."
+        }
+      }
+    },
+    "changeFinding": {
+      "type": "object",
+      "description": "One rule's counts. Also checked in code: at least one of them is above 0.",
+      "required": [
+        "ruleId",
+        "count",
+        "suppressed"
+      ],
+      "properties": {
+        "ruleId": {
+          "type": "string",
+          "pattern": "^XP[0-9]{3}$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Resolved findings, any level."
+        },
+        "suppressed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Suppressed findings."
+        }
+      }
+    },
+    "commitSha": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+      "description": "A commit SHA: 40 or 64 lowercase hex characters."
     },
     "foldedRun": {
       "type": "object",

@@ -18,6 +18,7 @@ internal sealed class ParsedBlobs(IHistoryLog log, CancellationToken cancellatio
 {
     private readonly Dictionary<string, object> _parsed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, bool> _runValid = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Path, string Blob), bool> _changeValid = [];
     private readonly Dictionary<string, string?> _stateVersions = new(StringComparer.Ordinal);
 
     public async Task<HistoryRead<HistoryMeta>> MetaAsync(string blob) =>
@@ -48,18 +49,41 @@ internal sealed class ParsedBlobs(IHistoryLog log, CancellationToken cancellatio
         return reads;
     }
 
+    /// <summary>Change files (Spec 083 §5.3); the reader checks each is at the path its commit names.</summary>
+    public async Task<Dictionary<string, HistoryRead<ChangeFile>>> ChangesAsync(IReadOnlyList<(string Path, string Blob)> files)
+    {
+        Dictionary<string, HistoryRead<ChangeFile>> reads =
+            await ReadAsync(files, HistoryJson.ReadChange, keyByPath: true).ConfigureAwait(false);
+        foreach ((string path, string blob) in files)
+            _changeValid[(path, blob)] = reads[path].IsValid;
+        return reads;
+    }
+
     /// <summary>Whether a file under <c>runs/</c> or <c>changes/</c> is valid; misnamed files are not.</summary>
     public async Task<IReadOnlySet<string>> ValidAsync(IReadOnlyList<(string Path, string Blob)> files)
     {
         var valid = new HashSet<string>(StringComparer.Ordinal);
-        List<(string Path, string Blob)> unknown = [];
+        List<(string Path, string Blob)> unknownRuns = [];
+        List<(string Path, string Blob)> unknownChanges = [];
         foreach ((string path, string blob) in files)
         {
-            // TODO(spec 083): read change files with Spec 083's reader; until it exists every one is valid.
             if (path.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))
-                valid.Add(path);
+            {
+                // A change file's validity depends on its path too: the same blob may sit at another one.
+                if (_changeValid.TryGetValue((path, blob), out bool known))
+                {
+                    if (known)
+                        valid.Add(path);
+                }
+                else
+                {
+                    unknownChanges.Add((path, blob));
+                }
+            }
             else if (!HistoryFiles.IsRun(path))
+            {
                 continue;
+            }
             else if (_runValid.TryGetValue(blob, out bool known))
             {
                 if (known)
@@ -67,13 +91,19 @@ internal sealed class ParsedBlobs(IHistoryLog log, CancellationToken cancellatio
             }
             else
             {
-                unknown.Add((path, blob));
+                unknownRuns.Add((path, blob));
             }
         }
 
-        if (unknown.Count > 0)
+        if (unknownRuns.Count > 0)
         {
-            Dictionary<string, HistoryRead<RunFile>> reads = await RunsAsync(unknown).ConfigureAwait(false);
+            Dictionary<string, HistoryRead<RunFile>> reads = await RunsAsync(unknownRuns).ConfigureAwait(false);
+            valid.UnionWith(reads.Where(r => r.Value.IsValid).Select(r => r.Key));
+        }
+
+        if (unknownChanges.Count > 0)
+        {
+            Dictionary<string, HistoryRead<ChangeFile>> reads = await ChangesAsync(unknownChanges).ConfigureAwait(false);
             valid.UnionWith(reads.Where(r => r.Value.IsValid).Select(r => r.Key));
         }
 
@@ -87,8 +117,8 @@ internal sealed class ParsedBlobs(IHistoryLog log, CancellationToken cancellatio
     /// <summary>Drops every parsed file whose blob is not in <paramref name="keep"/>.</summary>
     public void Retain(IReadOnlySet<string> keep)
     {
-        foreach (string blob in _parsed.Keys.Where(b => !keep.Contains(b)).ToList())
-            _parsed.Remove(blob);
+        foreach (string key in _parsed.Keys.Where(k => !keep.Contains(k[(k.IndexOf('\0', StringComparison.Ordinal) + 1)..])).ToList())
+            _parsed.Remove(key);
     }
 
     /// <summary>A parsed file, if it is cached.</summary>
@@ -115,23 +145,30 @@ internal sealed class ParsedBlobs(IHistoryLog log, CancellationToken cancellatio
         }
     }
 
+    // A change file's read depends on its path (Spec 083 §5.3), so it is cached by path and blob.
+    private static string CacheKey(string path, string blob, bool keyByPath) => keyByPath ? path + "\0" + blob : blob;
+
     private async Task<Dictionary<string, HistoryRead<T>>> ReadAsync<T>(
-        IReadOnlyList<(string Path, string Blob)> files, Func<ReadOnlyMemory<byte>, string, HistoryRead<T>> parse)
+        IReadOnlyList<(string Path, string Blob)> files, Func<ReadOnlyMemory<byte>, string, HistoryRead<T>> parse, bool keyByPath = false)
         where T : class
     {
         var reads = new Dictionary<string, HistoryRead<T>>(StringComparer.Ordinal);
-        List<string> missing = [.. files.Where(f => Cached<T>(f.Blob) is null).Select(f => f.Blob).Distinct(StringComparer.Ordinal)];
+        List<string> missing =
+        [
+            .. files.Where(f => Cached<T>(CacheKey(f.Path, f.Blob, keyByPath)) is null).Select(f => f.Blob).Distinct(StringComparer.Ordinal),
+        ];
         IReadOnlyDictionary<string, ReadOnlyMemory<byte>> blobs = missing.Count > 0
             ? await BlobsAsync(missing).ConfigureAwait(false)
             : new Dictionary<string, ReadOnlyMemory<byte>>();
 
         foreach ((string path, string blob) in files)
         {
-            HistoryRead<T>? read = Cached<T>(blob);
+            string key = CacheKey(path, blob, keyByPath);
+            HistoryRead<T>? read = Cached<T>(key);
             if (read is null)
             {
                 read = parse(blobs[blob], path);
-                _parsed[blob] = read;
+                _parsed[key] = read;
 
                 // A state's version decides how its compaction's replay is compared (Spec 084 §4.3 step 4).
                 if (read is HistoryRead<StatsState> { IsValid: true })
