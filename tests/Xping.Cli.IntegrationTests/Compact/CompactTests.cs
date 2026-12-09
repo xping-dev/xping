@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text;
+using Microsoft.Extensions.Time.Testing;
 using Xping.Cli.Compact;
 using Xping.Cli.IntegrationTests.Check;
 using Xping.Core;
@@ -578,7 +579,8 @@ public sealed class CompactTests : IDisposable
     [Fact(Explicit = true)]
     public async Task RegenerateCompactFixture()
     {
-        await AppendAsync([.. FixtureRuns(0, 34)]);
+        // A fixed clock for the branch's first write, so meta.json's createdAt doesn't change on every regeneration.
+        await _history.AppendAsync(FixtureRuns(0, 34), Ct, new FakeTimeProvider(Day0));
         await FoldAsync(_history, Day0.AddDays(100), retainDays: 90, Ct);
         await AppendAsync([.. FixtureRuns(34, 40), LateRun(), Run(501, Linux, Now.AddHours(-2), FixtureTests(501))]);
         Write(Path.Combine(Fixture, "before"), TipTree(_history));
