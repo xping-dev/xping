@@ -113,7 +113,6 @@ public sealed class XpingAppTests
     }
 
     [Theory]
-    [InlineData("compact", "--retain-days", "90")]
     [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
     [InlineData("init", "--provider", "azure-devops", "--dry-run")]
     [InlineData("skills", "install", "--path", ".claude/skills")]

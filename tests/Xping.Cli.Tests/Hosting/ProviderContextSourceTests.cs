@@ -96,11 +96,9 @@ public sealed class ProviderContextSourceTests
     }
 
     [Theory]
-    [InlineData("compact", "github")]
     [InlineData("backfill", "gitlab")]
     [InlineData("backfill", "azure-devops")]
-    [InlineData("compact", "none")]
-    [InlineData("compact", "auto")]
+    [InlineData("backfill", "auto")]
     [InlineData("backfill", "github")]
     [InlineData("backfill", "none")]
     public void ProviderAcceptsItsFiveValues(string command, string provider)

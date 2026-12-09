@@ -47,9 +47,8 @@ public sealed class ConfigWiringTests : IDisposable
         Assert.Contains(".xping.yml:3:1: unknown key 'polcy' at the root; did you mean 'policy'?", error, StringComparison.Ordinal);
     }
 
-    // record refuses outside CI before it reads config (Spec 040 §4.2).
+    // record and compact refuse outside CI before they read config (Spec 040 §4.2, Spec 041 §4.2).
     [Theory]
-    [InlineData("compact")]
     [InlineData("backfill")]
     public async Task AnInvalidConfigExitsWithInputError(string command)
     {
@@ -84,10 +83,12 @@ public sealed class ConfigWiringTests : IDisposable
     {
         await InitRepoAsync();
 
-        var (exitCode, _, _) = await XpingProcess.RunAsync(
-            _repo.Path, "compact", "--history-ref", "team/xping-history", "--retain-days", "30");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(
+            _repo.Path, "compact", "--history-ref", "team/xping-history", "--retain-days", "30", "--provider", "none");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        // Parsed, then refused outside CI (Spec 041 §11.2).
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("compact runs only in CI: --provider none turns CI off.", error, StringComparison.Ordinal);
     }
 
     [Fact]

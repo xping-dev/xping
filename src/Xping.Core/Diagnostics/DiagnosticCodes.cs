@@ -304,12 +304,13 @@ public static class DiagnosticCodes
     public const string LocalHistoryMissing = "XPD055";
 
     /// <summary>
-    /// <c>record</c> can't write history from this run (Spec 040 §5): no CI context, not a
-    /// default-branch run, no writer credential, no history remote, a projection refused, a newer or
-    /// invalid history, or a setup failure from the store (rejected credential, protected ref, a
-    /// branch that isn't history). Exit 2.
+    /// <c>record</c> or <c>compact</c> can't write history from this run (Spec 040 §5, Spec 041 §5): no
+    /// CI context, not a default-branch run, no writer credential, no history remote, a projection
+    /// refused, a newer, missing or damaged history, a file over 64 MiB, or a setup failure from the
+    /// store (rejected credential, protected ref, a branch that isn't history). The message names the
+    /// command. Exit 2.
     /// </summary>
-    public const string RecordRefused = "XPD056";
+    public const string HistoryWriteRefused = "XPD056";
 
     /// <summary>
     /// A run file's path is already in history; nothing was written for it (Spec 040 §4.8). Names the
@@ -324,9 +325,10 @@ public static class DiagnosticCodes
     public const string NothingRecorded = "XPD058";
 
     /// <summary>
-    /// The history store gave up on a transient failure (Spec 040 §6.2): unreachable, timed out, or
-    /// every push lost the race. This run, or the files of the failed call, is not in history. The
-    /// exit code doesn't change.
+    /// The history store gave up on a transient failure (Spec 040 §6.2, Spec 041 §6.3): unreachable,
+    /// timed out, or every push lost the race. For <c>record</c>, this run, or the files of the failed
+    /// call, is not in history; for <c>compact</c>, the compaction is not written and the next one
+    /// retries. The exit code doesn't change.
     /// </summary>
     public const string HistoryNotWritten = "XPD059";
 
@@ -383,7 +385,7 @@ public static class DiagnosticCodes
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
-            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused or HistoryNotVerified or HistoryMismatch
+            or ProviderAmbiguous or DiffBaseNotFound or HistoryWriteRefused or HistoryNotVerified or HistoryMismatch
             or HistoryNotRepaired => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable

@@ -69,6 +69,16 @@ These are warnings and never change the code: nothing to record (XPD058), a run 
 
 Precedence: `130` (cancelled) > `64` (the command line) > `70` > `2` > `0`.
 
+## `xping compact`
+
+`compact` never exits 1: it has no findings. It may run where `record` may: a push, scheduled or manual run on the default branch with `XPING_HISTORY_TOKEN`, `--dry-run` included.
+
+- `0`: the compaction was committed; there was nothing to compact; there is no history yet; another compaction landed first; a dry run; or a transient store failure in the snapshot fetch, the plan's reads or the push (XPD059: the next `compact` retries).
+- `4`: the history failed verification, or the branch was deleted while `compact` ran (XPD061): nothing is written until the history is repaired. The same code as `xping history verify`.
+- `2`: the run may not write history (XPD056): no CI provider or `--provider none`, not a default-branch run, the default branch unknown, `XPING_HISTORY_TOKEN` not set, no history remote, the writer credential rejected, a push refused by a server rule, or a branch that isn't Xping history; a history or a file written by a newer Xping (XPD014, XPD056); a damaged history the plan refuses, or a stats file over 64 MiB (XPD056); the full fetch for verification failed (XPD061); several CI providers detected with `--provider auto` (XPD019); `.xping.yml` in `HEAD` invalid (XPD009) or of another major `schemaVersion` (XPD003); not in a git repository (XPD017); `history.ref` the default or the current branch (XPD043).
+
+Precedence: `130` (cancelled) > `64` (the command line) > `70` > `4` > `2` > `0`.
+
 ## `xping history verify`
 
 `history verify` never exits 1: it has no findings. It writes nothing, so it may run on any CI job that can read the history branch, pull requests included.

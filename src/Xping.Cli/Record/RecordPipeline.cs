@@ -135,9 +135,10 @@ internal sealed partial class RecordPipeline
         RaiseAll(resolution.Diagnostics);
         if (resolution.IsAmbiguous)
             return ExitCodes.InputError;
+        bool providerNone = options.Provider == ProviderChoice.None;
         if (resolution.Context is not { } read)
         {
-            Raise(RecordRefusals.NoContext(options.Provider == ProviderChoice.None));
+            Raise(WriteGate.Check(null, providerNone, RecordRefusals.Command)!);
             return ExitCodes.InputError;
         }
 
@@ -148,9 +149,9 @@ internal sealed partial class RecordPipeline
         RaiseAll(lookups);
 
         // §4.2: before the config, so a PR job that runs record by mistake stops on the first line.
-        if (context.Capabilities.HistoryWrite is { IsAvailable: false, Reason: var reason })
+        if (WriteGate.Check(context, providerNone, RecordRefusals.Command) is { } refused)
         {
-            Raise(RecordRefusals.For(reason, context));
+            Raise(refused);
             return ExitCodes.InputError;
         }
 
@@ -357,7 +358,7 @@ internal sealed partial class RecordPipeline
                 // The gate and the guard already passed: anything but a missing remote is a bug.
                 if (refusal.Kind != HistoryRefusalKind.NoRemote)
                     throw new InvalidOperationException($"The history store was refused after the gate: {refusal.Message}");
-                Raise(RecordRefusals.NoRemote(refusal.Message));
+                Raise(WriteRefusals.NoRemote(refusal.Message));
                 return ExitCodes.InputError;
             }
 
@@ -393,7 +394,7 @@ internal sealed partial class RecordPipeline
         catch (HistoryStoreException ex)
         {
             // §4.6: the tip fetch uses the writer credential, so a bad token fails here first.
-            if (RecordRefusals.For(ex, historyRef, looksLikeHistory) is { } setupFailure)
+            if (WriteRefusals.For(ex, historyRef, RecordRefusals.Command, looksLikeHistory) is { } setupFailure)
             {
                 Raise(setupFailure);
                 return ExitCodes.InputError;
@@ -428,14 +429,14 @@ internal sealed partial class RecordPipeline
             if (meta.Status == HistoryReadStatus.NewerMajor)
             {
                 Raise(meta.Diagnostic!);
-                Raise(RecordRefusals.NewerHistory(historyRef));
+                Raise(WriteRefusals.NewerHistory(historyRef, RecordRefusals.Command));
                 return null;
             }
 
             if (meta.Status == HistoryReadStatus.Invalid)
             {
                 Raise(meta.Diagnostic!);
-                Raise(RecordRefusals.InvalidMeta(historyRef));
+                Raise(WriteRefusals.InvalidMeta(historyRef, RecordRefusals.Command));
                 return null;
             }
         }
@@ -448,7 +449,7 @@ internal sealed partial class RecordPipeline
         {
             case HistoryReadStatus.NewerMajor:
                 Raise(state.Diagnostic!);
-                Raise(RecordRefusals.NewerHistory(historyRef));
+                Raise(WriteRefusals.NewerHistory(historyRef, RecordRefusals.Command));
                 return null;
             case HistoryReadStatus.Invalid:
                 // Spec 006 §8.1: the run file then lists every alias, which is harmless.
@@ -524,7 +525,7 @@ internal sealed partial class RecordPipeline
             }
             catch (HistoryStoreException ex)
             {
-                if (RecordRefusals.For(ex, historyRef, looksLikeHistory) is { } setupFailure)
+                if (WriteRefusals.For(ex, historyRef, RecordRefusals.Command, looksLikeHistory) is { } setupFailure)
                 {
                     Raise(setupFailure);
                     return true;

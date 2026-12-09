@@ -106,7 +106,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal(
             "History is written only from default-branch runs; this is a pullRequest run.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
         Assert.Equal(0, history.Opens);
         Assert.Empty(run.Output);
     }
@@ -119,7 +119,7 @@ public sealed class RecordTests : IDisposable
         RecordRun run = await RecordAsync(context: null);
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
-        Assert.Equal("record runs only in CI: no CI provider detected.", run.Single(DiagnosticCodes.RecordRefused).Message);
+        Assert.Equal("record runs only in CI: no CI provider detected.", run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
         Assert.Contains("record runs only in CI", run.Error, StringComparison.Ordinal);
     }
 
@@ -129,7 +129,7 @@ public sealed class RecordTests : IDisposable
         RecordRun run = await RecordAsync(Push(_head), Results with { Provider = ProviderChoice.None });
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
-        Assert.Equal("record runs only in CI: --provider none turns CI off.", run.Single(DiagnosticCodes.RecordRefused).Message);
+        Assert.Equal("record runs only in CI: --provider none turns CI off.", run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal(
             "History is written only from the default branch `main`; this run is on `release`.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class RecordTests : IDisposable
             secrets: new ProviderSecrets(new VcsCredential(JobToken), new VcsCredential(token), new VcsCredential(JobToken), []));
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
-        Assert.DoesNotContain(token, run.Single(DiagnosticCodes.RecordRefused).Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(token, run.Single(DiagnosticCodes.HistoryWriteRefused).Message, StringComparison.Ordinal);
         Assert.DoesNotContain(token, run.Error, StringComparison.Ordinal);
     }
 
@@ -166,7 +166,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal(
             "History is written only from default-branch runs; this is a other run.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public sealed class RecordTests : IDisposable
         RecordRun run = await RecordAsync(Push(_head) with { DefaultBranch = null });
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
-        string message = run.Single(DiagnosticCodes.RecordRefused).Message;
+        string message = run.Single(DiagnosticCodes.HistoryWriteRefused).Message;
         Assert.StartsWith("The default branch is unknown, so record can't tell whether this run may write history.", message, StringComparison.Ordinal);
         Assert.Contains("GITHUB_TOKEN", message, StringComparison.Ordinal);
     }
@@ -194,7 +194,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal(
             "XPING_HISTORY_TOKEN is not set. record writes history only with the writer credential, never the job token.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
         Assert.Equal(0, history.Opens);
         Assert.Empty(_history.Paths());
     }
@@ -212,7 +212,7 @@ public sealed class RecordTests : IDisposable
         Assert.Contains(DiagnosticCodes.HistoryVersionUnsupported, run.Codes);
         Assert.Equal(
             "History on `xping-history` was written by a newer Xping; upgrade to record.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
         Assert.Equal([HistoryPaths.Meta], _history.Paths());
     }
 
@@ -228,7 +228,7 @@ public sealed class RecordTests : IDisposable
         Assert.Contains(DiagnosticCodes.HistoryFileInvalid, run.Codes);
         Assert.Equal(
             "History on `xping-history` has an invalid meta.json; record writes nothing into it.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal(
             "Run not recorded (`linux-x64/test`): no start time is known: no job or run start from the provider, and no result file has one.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
         Assert.Empty(_history.Paths());
     }
 
@@ -256,7 +256,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.StartsWith(
             "Branch `xping-history` exists and isn't Xping history (no meta.json); record never writes into it.",
-            run.Single(DiagnosticCodes.RecordRefused).Message,
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message,
             StringComparison.Ordinal);
         Assert.Equal(["README.md"], _history.Paths());
     }
@@ -274,7 +274,7 @@ public sealed class RecordTests : IDisposable
 
         // §4.2: the gate runs before the config read. §4.4: a PR job never makes the target branch's base.
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
-        Assert.Equal([DiagnosticCodes.RecordRefused], run.Codes);
+        Assert.Equal([DiagnosticCodes.HistoryWriteRefused], run.Codes);
         Assert.False(File.Exists(codeQuality));
         Assert.False(File.Exists(Path.Combine(_repo.Root, "base.sarif")));
     }
@@ -607,7 +607,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal(
             "The writer credential was rejected: scripted open failure.",
-            run.Single(DiagnosticCodes.RecordRefused).Message);
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
     }
 
     [Fact]
@@ -624,7 +624,7 @@ public sealed class RecordTests : IDisposable
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.StartsWith(
             "The server refused the push to `xping-history`: scripted append failure.",
-            run.Single(DiagnosticCodes.RecordRefused).Message,
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message,
             StringComparison.Ordinal);
     }
 
@@ -636,7 +636,7 @@ public sealed class RecordTests : IDisposable
         RecordRun run = await RecordAsync(Push(_head), history: new TestHistoryFactory(() => null));
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
-        Assert.Equal("History can't be written: the test has no store.", run.Single(DiagnosticCodes.RecordRefused).Message);
+        Assert.Equal("History can't be written: the test has no store.", run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
     }
 
     // ---- Results ----

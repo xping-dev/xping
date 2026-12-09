@@ -4,82 +4,21 @@
 using Xping.Cli.Record;
 using Xping.Core.Diagnostics;
 using Xping.Core.Rules.Inputs;
-using Xping.Core.Runs;
 using Xping.History.Git;
 using Xping.History.Model;
 using Xping.History.Projection;
-using Xping.Providers;
 using Xping.Session.Models.Environments;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.Tests.Record;
 
-/// <summary><c>record</c>'s refusals and its stdout line (Spec 040 §4.9, §5, §6).</summary>
+/// <summary>
+/// <c>record</c>'s own refusals, its XPD059 and its stdout line (Spec 040 §4.9, §6). The shared refusals
+/// are <c>WriteRefusalsTests</c>'.
+/// </summary>
 public sealed class RecordRefusalsTests
 {
-    private static ProviderContext Context(RunEvent runEvent, string? branch = "main", string? defaultBranch = "main") => new()
-    {
-        Provider = SessionCiProvider.GitHub,
-        Event = runEvent,
-        Branch = branch,
-        DefaultBranch = defaultBranch,
-    };
-
-    public static TheoryData<CapabilityReason, RunEvent, string?, string?, string> CapabilityRows => new()
-    {
-        { CapabilityReason.NotDefaultBranch, RunEvent.PullRequest, "feature", "main", "History is written only from default-branch runs; this is a pullRequest run." },
-        { CapabilityReason.NotDefaultBranch, RunEvent.MergeQueue, null, "main", "History is written only from default-branch runs; this is a mergeQueue run." },
-        { CapabilityReason.NotDefaultBranch, RunEvent.WorkflowRun, "main", "main", "History is written only from default-branch runs; this is a workflowRun run." },
-        { CapabilityReason.NotDefaultBranch, RunEvent.Push, "release", "main", "History is written only from the default branch `main`; this run is on `release`." },
-        { CapabilityReason.NotDefaultBranch, RunEvent.Scheduled, "a`b", "main", "History is written only from the default branch `main`; this run is on `a'b`." },
-        {
-            CapabilityReason.DefaultBranchUnknown, RunEvent.Push, "main", null,
-            "The default branch is unknown, so record can't tell whether this run may write history. Map GITHUB_TOKEN into the record step so the default branch can be looked up."
-        },
-        {
-            CapabilityReason.DefaultBranchUnknown, RunEvent.Push, null, "main",
-            "The default branch is unknown, so record can't tell whether this run may write history. The branch isn't known either: set GITHUB_REF_NAME (XPD020)."
-        },
-        { CapabilityReason.NoToken, RunEvent.Push, "main", "main", "XPING_HISTORY_TOKEN is not set. record writes history only with the writer credential, never the job token." },
-        { CapabilityReason.UnsupportedRepository, RunEvent.Push, "main", "main", "History can't be written: the repository isn't hosted by the CI provider." },
-    };
-
-    [Theory]
-    [MemberData(nameof(CapabilityRows))]
-    public void EachCapabilityReasonHasItsMessage(CapabilityReason reason, RunEvent runEvent, string? branch, string? defaultBranch, string message)
-    {
-        Diagnostic refused = RecordRefusals.For(reason, Context(runEvent, branch, defaultBranch));
-
-        Assert.Equal(DiagnosticCodes.RecordRefused, refused.Code);
-        Assert.Equal(DiagnosticSeverity.Error, refused.Severity);
-        Assert.Equal(message, refused.Message);
-    }
-
-    [Fact]
-    public void AzureDevOpsHintsAtItsAccessToken()
-    {
-        ProviderContext context = Context(RunEvent.Push, defaultBranch: null) with { Provider = SessionCiProvider.AzureDevOps };
-
-        Assert.EndsWith(
-            "Map SYSTEM_ACCESSTOKEN into the record step so the default branch can be looked up.",
-            RecordRefusals.For(CapabilityReason.DefaultBranchUnknown, context).Message,
-            StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(SessionCiProvider.GitLab, "CI_COMMIT_BRANCH")]
-    [InlineData(SessionCiProvider.AzureDevOps, "BUILD_SOURCEBRANCH")]
-    public void AnUnknownBranchNamesTheProvidersVariable(SessionCiProvider provider, string variable)
-    {
-        ProviderContext context = Context(RunEvent.Push, branch: null) with { Provider = provider };
-
-        Assert.Contains(
-            $"The branch isn't known either: set {variable} (XPD020).",
-            RecordRefusals.For(CapabilityReason.DefaultBranchUnknown, context).Message,
-            StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData(RunProjectionRefusal.NoRunId, "Run not recorded (`linux-x64/test`): the provider's run id is unknown.")]
     [InlineData(RunProjectionRefusal.InvalidCommitSha, "Run not recorded (`linux-x64/test`): the commit SHA is missing or not a full SHA.")]
@@ -91,28 +30,8 @@ public sealed class RecordRefusalsTests
     {
         Diagnostic refused = RecordRefusals.For(refusal, "linux-x64/test");
 
-        Assert.Equal(DiagnosticCodes.RecordRefused, refused.Code);
+        Assert.Equal(DiagnosticCodes.HistoryWriteRefused, refused.Code);
         Assert.Equal(message, refused.Message);
-    }
-
-    [Theory]
-    [InlineData(HistoryStoreFailure.AuthenticationFailed, true)]
-    [InlineData(HistoryStoreFailure.RefProtected, true)]
-    [InlineData(HistoryStoreFailure.NotHistory, true)]
-    [InlineData(HistoryStoreFailure.Unreachable, false)]
-    [InlineData(HistoryStoreFailure.Timeout, false)]
-    [InlineData(HistoryStoreFailure.PushRetriesExhausted, false)]
-    [InlineData(HistoryStoreFailure.Unreadable, false)]
-    public void StoreFailuresSplitIntoRefusalsAndWarnings(HistoryStoreFailure failure, bool refused)
-    {
-        Diagnostic? diagnostic = RecordRefusals.For(new HistoryStoreException(failure, "remote: denied"), "xping-history");
-
-        if (refused)
-            Assert.Equal(DiagnosticCodes.RecordRefused, diagnostic?.Code);
-        else
-            Assert.Null(diagnostic);
-
-        Assert.Equal(DiagnosticSeverity.Warning, RecordRefusals.NotWritten(failure).Severity);
     }
 
     [Theory]
@@ -120,21 +39,12 @@ public sealed class RecordRefusalsTests
     [InlineData(HistoryStoreFailure.Unreachable, "History not written: the remote was unreachable; this run is not in history.")]
     [InlineData(HistoryStoreFailure.PushRetriesExhausted, "History not written: 10 pushes lost the race; this run is not in history.")]
     [InlineData(HistoryStoreFailure.Unreadable, "History not written: the history couldn't be read; this run is not in history.")]
-    public void EachTransientFailureHasItsMessage(HistoryStoreFailure failure, string message) =>
-        Assert.Equal(message, RecordRefusals.NotWritten(failure).Message);
-
-    [Fact]
-    public void ANotHistoryRefusalHintsAtRepairOnlyWhenTheTipLooksLikeHistory()
+    public void EachTransientFailureHasItsMessage(HistoryStoreFailure failure, string message)
     {
-        HistoryStoreException notHistory = new(HistoryStoreFailure.NotHistory, "no meta.json");
+        Diagnostic diagnostic = RecordRefusals.NotWritten(failure);
 
-        Assert.Equal(
-            "Branch `xping-history` exists and isn't Xping history (no meta.json); record never writes into it.",
-            RecordRefusals.For(notHistory, "xping-history")!.Message);
-        Assert.EndsWith(
-            "If meta.json was deleted, `xping history verify` reports it and `xping history repair` restores it.",
-            RecordRefusals.For(notHistory, "xping-history", looksLikeHistory: true)!.Message,
-            StringComparison.Ordinal);
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(message, diagnostic.Message);
     }
 
     [Fact]
