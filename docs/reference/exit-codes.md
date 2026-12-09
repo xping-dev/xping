@@ -6,7 +6,7 @@
 |---|---|---|
 | 0 | `Success` | The command ran and nothing reached a `block` policy. |
 | 1 | `Blocked` | At least one finding reached a `block` policy in `.xping.yml`. |
-| 2 | `InputError` | An input (test results, history, configuration) is missing or unreadable, or an output can't be written. |
+| 2 | `InputError` | An input or the setup (test results, history, configuration, CI environment) is missing, unreadable or refused, or an output can't be written. |
 | 3 | `FingerprintCheckFailed` | `fingerprint add --check` found a test without a fingerprint or a fingerprint on more than one test. |
 | 64 | `UsageError` | The command line could not be parsed: unknown option, bad value, missing subcommand. |
 | 69 | `NotImplemented` | The command exists but is not implemented yet. |
@@ -49,3 +49,21 @@ The same precedence and the same verdict as in CI: `1` for a `block` finding, el
 - the `--format` output can't be written (XPD046).
 
 `64` also covers `--provider`, `--env` or `--no-comment` with `--local`, and `--agent` without `--local`. Results older than the changes (XPD054) and a missing local history branch (XPD055) never change the code.
+
+## `xping record`
+
+`record` never exits 1: it has no findings. Setup problems that won't fix themselves are exit 2, so the default branch goes red until someone fixes them. Exit 2 means one of these:
+
+- the run may not write history (XPD056): no CI provider or `--provider none`, not a push, scheduled or manual run on the default branch, the default branch unknown, `XPING_HISTORY_TOKEN` not set, no history remote;
+- a run file can't be written (XPD056): no run id, no full commit SHA, an empty job attempt, no start time, or over 64 MiB. The other environments are still recorded;
+- the history on `history.ref` was written by a newer Xping or has an invalid `meta.json` (XPD056);
+- the store refused the setup (XPD056): the writer credential was rejected, a server rule refused the push, or the branch exists and isn't Xping history;
+- `.xping.yml` in `HEAD` is invalid (XPD009) or of another major `schemaVersion` (XPD003);
+- the current directory is not in a git repository (XPD017);
+- several CI providers are detected with `--provider auto` (XPD019);
+- `history.ref` is the default or the current branch (XPD043);
+- a result file that matched or was named can't be read or imported.
+
+These are warnings and never change the code: nothing to record (XPD058), a run file already in history (XPD057), other jobs' results left out (XPD060), and a transient store failure, such as an unreachable remote, a timeout or 10 lost push races (XPD059). History is a sample: one lost run barely moves a baseline.
+
+Precedence: `130` (cancelled) > `64` (the command line) > `70` > `2` > `0`.

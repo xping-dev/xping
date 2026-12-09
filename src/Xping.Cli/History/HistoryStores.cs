@@ -113,12 +113,12 @@ internal sealed class HistoryStores(GitRunner git, TimeProvider time) : IHistory
         if (CheckRef(provider.Context, historyRef, repoRoot, cancellationToken) is { } refused)
             return HistoryStoreOpening.Refused(HistoryRefusalKind.RefRefused, refused);
 
+        // The message is Spec 026 §3.1's bare reason: the write command words its own refusal around it.
         HistoryRemoteResult remote = provider.Adapter.HistoryRemote(provider.Context, provider.Secrets);
         if (remote.Remote is null)
         {
-            Diagnostic unavailable = Unavailable(remote);
             return HistoryStoreOpening.Refused(
-                HistoryRefusalKind.WriteUnavailable, unavailable.Message, [unavailable], CapabilityReason.UnsupportedRepository);
+                HistoryRefusalKind.NoRemote, remote.UnavailableReason ?? "no history remote", [Unavailable(remote)]);
         }
 
         // The capability says the writer token is set; the writer alone fetches and pushes.
@@ -180,12 +180,15 @@ internal enum HistoryRefusalKind
     /// <summary>The command needs CI: a write, or <c>history verify</c> (exit 2 for verify).</summary>
     NotInCi,
 
-    /// <summary><c>history verify</c> in CI with no remote (XPD042 says why).</summary>
+    /// <summary>
+    /// No history remote (Spec 026 §3.1): <c>history verify</c> in CI (XPD042 says why), or a write,
+    /// whose refusal message is the bare reason.
+    /// </summary>
     NoRemote,
 
     /// <summary>
-    /// <see cref="ProviderCapabilities.HistoryWrite"/> is off, or there is no remote to write to: the
-    /// write commands (Specs 040, 041) map the reason to their message and exit code.
+    /// <see cref="ProviderCapabilities.HistoryWrite"/> is off: the write commands (Specs 040, 041) map
+    /// the reason to their message and exit code.
     /// </summary>
     WriteUnavailable,
 }

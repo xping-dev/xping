@@ -15,7 +15,10 @@ public static class ExitCodes
     /// <summary>At least one finding reached a <c>block</c> policy in <c>.xping.yml</c>.</summary>
     public const int Blocked = 1;
 
-    /// <summary>An input (test results, history, configuration) is missing or unreadable, or an output can't be written.</summary>
+    /// <summary>
+    /// An input or the setup (test results, history, configuration, CI environment) is missing,
+    /// unreadable or refused, or an output can't be written.
+    /// </summary>
     public const int InputError = 2;
 
     /// <summary><c>fingerprint add --check</c> found a test without a fingerprint or a fingerprint on more than one test.</summary>
