@@ -633,20 +633,22 @@ internal sealed partial class BackfillPipeline
                 pushStop = last.Diagnostic;
             }
 
-            bool denied = false;
+            // A refused token outranks a lost push: a rerun can't fix it, so it is
+            // reported and decides the exit code even when the final flush also failed.
+            bool denied = stop?.Failure == BackfillSourceFailure.Denied;
             string? stopCause = null;
             if (pushStop is not null)
             {
                 pipeline.Raise(pushStop);
                 stopCause = "XPD081";
             }
-            else if (stop is not null)
+
+            if (stop is not null && (pushStop is null || denied))
             {
-                denied = stop.Failure == BackfillSourceFailure.Denied;
                 pipeline.Raise(SourceStop(stop));
                 stopCause = denied ? "XPD079" : "XPD081";
             }
-            else if (maxRunsReached)
+            else if (pushStop is null && maxRunsReached)
             {
                 stopCause = $"--max-runs {options.MaxRuns!.Value.ToString(CultureInfo.InvariantCulture)} reached";
             }

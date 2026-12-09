@@ -864,6 +864,25 @@ public sealed class BackfillTests : IDisposable
         Assert.Equal("Backfill stopped (XPD081): 1 run added; run xping backfill again to continue.", run.Summary);
     }
 
+    [Fact]
+    public async Task ADeniedTokenStillExits2WhenTheFlushIsLost()
+    {
+        var history = new TestHistoryFactory(() => new ScriptedHistoryStore(_history.Store(writable: true))
+        {
+            AppendFailure = (1, HistoryStoreFailure.PushRetriesExhausted),
+        });
+        FakeBackfillSource source = new FakeBackfillSource().AddRuns(3);
+        source.ListJobsFailure = call => call == 3 ? new BackfillSourceException(BackfillSourceFailure.Denied, "HTTP 403.") : null;
+
+        BackfillRunResult run = await BackfillAsync(source, history: history);
+
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Assert.Empty(RunFiles());
+        Assert.Contains(DiagnosticCodes.BackfillStopped, run.Codes);
+        Assert.Contains(DiagnosticCodes.BackfillUnavailable, run.Codes);
+        Assert.StartsWith("Backfill stopped (XPD079)", run.Summary, StringComparison.Ordinal);
+    }
+
     // ---- The rest ----
 
     [Fact]

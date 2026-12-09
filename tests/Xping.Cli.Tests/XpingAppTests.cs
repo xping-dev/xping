@@ -177,6 +177,9 @@ public sealed class XpingAppTests
     [InlineData("")]
     [InlineData("yesterday")]
     [InlineData("11/01/2026x")]
+    [InlineData("1/2/2026")]
+    [InlineData("2026-01-02 10:00")]
+    [InlineData("2026-1-2")]
     public void ASinceThatIsntIso8601DoesntParse(string value) =>
         Assert.Null(Commands.BackfillCommand.ParseSince(value));
 

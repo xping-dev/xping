@@ -72,10 +72,20 @@ internal static class BackfillCommand
     /// <param name="value">The token.</param>
     /// <returns>The time; null when it doesn't parse.</returns>
     internal static DateTimeOffset? ParseSince(string value) =>
-        value.Length > 0
-        && char.IsAsciiDigit(value[0])
-        && DateTimeOffset.TryParse(
-            value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset parsed)
+        DateTimeOffset.TryParseExact(
+            value, IsoFormats, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset parsed)
             ? parsed
             : null;
+
+    // Exact forms only: a culture parse would read 1/2/2026 as a US date and skip the exit 64.
+    private static readonly string[] IsoFormats =
+    [
+        "yyyy-MM-dd",
+        "yyyy-MM-dd'T'HH:mm",
+        "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF",
+        "yyyy-MM-dd'T'HH:mmK",
+        "yyyy-MM-dd'T'HH:mm:ssK",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
+    ];
 }
