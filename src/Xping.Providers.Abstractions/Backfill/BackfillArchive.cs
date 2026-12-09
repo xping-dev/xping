@@ -113,6 +113,9 @@ public static class BackfillArchive
                 }
             }
 
+            if (await CountEntriesAsync(copy, limits.Entries, ct).ConfigureAwait(false) > limits.Entries)
+                return Refused(ArchiveRefusal.Limit, $"the archive has more than {limits.Entries} entries");
+
             copy.Position = 0;
             ZipArchive archive;
             try
@@ -145,7 +148,8 @@ public static class BackfillArchive
         if (entries.Count > limits.Entries)
             return Refused(ArchiveRefusal.Limit, $"the archive has more than {limits.Entries} entries");
 
-        // Case-insensitive: on macOS and Windows two names differing in case are one file.
+        // Case-insensitive and NFC-normalized: on macOS and Windows two names differing in case are
+        // one file, and APFS also takes a name's NFC and NFD forms for one.
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var filesByName = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<(ZipArchiveEntry Entry, string Path)>();
@@ -164,7 +168,7 @@ public static class BackfillArchive
                 return Refused(ArchiveRefusal.Corrupt, $"the entry '{Printable(raw)}' is not a regular file");
 
             string[] segments = name.Split('/', '\\');
-            string relative = string.Join('/', segments);
+            string relative = string.Join('/', segments).Normalize(NormalizationForm.FormC);
             if (!names.Add(relative))
                 return Refused(ArchiveRefusal.Corrupt, $"the entry '{Printable(raw)}' appears twice");
 
@@ -199,23 +203,39 @@ public static class BackfillArchive
             return Refused(ArchiveRefusal.Corrupt, "the archive has no files");
 
         foreach (string directory in directories)
-            Directory.CreateDirectory(directory);
+        {
+            if (!TryCreateDirectory(directory))
+                return Refused(ArchiveRefusal.Corrupt, $"the directory '{Printable(directory[root.Length..])}' can't be created beside another entry");
+        }
 
         byte[] buffer = new byte[BufferSize];
         long total = 0;
         foreach ((ZipArchiveEntry entry, string path) in files)
         {
             string printable = Printable(entry.FullName);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var crc = new Crc32();
             long written = 0;
+            FileStream output;
             try
             {
-                Stream input = await entry.OpenAsync(ct).ConfigureAwait(false);
-                await using (input.ConfigureAwait(false))
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+#pragma warning disable CA2000 // Disposed by the await using right after the catch; the analyzer loses it across the catch.
+                output = Create(path);
+#pragma warning restore CA2000
+            }
+            catch (IOException)
+            {
+                // A name the filesystem takes for one already written, by a folding the name checks
+                // don't know: the archive's fault, not the disk's.
+                return Refused(ArchiveRefusal.Corrupt, $"the entry '{printable}' can't be written beside another entry");
+            }
+
+            try
+            {
+                await using (output.ConfigureAwait(false))
                 {
-                    FileStream output = Create(path);
-                    await using (output.ConfigureAwait(false))
+                    Stream input = await entry.OpenAsync(ct).ConfigureAwait(false);
+                    await using (input.ConfigureAwait(false))
                     {
                         int read;
                         while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
@@ -269,12 +289,23 @@ public static class BackfillArchive
                     string path = Path.Combine(root, string.Create(CultureInfo.InvariantCulture, $"{prefix}-{members}.xml"));
                     var crc = new Crc32();
                     long written = 0;
-                    input.OneByteAtATime = true;
-                    var inflate = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
-                    await using (inflate.ConfigureAwait(false))
+                    FileStream output;
+                    try
                     {
-                        FileStream output = Create(path);
-                        await using (output.ConfigureAwait(false))
+#pragma warning disable CA2000 // Disposed by the await using right after the catch; the analyzer loses it across the catch.
+                        output = Create(path);
+#pragma warning restore CA2000
+                    }
+                    catch (IOException) when (!input.LimitExceeded)
+                    {
+                        return Refused(ArchiveRefusal.Corrupt, $"gzip member {members} can't be written: the directory already holds its file");
+                    }
+
+                    await using (output.ConfigureAwait(false))
+                    {
+                        input.OneByteAtATime = true;
+                        var inflate = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
+                        await using (inflate.ConfigureAwait(false))
                         {
                             int read;
                             while ((read = await inflate.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
@@ -381,10 +412,27 @@ public static class BackfillArchive
             return "is rooted";
         if (name.Length >= 2 && char.IsAsciiLetter(name[0]) && name[1] == ':')
             return "has a drive letter";
+
+        // On Windows ':' names an alternate data stream and a trailing dot or space is dropped, so
+        // 'a.xml:x' and 'a.xml.' are 'a.xml'; refused everywhere, so every OS reads an archive alike.
+        if (name.Contains(':', StringComparison.Ordinal))
+            return "has a ':' in its name";
         foreach (string segment in name.Split('/', '\\'))
         {
             if (segment is "" or "." or "..")
                 return "has an empty, '.' or '..' segment";
+            if (segment[^1] is '.' or ' ')
+                return "has a segment ending in a dot or a space";
+        }
+
+        // A lone surrogate has no normal form, so the duplicate check couldn't compare the name.
+        try
+        {
+            _ = name.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            return "has an invalid character in its name";
         }
 
         return null;
@@ -392,6 +440,84 @@ public static class BackfillArchive
 
     private static FileStream Create(string path) =>
         new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
+
+    private static bool TryCreateDirectory(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    // Counts the entries the zip reader would load, from the end-of-central-directory record (zip64's
+    // when present) and by walking the central directory's headers, stopping past the limit: the
+    // reader makes an object per entry before anything can count them. 0 when there is no record;
+    // the reader then finds the archive corrupt.
+    private static async Task<long> CountEntriesAsync(FileStream file, int limit, CancellationToken ct)
+    {
+        const int EndRecord = 22, Locator = 20, Zip64Record = 56, Header = 46;
+        long length = file.Length;
+        if (length < EndRecord)
+            return 0;
+        byte[] tail = new byte[(int)Math.Min(length, EndRecord + ushort.MaxValue)];
+        long tailAt = length - tail.Length;
+        file.Position = tailAt;
+        await file.ReadExactlyAsync(tail, ct).ConfigureAwait(false);
+
+        // The reader takes the record nearest the end, so this does too.
+        int end = tail.Length - EndRecord;
+        while (end >= 0 && BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end)) != 0x06054B50)
+            end--;
+        if (end < 0)
+            return 0;
+        long declared = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
+        ulong start = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
+
+        long endAt = tailAt + end;
+        byte[] block = new byte[Zip64Record];
+        if (endAt >= Locator)
+        {
+            file.Position = endAt - Locator;
+            await file.ReadExactlyAsync(block.AsMemory(0, Locator), ct).ConfigureAwait(false);
+            ulong zip64At = BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(8));
+            if (BinaryPrimitives.ReadUInt32LittleEndian(block) == 0x07064B50 && length >= Zip64Record && zip64At <= (ulong)(length - Zip64Record))
+            {
+                file.Position = (long)zip64At;
+                await file.ReadExactlyAsync(block, ct).ConfigureAwait(false);
+                if (BinaryPrimitives.ReadUInt32LittleEndian(block) == 0x06064B50)
+                {
+                    declared = (long)Math.Min(BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(32)), long.MaxValue);
+                    start = BinaryPrimitives.ReadUInt64LittleEndian(block.AsSpan(48));
+                }
+            }
+        }
+
+        if (declared > limit)
+            return declared;
+
+        // A record can understate what the reader then walks; count the headers themselves.
+        long counted = 0;
+        ulong at = start;
+        while (counted <= limit && length >= Header && at <= (ulong)(length - Header))
+        {
+            file.Position = (long)at;
+            await file.ReadExactlyAsync(block.AsMemory(0, Header), ct).ConfigureAwait(false);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(block) != 0x02014B50)
+                break;
+            counted++;
+            at += (ulong)Header
+                + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(28))
+                + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(30))
+                + BinaryPrimitives.ReadUInt16LittleEndian(block.AsSpan(32));
+        }
+
+        return Math.Max(declared, counted);
+    }
 
     private static string Root(string directory)
     {

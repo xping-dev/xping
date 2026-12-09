@@ -53,6 +53,10 @@ public sealed class BackfillArchiveTests : IDisposable
     [InlineData("duplicate")]
     [InlineData("duplicate-in-another-case")]
     [InlineData("file-as-directory")]
+    [InlineData("duplicate-in-another-normal-form")]
+    [InlineData("a.xml:stream")]
+    [InlineData("a.xml.")]
+    [InlineData("dir /a.xml")]
     public async Task AHostileEntryIsRefused(string entry)
     {
         byte[] zip = entry switch
@@ -60,6 +64,7 @@ public sealed class BackfillArchiveTests : IDisposable
             "symlink" => ZipWithModes(("ok.xml", "<a/>", 0), ("link", "/etc/passwd", UnixSymlink)),
             "duplicate" => Zip(("a.xml", "<a/>"), ("a.xml", "<b/>")),
             "duplicate-in-another-case" => Zip(("a.xml", "<a/>"), ("A.XML", "<b/>")),
+            "duplicate-in-another-normal-form" => Zip(("café.xml", "<a/>"), ("café.xml", "<b/>")),
             "file-as-directory" => Zip(("a", "x"), ("a/b.xml", "<a/>")),
             _ => Zip(("ok.xml", "<a/>"), (entry, "x")),
         };
@@ -120,6 +125,77 @@ public sealed class BackfillArchiveTests : IDisposable
 
         Assert.False(result.Extracted);
         Assert.Equal(ArchiveRefusal.Limit, result.Refusal);
+    }
+
+    [Fact]
+    public async Task EntriesAreCountedBeforeTheZipReaderLoadsThem()
+    {
+        // The end-of-central-directory record claims one entry; the directory lists four. The
+        // headers are counted, so the record's word doesn't let the reader load them all.
+        byte[] zip = Zip(("a", "1"), ("b", "2"), ("c", "3"), ("d", "4"));
+        int end = zip.Length - 22;
+        Assert.Equal(0x06054B50u, BinaryPrimitives.ReadUInt32LittleEndian(zip.AsSpan(end)));
+        BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 8), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(zip.AsSpan(end + 10), 1);
+
+        ArchiveExtraction result = await Extract(zip, Limits with { Entries = 3 });
+
+        Assert.Equal(ArchiveRefusal.Limit, result.Refusal);
+    }
+
+    [Fact]
+    public async Task AFileTheDirectoryAlreadyHoldsIsCorruptNotAnError()
+    {
+        // Stands in for two names the filesystem folds into one in a way the name checks don't know.
+        System.IO.Directory.CreateDirectory(Directory);
+        await File.WriteAllTextAsync(Path.Combine(Directory, "junit-1.xml"), "stale", TestContext.Current.CancellationToken);
+
+        ArchiveExtraction gzip = await ExtractGzip(Member("<a/>"));
+
+        Assert.Equal(ArchiveRefusal.Corrupt, gzip.Refusal);
+        Assert.Empty(System.IO.Directory.EnumerateFileSystemEntries(Directory));
+
+        await File.WriteAllTextAsync(Path.Combine(Directory, "a.xml"), "stale", TestContext.Current.CancellationToken);
+        ArchiveExtraction zip = await Extract(Zip(("a.xml", "<a/>")));
+
+        Assert.Equal(ArchiveRefusal.Corrupt, zip.Refusal);
+        Assert.Empty(System.IO.Directory.EnumerateFileSystemEntries(Directory));
+    }
+
+    [Fact]
+    public async Task ACancelledGzipLeavesTheDirectoryEmpty()
+    {
+        byte[] first = Member("<a/>");
+        byte[] gzip = [.. first, .. Member("<b/>")];
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        int filesWhenCancelled = -1;
+        using var stream = new CancellingStream(gzip, first.Length + 3, () =>
+        {
+            filesWhenCancelled = System.IO.Directory.EnumerateFiles(Directory).Count();
+            cts.Cancel();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            BackfillArchive.ExtractGzipAsync(stream, Directory, "junit", cts.Token));
+
+        Assert.Equal(1, filesWhenCancelled);
+        Assert.Empty(System.IO.Directory.EnumerateFileSystemEntries(Directory));
+    }
+
+    [Fact]
+    public async Task ACancelledZipLeavesTheDirectoryEmpty()
+    {
+        // The zip is read whole before an entry is written, so a file left in the directory stands
+        // in for a half-written one.
+        System.IO.Directory.CreateDirectory(Directory);
+        await File.WriteAllTextAsync(Path.Combine(Directory, "half.xml"), "<a", TestContext.Current.CancellationToken);
+        byte[] zip = Zip(("a.xml", "<a/>"));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var stream = new CancellingStream(zip, zip.Length / 2, cts.Cancel);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => BackfillArchive.ExtractAsync(stream, Directory, cts.Token));
+
+        Assert.Empty(System.IO.Directory.EnumerateFileSystemEntries(Directory));
     }
 
     [Fact]
@@ -390,5 +466,28 @@ public sealed class BackfillArchiveTests : IDisposable
         byte[] copy = [.. bytes];
         copy[at] ^= value == 0 ? (byte)1 : value;
         return copy;
+    }
+
+    // Returns one byte per read and calls cancel once a read reaches the given position, so
+    // cancellation lands at a known point in the extraction.
+    private sealed class CancellingStream(byte[] data, int cancelAt, Action cancel) : MemoryStream(data)
+    {
+        private bool _cancelled;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = await base.ReadAsync(buffer[..Math.Min(buffer.Length, 1)], cancellationToken);
+            if (!_cancelled && Position >= cancelAt)
+            {
+                _cancelled = true;
+                cancel();
+            }
+
+            return read;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 }
