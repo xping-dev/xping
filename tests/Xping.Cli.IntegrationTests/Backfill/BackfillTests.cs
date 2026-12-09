@@ -673,6 +673,17 @@ public sealed class BackfillTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnexpectedFailureIsAnInternalError()
+    {
+        TestHistoryFactory history = new(() => throw new InvalidOperationException("the store broke"));
+
+        BackfillRunResult run = await BackfillAsync(new FakeBackfillSource().AddRuns(1), history: history);
+
+        Assert.Equal(ExitCodes.InternalError, run.ExitCode);
+        Assert.Equal("System.InvalidOperationException: the store broke", run.Single(DiagnosticCodes.InternalError).Message);
+    }
+
+    [Fact]
     public async Task NoSourceIsXPD079()
     {
         TestHistoryFactory history = Factory();

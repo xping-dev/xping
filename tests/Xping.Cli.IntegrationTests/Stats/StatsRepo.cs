@@ -107,7 +107,8 @@ internal sealed class StatsRepo : IDisposable
     public StatsRun Stats(params string[] args) => Stats(args, null);
 
     /// <summary>Runs <see cref="StatsPipeline"/> itself, to see the diagnostics it raised (stderr prints no codes).</summary>
-    public StatsRun Pipeline(string? historyRef = HistoryRef, ReportFormat format = ReportFormat.Text, string? outputPath = null)
+    public StatsRun Pipeline(
+        string? historyRef = HistoryRef, ReportFormat format = ReportFormat.Text, string? outputPath = null, IHistoryStoreFactory? history = null)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -115,7 +116,8 @@ internal sealed class StatsRepo : IDisposable
         var io = new ConsoleIO(output, error, TextReader.Null, Terminals.All(false));
         var cli = new CliContext(output, error, new StubWorkspace(Root), new CliReporters(io), TimeProvider.System, providers)
         {
-            History = new HistoryStores(new GitRunner(), TimeProvider.System),
+            History = history ?? new HistoryStores(new GitRunner(), TimeProvider.System),
+            Log = new RecordingLogger(),
         };
 
         StatsPipeline pipeline = StatsPipeline.Create(cli);

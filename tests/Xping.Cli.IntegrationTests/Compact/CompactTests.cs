@@ -372,6 +372,20 @@ public sealed class CompactTests : IDisposable
     }
 
     [Fact]
+    public async Task AnUnexpectedFailureIsAnInternalError()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-2)));
+        string? tip = Tip(_history);
+
+        CompactRun run = await CompactAsync(verifier: new FakeVerifier(_ => throw new InvalidOperationException("the verifier broke")));
+
+        Assert.Equal(ExitCodes.InternalError, run.ExitCode);
+        Assert.Equal(
+            "System.InvalidOperationException: the verifier broke", run.Single(DiagnosticCodes.InternalError).Message);
+        Assert.Equal(tip, Tip(_history));
+    }
+
+    [Fact]
     public async Task ARefDeletedDuringTheRunIsXPD061()
     {
         await AppendAsync(Run(1, Linux, Now.AddDays(-2)));

@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xping.Cli;
 using Xping.Cli.Hosting;
 using Xping.Providers.Environment;
@@ -29,6 +30,10 @@ internal static class TestCli
         {
             // Registered first, so a test's own registration (the last one) wins.
             services.AddSingleton<IEnvironmentVariableProvider>(new FakeEnvironment());
+
+            // On at every level beside the app's own silent-unless-verbose provider: the verbose
+            // lines are built and formatted in every test, and nothing reaches the output.
+            services.AddSingleton<ILoggerProvider>(new RecordingLogger());
             configureServices?.Invoke(services);
         });
 }
