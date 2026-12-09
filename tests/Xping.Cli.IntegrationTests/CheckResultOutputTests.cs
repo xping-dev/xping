@@ -259,14 +259,17 @@ public sealed class CheckResultOutputTests : IDisposable
     }
 
     [Fact]
-    public void CheckLocalWritesNoResultYet()
+    public void CheckLocalOutsideARepoIsALocalErrorResult()
     {
         var reporter = new FakeReporter();
+        var workspace = new StubWorkspace(_repo.Path) { Failure = new WorkspaceException("git rev-parse --show-toplevel failed with exit code 128") };
 
-        var (exitCode, _, _) = RunInProcess(new StubWorkspace(_repo.Path), reporter, "check", "--local", "--format", "json");
+        var (exitCode, _, _) = RunInProcess(workspace, reporter, "check", "--local", "--format", "json");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
-        Assert.Empty(reporter.Results);
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        CheckResult result = Assert.Single(reporter.Results);
+        Assert.Equal(CheckMode.Local, result.Mode);
+        Assert.Equal(DiagnosticCodes.WorkspaceUnavailable, Assert.Single(result.Diagnostics).Code);
     }
 
     [Fact]

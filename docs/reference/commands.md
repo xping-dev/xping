@@ -34,8 +34,9 @@ xping check [options]
 | Option | Value | Default | Description |
 |---|---|---|---|
 | `--results` | `<value>` | | Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable. |
-| `--base` | `<value>` | | Commit or ref to diff against. Default: detected from the CI provider. |
+| `--base` | `<value>` | | Commit or ref to diff against. Default: detected from the CI provider; with --local, origin's default branch. |
 | `--local` | | | Check the working tree on a developer or agent machine instead of a CI pull request. |
+| `--agent` | | | With --local: treat the change as agent-authored, so the agent policy overlay applies. |
 | `--format` | `json`, `sarif`, `text` | `text` | Output format. |
 | `--output` | `<value>` | | Write the report to this file instead of standard output. |
 | `--no-comment` | | | Don't post or update the PR/MR comment. |

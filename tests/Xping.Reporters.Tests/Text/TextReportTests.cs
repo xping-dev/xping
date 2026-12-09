@@ -471,7 +471,7 @@ public sealed class TextReportTests
     [InlineData(60, "fetched 1 hour ago")]
     [InlineData(47 * 60 + 59, "fetched 47 hours ago")]
     [InlineData(48 * 60, "fetched 2 days ago")]
-    public void TheBaseAgeIsWordedAsSpec039Says(int minutes, string age)
+    public void TheLocalLineShowsTheBaseAge(int minutes, string age)
     {
         DateTimeOffset started = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
         CheckInputs inputs = new() { Base = new BaseInput("1a2b3c4d", "origin/main", started.AddMinutes(-minutes)), Head = new HeadInput("5d6e7f8a") };
@@ -479,6 +479,20 @@ public sealed class TextReportTests
         string line = Lines(Render(Result([], inputs: inputs, mode: CheckMode.Local, timing: new CheckTiming(started, 1000, []))))[0];
 
         Assert.Equal($"Local check: base origin/main 1a2b3c4 ({age}), head 5d6e7f8.", line);
+    }
+
+    [Fact]
+    public void NoFetchedAtLeavesTheAgeOut()
+    {
+        DateTimeOffset started = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        CheckInputs withoutAge = new() { Base = new BaseInput("1a2b3c4d", "origin/main"), Head = new HeadInput("5d6e7f8a", WorkingTree: true) };
+        CheckInputs withAge = withoutAge with { Base = new BaseInput("1a2b3c4d", "origin/main", started.AddDays(-3)) };
+
+        string noFetchedAt = Lines(Render(Result([], inputs: withoutAge, mode: CheckMode.Local, timing: new CheckTiming(started, 1000, []))))[0];
+        string noTiming = Lines(Render(Result([], inputs: withAge, mode: CheckMode.Local)))[0];
+
+        Assert.Equal("Local check: base origin/main 1a2b3c4, head 5d6e7f8 plus uncommitted changes.", noFetchedAt);
+        Assert.Equal(noFetchedAt, noTiming);
     }
 
     // ---- Suppressed, summary, diagnostics, timing (§6.3–§6.5) ----

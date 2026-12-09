@@ -36,7 +36,7 @@ public sealed class CliProcessTests
     [Fact]
     public async Task AStubCommandExitsWithTheNotImplementedCode()
     {
-        var (exitCode, _, error) = await RunAsync("check", "--local");
+        var (exitCode, _, error) = await RunAsync("init");
 
         Assert.Equal(ExitCodes.NotImplemented, exitCode);
         Assert.Contains("not implemented", error, StringComparison.Ordinal);

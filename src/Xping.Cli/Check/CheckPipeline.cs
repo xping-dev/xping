@@ -128,23 +128,28 @@ internal sealed partial class CheckPipeline
     {
         CheckOptions options = run.Options;
         StageClock clock = run.Clock;
+        bool local = options.Local;
 
-        // §4.2 step 1, first: the job's tokens are known to redaction before anything is written.
-        ProviderResolution providers = clock.Run(CheckStages.Provider, () => _cli.Providers.Resolve(options.Provider));
-        RepoConfig.WriteDiagnostics(_cli, providers.Diagnostics);
-        run.Own.AddRange(providers.Diagnostics);
-        if (providers.IsAmbiguous)
-            return await ReportErrorAsync(run, ExitCodes.InputError, [], cancellationToken).ConfigureAwait(false);
-
-        run.Provider = providers;
-        if (providers.Context is { } read)
+        // Spec 039 §4.1: no provider stage locally, in a CI job too: a local check of that checkout.
+        if (!local)
         {
-            // §4.2 steps 3 and 4: the fields check uses, then the notes on what it won't do.
-            ProviderContext completed = await clock.RunAsync(
-                    CheckStages.Provider, () => CompleteContextAsync(run, read, providers.Api, cancellationToken))
-                .ConfigureAwait(false);
-            run.Context = completed;
-            run.Own.AddRange(CapabilityNotes.For(completed, options.NoComment));
+            // §4.2 step 1, first: the job's tokens are known to redaction before anything is written.
+            ProviderResolution providers = clock.Run(CheckStages.Provider, () => _cli.Providers.Resolve(options.Provider));
+            RepoConfig.WriteDiagnostics(_cli, providers.Diagnostics);
+            run.Own.AddRange(providers.Diagnostics);
+            if (providers.IsAmbiguous)
+                return await ReportErrorAsync(run, ExitCodes.InputError, [], cancellationToken).ConfigureAwait(false);
+
+            run.Provider = providers;
+            if (providers.Context is { } read)
+            {
+                // §4.2 steps 3 and 4: the fields check uses, then the notes on what it won't do.
+                ProviderContext completed = await clock.RunAsync(
+                        CheckStages.Provider, () => CompleteContextAsync(run, read, providers.Api, cancellationToken))
+                    .ConfigureAwait(false);
+                run.Context = completed;
+                run.Own.AddRange(CapabilityNotes.For(completed, options.NoComment));
+            }
         }
 
         run.Inputs = CheckInputFields.FromContext(run.Context);
@@ -173,18 +178,20 @@ internal sealed partial class CheckPipeline
         ProviderContext? context = run.Context;
 
         // §3: without a context nothing else names a base, and a check without one would look clean.
-        if (context is null && string.IsNullOrEmpty(options.Base))
+        // Locally origin/HEAD names it (Spec 039 §4.2).
+        if (!local && context is null && string.IsNullOrEmpty(options.Base))
         {
             return await ReportErrorAsync(
                     run, ExitCodes.InputError, [DiagnosticCodes.Create(DiagnosticCodes.DiffBaseNotFound, NoBaseMessage)], cancellationToken)
                 .ConfigureAwait(false);
         }
 
+        // Spec 039 §5: locally nothing is fetched, lazy blob fetches included.
         bool allowFetch = context is not null;
         bool diffExpected = context is null or { Event: RunEvent.PullRequest or RunEvent.MergeQueue };
         ChangeRequest change = new(
             root,
-            ChangeMode.Commits,
+            local ? ChangeMode.WorkingTree : ChangeMode.Commits,
             ExplicitBase: string.IsNullOrEmpty(options.Base) ? null : options.Base,
             DiffBaseSha: context?.DiffBase?.Sha,
             DiffBaseRef: context?.DiffBase?.Ref,
@@ -229,10 +236,28 @@ internal sealed partial class CheckPipeline
             return await ReportErrorAsync(run, ExitCodes.InputError, [noHead], cancellationToken).ConfigureAwait(false);
         }
 
-        run.Inputs = CheckInputFields.WithChange(run.Inputs, context, change.ExplicitBase, diff?.Changes, headSha);
+        if (local && diff is not null)
+        {
+            // Spec 039 §4.2, §7.1: still in git; a failure leaves fetchedAt out.
+            ChangeSet changes = diff.Changes;
+            string baseRef = change.ExplicitBase ?? changes.Range.BaseRef ?? "origin/HEAD";
+            (DateTimeOffset? fetchedAt, string? branch) = clock.Run(
+                CheckStages.Git,
+                () => (BaseFreshness.Read(_gitRunner, root, baseRef, cancellationToken), CurrentBranch(root, cancellationToken)));
+            run.Inputs = CheckInputFields.ForLocal(run.Inputs, baseRef, fetchedAt, changes, headSha, branch);
+            if (fetchedAt is { } fetched)
+                LogBaseAge(_cli.Log, baseRef, changes.Range.MergeBaseSha[..Math.Min(7, changes.Range.MergeBaseSha.Length)], fetched.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+        }
+        else
+        {
+            run.Inputs = CheckInputFields.WithChange(run.Inputs, context, change.ExplicitBase, diff?.Changes, headSha);
+        }
 
-        // §4.3: config comes from commits, so the nested files are listed from the head commit.
-        run.Own.AddRange(clock.Run(CheckStages.Git, () => IgnoredConfigs(root, headSha, allowFetch, cancellationToken)));
+        // §4.3: config comes from commits, so the nested files are listed from the head commit;
+        // locally from the working tree, untracked files included (Spec 039 §4.2).
+        run.Own.AddRange(clock.Run(
+            CheckStages.Git,
+            () => local ? IgnoredWorkingTreeConfigs(root, cancellationToken) : IgnoredConfigs(root, headSha, allowFetch, cancellationToken)));
 
         // §4.3, no diff: the head commit's file is the only side.
         ConfigSides? single = null;
@@ -270,13 +295,17 @@ internal sealed partial class CheckPipeline
             return await ReportErrorAsync(run, ExitCodes.InputError, diff?.Diagnostics ?? [], cancellationToken).ConfigureAwait(false);
         }
 
-        // TODO(spec 050): authorship from the change set's commits and the context (§4.6).
+        // Spec 039 §4.6: --agent is one signal, as analyze --agent.
+        // TODO(spec 050): authorship from the change set's commits and, in CI, the context (§4.6).
+        AuthorshipVerdict authorship = options.Agent
+            ? new AuthorshipVerdict(Authorship.Agent, [AnalyzeCommand.AgentFlag])
+            : AuthorshipVerdict.Unknown;
         long evaluationStarted = clock.Start(CheckStages.Rules);
         Evaluation evaluation;
         try
         {
             evaluation = CheckEvaluation.Evaluate(
-                diff, single, results, baselines, fingerprints, AuthorshipVerdict.Unknown, _time, cancellationToken);
+                diff, single, results, baselines, fingerprints, authorship, _time, cancellationToken);
         }
         catch
         {
@@ -297,7 +326,7 @@ internal sealed partial class CheckPipeline
                 run,
                 scrubber,
                 posted => CheckResults.Build(
-                    CheckMode.Ci,
+                    Mode(run),
                     run.Inputs,
                     evaluation.Policy.Summary,
                     evaluation.Policy.Findings,
@@ -377,8 +406,12 @@ internal sealed partial class CheckPipeline
         try
         {
             // The resolution with the completed context: the store's own ref check sees the looked-up default branch.
-            ProviderResolution provider = run.Provider! with { Context = run.Context };
-            HistoryStoreOpening opening = _cli.History.OpenForRead(provider, history.Ref, root, local: false, cancellationToken);
+            // Locally there is no provider: the local copy refs/remotes/origin/<ref>, never fetched (Spec 039 §4.5).
+            bool local = run.Options.Local;
+            ProviderResolution provider = local
+                ? new ProviderResolution(null, null, ProviderSecrets.None, NoProviderApi.Instance, [])
+                : run.Provider! with { Context = run.Context };
+            HistoryStoreOpening opening = _cli.History.OpenForRead(provider, history.Ref, root, local, cancellationToken);
             if (opening.Refusal is not null)
                 return (null, opening.Diagnostics.FirstOrDefault(d => d.Code == DiagnosticCodes.HistoryRefRefused));
 
@@ -392,9 +425,12 @@ internal sealed partial class CheckPipeline
 
             IHistorySnapshot? snapshot = await store.OpenAsync(cancellationToken).ConfigureAwait(false);
 
-            // No ref yet (before the first record): "no history", no diagnostic (Spec 026 §9).
+            // No ref yet (before the first record): "no history", no diagnostic in CI (Spec 026 §9).
+            // Locally a note with the command that makes the copy (Spec 039 §4.5).
             if (snapshot is null)
             {
+                if (local)
+                    run.Own.Add(LocalHistoryMissing(history.Ref));
                 run.Inputs = run.Inputs with { History = new HistoryInput(HistoryState.Missing, history.Ref) };
                 return (null, null);
             }
@@ -562,7 +598,7 @@ internal sealed partial class CheckPipeline
                 scrubber,
                 posted => CheckResults.Error(
                     exitCode,
-                    CheckMode.Ci,
+                    Mode(run),
                     run.Inputs,
                     [.. run.Own, .. diagnostics, .. posted],
                     run.Clock.Timing(),
@@ -608,7 +644,10 @@ internal sealed partial class CheckPipeline
     {
         StageClock clock = run.Clock;
         ProviderContext? context = run.Context;
-        ResultPatterns patterns = ConfigPrecedence.Results(run.Options.Results, sides.Results, root, _cli.Workspace.CurrentDirectory);
+        // Spec 039 §4.4: config results name the CI pipeline's artifacts; locally they would match
+        // every earlier run's report files. --results, else the store.
+        ResultPatterns patterns = ConfigPrecedence.Results(
+            run.Options.Results, run.Options.Local ? [] : sides.Results, root, _cli.Workspace.CurrentDirectory);
         ResultListing listing = await clock.RunAsync(
                 CheckStages.Import,
                 () => _results.ListAsync(patterns, _cli.Workspace.CurrentDirectory, explicitStore: null, cancellationToken))
@@ -643,6 +682,19 @@ internal sealed partial class CheckPipeline
 
         RunAssembly assembly = clock.Run(CheckStages.Import, () => RunAssembler.Assemble(read.Inputs));
         run.Own.AddRange(assembly.Diagnostics);
+
+        // Spec 039 §6, timed in import.
+        if (run.Options.Local && run.Diff is { } diff)
+        {
+            FreshnessResult freshness = clock.Run(
+                CheckStages.Import,
+                () => ResultFreshness.Check(assembly.Run, ChangedFileTimes.Read(root, diff.Changes.Files, _languages, _cli.Log)));
+            if (freshness is FreshnessResult.Stale stale)
+                run.Own.Add(stale.Diagnostic);
+            else if (freshness == FreshnessResult.NoTimes)
+                LogNoSessionTimes(_cli.Log);
+        }
+
         return (assembly.Run, false);
     }
 
@@ -706,6 +758,40 @@ internal sealed partial class CheckPipeline
             ? ConfigLocation.IgnoredFiles(tree.OutputText.Split('\0', StringSplitOptions.RemoveEmptyEntries))
             : throw new InvalidOperationException($"git ls-tree failed at {headSha}: {tree.Error.Trim()}");
     }
+
+    // Spec 039 §4.2: the working tree's paths, untracked ones included, so an untracked nested
+    // .xping.yml is reported too. Ignored files never count.
+    private IReadOnlyList<Diagnostic> IgnoredWorkingTreeConfigs(string root, CancellationToken cancellationToken)
+    {
+        GitResult files = _gitRunner.Run(
+            root,
+            ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            new GitRunOptions { NoLazyFetch = true },
+            cancellationToken);
+        return files.Succeeded
+            ? ConfigLocation.IgnoredFiles(files.OutputText.Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray())
+            : throw new InvalidOperationException($"git ls-files failed: {files.Error.Trim()}");
+    }
+
+    // Spec 039 §4.7: head.ref; null when HEAD is detached.
+    private string? CurrentBranch(string root, CancellationToken cancellationToken)
+    {
+        GitResult branch = _gitRunner.Run(root, ["symbolic-ref", "--quiet", "--short", "HEAD"], cancellationToken);
+        return branch.Succeeded && branch.FirstLine.Length > 0 ? branch.FirstLine : null;
+    }
+
+    // Spec 039 §9: the full refspec works whatever the remote's fetch configuration (§4.5).
+    internal static Diagnostic LocalHistoryMissing(string historyRef)
+    {
+        const string Heads = "refs/heads/";
+        string branch = historyRef.StartsWith(Heads, StringComparison.Ordinal) ? historyRef[Heads.Length..] : historyRef;
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.LocalHistoryMissing,
+            $"No local copy of the history branch `origin/{branch}`; verdicts use the diff only. "
+            + $"To compare with CI history: `git fetch origin +refs/heads/{branch}:refs/remotes/origin/{branch}`.");
+    }
+
+    private static CheckMode Mode(Run run) => run.Options.Local ? CheckMode.Local : CheckMode.Ci;
 
     // §4.3, no diff: invalid (XPD009) or of another major (XPD003) is exit 2; a missing file is the defaults.
     private (XpingConfig? Config, IReadOnlyList<Diagnostic> Diagnostics) ReadHeadConfig(
@@ -777,6 +863,12 @@ internal sealed partial class CheckPipeline
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{RuleId} threw: {Detail}")]
     private static partial void LogRuleError(ILogger logger, string ruleId, string detail);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "base {BaseRef} {Sha}, fetched {FetchedAt}")]
+    private static partial void LogBaseAge(ILogger logger, string baseRef, string sha, string fetchedAt);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "results freshness: no session has a start or end time, so the results aren't compared with the changes")]
+    private static partial void LogNoSessionTimes(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Step} failed: {Detail}")]
     private static partial void LogContained(ILogger logger, string step, string detail);
