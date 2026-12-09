@@ -370,6 +370,13 @@ public static class DiagnosticCodes
     public const string StatsHistoryUnavailable = "XPD071";
 
     /// <summary>
+    /// <c>record</c> couldn't analyze the change it records (Spec 083 §5.2): HEAD is not the run's
+    /// commit, the first parent can't be fetched or read, or the change stage failed. The run is
+    /// recorded; the change isn't counted. The exit code doesn't change.
+    /// </summary>
+    public const string ChangeNotAnalyzed = "XPD072";
+
+    /// <summary>
     /// History verification found a commit that breaks the history's rules, or an invalid file at
     /// the verified commit (Spec 084 §7.2). One per mismatch, naming the commit, the path and what is
     /// wrong; capped at 10 per commit and 100 in total unless <c>--verbose</c>.
@@ -436,7 +443,7 @@ public static class DiagnosticCodes
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
             or ResultsPredateChanges or RunAlreadyRecorded or NothingRecorded or HistoryNotWritten
-            or OtherJobsNotRecorded or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
+            or OtherJobsNotRecorded or ChangeNotAnalyzed or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
             or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory => DiagnosticSeverity.Info,
