@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "batch",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "head"
+    },
+    "changes": {
+      "files": 6,
+      "testFiles": 0
+    },
+    "results": []
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_ee77c39d1aed91e6",
+      "ruleId": "XP009",
+      "slug": "expectation-changed",
+      "title": "Expected value changed",
+      "category": "review",
+      "level": "info",
+      "message": "Snapshot `tests/Acme.Billing.Tests/FeeCalculatorTests.Calculate.verified.txt` changed.",
+      "subject": {
+        "kind": "file",
+        "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.Calculate.verified.txt"
+      },
+      "locations": [
+        {
+          "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.Calculate.verified.txt",
+          "side": "head"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "snapshotChanged",
+          "source": "diff",
+          "data": {
+            "path": "tests/Acme.Billing.Tests/FeeCalculatorTests.Calculate.verified.txt"
+          },
+          "text": "Snapshot `tests/Acme.Billing.Tests/FeeCalculatorTests.Calculate.verified.txt` changed."
+        },
+        {
+          "kind": "classUnderTest",
+          "source": "diff",
+          "data": {
+            "classUnderTest": "FeeCalculator"
+          },
+          "text": "Class under test `FeeCalculator`, guessed from the file name."
+        }
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "xf_a783adba16e1ce68",
+      "ruleId": "XP009",
+      "slug": "expectation-changed",
+      "title": "Expected value changed",
+      "category": "review",
+      "level": "info",
+      "message": "Snapshot `web/__snapshots__/checkout.test.js.snap` changed.",
+      "subject": {
+        "kind": "file",
+        "path": "web/__snapshots__/checkout.test.js.snap"
+      },
+      "locations": [
+        {
+          "path": "web/__snapshots__/checkout.test.js.snap",
+          "side": "head"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "snapshotChanged",
+          "source": "diff",
+          "data": {
+            "entries": [
+              "Checkout shows the total 1"
+            ],
+            "entryCount": 1,
+            "path": "web/__snapshots__/checkout.test.js.snap"
+          },
+          "text": "Snapshot `web/__snapshots__/checkout.test.js.snap` changed."
+        }
+      ],
+      "confidence": "high"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD029",
+      "severity": "info",
+      "message": "No test results: skipped XP005."
+    }
+  ]
+}

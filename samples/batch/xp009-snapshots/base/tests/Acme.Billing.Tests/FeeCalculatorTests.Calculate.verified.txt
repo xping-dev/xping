@@ -1,0 +1,6 @@
+{
+  Fee: 42.50,
+  Tax: 8.93,
+  Total: 51.43,
+  Currency: EUR
+}

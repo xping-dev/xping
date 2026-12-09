@@ -1,0 +1,7 @@
+{
+  Number: INV-0042,
+  Lines: [
+    { Sku: A-1, Quantity: 2 },
+    { Sku: B-7, Quantity: 1 }
+  ]
+}
