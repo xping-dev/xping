@@ -78,3 +78,14 @@ Precedence: `130` (cancelled) > `64` (the command line) > `70` > `2` > `0`.
 - `2`: no CI provider or `--provider none` (XPD061); several CI providers detected with `--provider auto` (XPD019); `.xping.yml` in the working tree invalid (XPD009) or of another major `schemaVersion` (XPD003); not in a git repository (XPD017); `history.ref` the default or the current branch (XPD043); no history remote, or the full fetch failed (XPD061); a history written by a newer Xping (XPD014, XPD061).
 
 Precedence: `130` (cancelled) > `64` (the command line) > `70` > `4` > `2` > `0`.
+
+## `xping history repair`
+
+`history repair` runs where `compact` runs: a push, scheduled or manual run on the default branch with `XPING_HISTORY_TOKEN`. It never exits 1.
+
+- `0`: the rollback was pushed; the history verifies, so there is nothing to repair; there is no history yet; or a dry run.
+- `4`: no rollback is possible (XPD074): the first commit is bad, or the last good commit has no valid `meta.json`. Reset the branch; the job stays red until then.
+- `2`: the run may not write history (XPD056): no CI provider or `--provider none`, not a default-branch run, the default branch unknown, `XPING_HISTORY_TOKEN` not set, no history remote, the writer credential rejected, or a push refused by a server rule; the full fetch or the push failed, 10 pushes lost the race, or the branch was deleted meanwhile (XPD074); a history written by a newer Xping (XPD014, XPD061); several CI providers detected with `--provider auto` (XPD019); `.xping.yml` in `HEAD` invalid (XPD009) or of another major `schemaVersion` (XPD003); not in a git repository (XPD017); `history.ref` the default or the current branch (XPD043).
+- `70`: the rollback it built didn't pass verification (XPD018): a bug; nothing was pushed.
+
+Precedence: `130` (cancelled) > `64` (the command line) > `70` > `4` > `2` > `0`.

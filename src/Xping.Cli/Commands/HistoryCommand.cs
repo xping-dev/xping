@@ -11,12 +11,33 @@ internal static class HistoryCommand
 {
     public static Command Create(CliContext context)
     {
-        var command = new Command("history", "Check the history branch.")
+        return new Command("history", "Check and repair the history branch.")
         {
-            Verify(context),
+            Verify(context), Repair(context),
         };
+    }
 
-        // TODO(spec 084 phase 3): `history repair` (§6).
+    private static Command Repair(CliContext context)
+    {
+        var historyRef = CommonOptions.HistoryRef();
+        var provider = CommonOptions.Provider();
+        var dryRun = CommonOptions.DryRun();
+        var command = new Command(
+            "repair",
+            "Roll the history branch back to its last good commit, keeping every run added since: one new commit, never a force push. "
+                + "Runs where compact runs, with the writer credential.")
+        {
+            historyRef, provider, dryRun,
+        };
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            HistoryRepairOptions options = new(
+                parseResult.GetValue(historyRef),
+                parseResult.GetValue(provider),
+                parseResult.GetValue(dryRun),
+                parseResult.GetValue<bool>("--verbose"));
+            return HistoryRepairPipeline.Create(context).RunAsync(options, cancellationToken);
+        });
         return command;
     }
 
