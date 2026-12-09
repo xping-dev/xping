@@ -22,6 +22,15 @@ public sealed record StatsState
     public DateTimeOffset? PrunedBefore { get; init; }
 
     /// <summary>
+    /// How many folded run files retention has deleted over the history's life (Spec 083 §6), so a
+    /// lifetime run count survives retention. Dropped pending runs don't count.
+    /// </summary>
+    public required long PrunedRuns { get; init; }
+
+    /// <summary>The change files compaction has folded and deleted (Spec 083 §6); null until the first.</summary>
+    public ChangeTotals? ChangeTotals { get; init; }
+
+    /// <summary>
     /// The compaction cursor: every run file folded into the stats and still on the branch. A run
     /// file not listed is pending.
     /// </summary>

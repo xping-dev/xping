@@ -23,6 +23,7 @@ internal sealed class TestHistory
     public static readonly DateTimeOffset Day0 = new(2026, 6, 1, 10, 0, 0, TimeSpan.Zero);
 
     private int _runs;
+    private int _changes;
 
     public TestHistory()
     {
@@ -93,6 +94,29 @@ internal sealed class TestHistory
         return path;
     }
 
+    public static ChangeFindingCount Finding(string ruleId, int count, int suppressed = 0) => new(ruleId, count, suppressed);
+
+    /// <summary>A change file for a new commit, recorded at <paramref name="recordedAt"/>; returns its path.</summary>
+    public string AddChange(DateTimeOffset recordedAt, params ChangeFindingCount[] findings)
+    {
+        ChangeFile change = NewChange(++_changes, recordedAt, findings);
+        string path = HistoryPaths.Change(change.CommitSha);
+        Files[path] = HistoryJson.Write(change);
+        return path;
+    }
+
+    /// <summary>A change file whose commit SHA comes from <paramref name="seed"/>.</summary>
+    public static ChangeFile NewChange(int seed, DateTimeOffset recordedAt, params ChangeFindingCount[] findings) => new(
+        HistoryModels.Producer,
+        Sha(seed),
+        Sha(-seed),
+        recordedAt,
+        findings);
+
+    /// <summary>A distinct 40-character lowercase hex SHA per seed.</summary>
+    public static string Sha(int seed) =>
+        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(BitConverter.GetBytes(seed)), 0, 20);
+
     public MemorySnapshot Snapshot() => new(Files);
 
     public async Task<CompactionPlan> CompactAsync(DateTimeOffset now, int window = 100, int retainDays = 3650)
@@ -142,6 +166,8 @@ internal sealed class TestHistory
         Entries.SingleOrDefault(e => e.Key == key && e.EnvironmentKey == environment && e.Target == target);
 
     public IReadOnlyList<string> Runs => [.. Files.Keys.Where(k => k.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal))];
+
+    public IReadOnlyList<string> Changes => [.. Files.Keys.Where(k => k.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))];
 
     public IReadOnlyList<string> ShardFiles => [.. Files.Keys.Where(k => k.StartsWith(HistoryPaths.Shards, StringComparison.Ordinal))];
 

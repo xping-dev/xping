@@ -1,0 +1,8 @@
+{"schemaVersion":"1.0","kind":"state","producer":{"name":"xping","version":"0.3.0"},"compactedAt":"2026-07-11T16:01:00.000Z","window":100,"retainDays":30,"prunedBefore":"2026-06-11T16:01:00.000Z","prunedRuns":3,"folded":[
+{"path":"runs/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d-00004-1-9ac628b5.json","startedAt":"2026-07-11T10:00:00.000Z"}
+],"aliases":[
+{"from":"fqn:Acme.Shop.Tests.CartTests.AddsItem","to":"fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93","firstSeen":"runs/1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d-00004-1-9ac628b5.json","firstSeenAt":"2026-07-11T10:00:00.000Z","status":"applied"}
+],"changeTotals":{"analyzed":3,"withFindings":1,"firstRecordedAt":"2026-06-02T10:00:00.000Z","lastRecordedAt":"2026-06-04T10:00:00.000Z","findings":[
+{"ruleId":"XP001","count":2,"suppressed":1},
+{"ruleId":"XP003","count":1,"suppressed":1}
+]}}

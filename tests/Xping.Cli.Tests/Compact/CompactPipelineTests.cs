@@ -13,8 +13,9 @@ public sealed class CompactPipelineTests
     private static readonly DateTimeOffset Cutoff = new(2026, 9, 3, 3, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset PrunedBefore = new(2026, 8, 1, 3, 0, 0, TimeSpan.Zero);
 
-    private static CompactSummary Summary(int folded = 58, int written = 41, int removed = 0, int pruned = 61, params string[] dropped) =>
-        new(folded, written, removed, pruned, Cutoff, 90, dropped, PrunedBefore);
+    private static CompactSummary Summary(
+        int folded = 58, int written = 41, int removed = 0, int pruned = 61, int changes = 0, params string[] dropped) =>
+        new(folded, written, removed, pruned, Cutoff, 90, dropped, PrunedBefore, changes);
 
     [Fact]
     public void TheOutputLinesFollowThePlan()
@@ -34,6 +35,17 @@ public sealed class CompactPipelineTests
         Assert.Equal(
             ["Deleted 1 run started before 2026-09-03T03:00:00Z (retainDays 90)."],
             Summary(folded: 0, written: 0, pruned: 1).Lines(dryRun: false));
+
+        Assert.Equal(
+            [
+                "Deleted 1 run started before 2026-09-03T03:00:00Z (retainDays 90).",
+                "Folded 12 change files into the change totals.",
+            ],
+            Summary(folded: 0, written: 0, pruned: 1, changes: 12).Lines(dryRun: false));
+
+        Assert.Equal(
+            ["Would fold 1 change file into the change totals.", "Dry run: nothing written."],
+            Summary(folded: 0, written: 0, pruned: 0, changes: 1).Lines(dryRun: true));
     }
 
     [Fact]

@@ -17,40 +17,44 @@ public interface IHistoryStore
     Task<IHistorySnapshot?> OpenAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Adds one run file, atomically: a reader sees the whole file or nothing. Never overwrites, and
-    /// doesn't compare content. Concurrent appends of different paths all land: the store retries
-    /// internally. Creates <c>meta.json</c> when the history doesn't exist.
+    /// Adds one run or change file, atomically: a reader sees the whole file or nothing. Never
+    /// overwrites, and doesn't compare content. Concurrent appends of different paths all land: the
+    /// store retries internally. Creates <c>meta.json</c> when the history doesn't exist.
     /// </summary>
-    /// <param name="path">A run file path, under <c>runs/</c>.</param>
+    /// <param name="path">
+    /// A run file, flat under <c>runs/</c>, or a change file, <c>changes/&lt;xx&gt;/&lt;name&gt;</c> with
+    /// <c>xx</c> two lowercase hex characters (Spec 083 §5.4).
+    /// </param>
     /// <param name="content">The file's bytes.</param>
     /// <param name="cancellationToken">Cancels the append.</param>
     /// <returns><see cref="AppendResult.AlreadyExists"/> when the path exists, whatever its content.</returns>
-    /// <exception cref="ArgumentException"><paramref name="path"/> isn't a file under <c>runs/</c>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="path"/> isn't a run or change file path.</exception>
     Task<AppendResult> AppendRunAsync(string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Adds run files as one atomic change (one commit for git): a reader sees all of them or none.
-    /// Each path behaves as in <see cref="AppendRunAsync"/>. When every path exists nothing is
-    /// written. <see cref="AppendRunAsync"/> is a batch of one.
+    /// Adds run and change files as one atomic change (one commit for git): a reader sees all of them
+    /// or none. Each path behaves as in <see cref="AppendRunAsync"/>. When every path exists nothing
+    /// is written. <see cref="AppendRunAsync"/> is a batch of one.
     /// </summary>
-    /// <param name="files">Run file paths, under <c>runs/</c>, with their bytes.</param>
+    /// <param name="files">Run and change file paths, as <see cref="AppendRunAsync"/> takes them, with their bytes.</param>
     /// <param name="cancellationToken">Cancels the append.</param>
     /// <returns>One result per file, in the order given.</returns>
     /// <exception cref="ArgumentException">
-    /// A path isn't a file under <c>runs/</c>, a path appears twice, or the batch is over
+    /// A path isn't a run or change file path, a path appears twice, or the batch is over
     /// <see cref="AppendLimits.MaxFiles"/> files or <see cref="AppendLimits.MaxBytes"/> bytes.
     /// </exception>
     Task<IReadOnlyList<AppendResult>> AppendRunsAsync(
         IReadOnlyList<KeyValuePair<string, ReadOnlyMemory<byte>>> files, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Writes <c>stats/</c> files and deletes <c>runs/</c> files as one atomic change. Runs appended
-    /// after <paramref name="basedOn"/> are kept. Deleting a missing path is not an error.
+    /// Writes <c>stats/</c> files and deletes <c>runs/</c> and <c>changes/</c> files as one atomic
+    /// change. Files appended after <paramref name="basedOn"/> are kept. Deleting a missing path is
+    /// not an error.
     /// </summary>
     /// <param name="basedOn">The snapshot the compaction was planned on, opened from this store.</param>
     /// <param name="changes">
     /// The changes by path: a <c>stats/</c> file with its content, or null to delete it; a
-    /// <c>runs/</c> file with null to delete it.
+    /// <c>runs/</c> or <c>changes/</c> file with null to delete it.
     /// </param>
     /// <param name="cancellationToken">Cancels the commit.</param>
     /// <returns>
@@ -58,7 +62,7 @@ public interface IHistoryStore
     /// <paramref name="basedOn"/>: another compaction won.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// A change other than a <c>stats/</c> write or delete or a <c>runs/</c> delete, or a snapshot not
+    /// A change other than a <c>stats/</c> write or delete or a <c>runs/</c> or <c>changes/</c> delete, or a snapshot not
     /// opened from this store.
     /// </exception>
     Task<CompactResult> CommitCompactionAsync(

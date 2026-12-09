@@ -18,16 +18,37 @@ public sealed class HistoryView
 {
     private readonly Dictionary<(string Key, string EnvironmentKey, string? Target), StatsEntry> _byKey;
 
-    private HistoryView(IReadOnlyList<StatsEntry> entries, IReadOnlyList<Diagnostic> diagnostics, bool unusable = false)
+    private HistoryView(
+        IReadOnlyList<StatsEntry> entries,
+        IReadOnlyList<Diagnostic> diagnostics,
+        StatsState? state = null,
+        IReadOnlyList<string>? pendingRuns = null,
+        int skippedFiles = 0,
+        bool unusable = false)
     {
         Entries = entries;
         Diagnostics = diagnostics;
+        State = state;
+        PendingRuns = pendingRuns ?? [];
+        SkippedFiles = skippedFiles;
         IsUnusable = unusable;
         _byKey = entries.ToDictionary(e => (e.Key, e.EnvironmentKey, e.Target));
     }
 
     /// <summary>No history.</summary>
     public static HistoryView Empty { get; } = new([], []);
+
+    /// <summary><c>stats/state.json</c> as read; null when never compacted, or when the view is unusable.</summary>
+    public StatsState? State { get; }
+
+    /// <summary>
+    /// The pending run files folded in memory (Spec 083 §4.4), ordinal: valid, not in
+    /// <c>state.folded</c>, and not started before <c>prunedBefore</c>.
+    /// </summary>
+    public IReadOnlyList<string> PendingRuns { get; }
+
+    /// <summary>The run files and shards skipped for bad content (<c>XPD013</c>) while loading.</summary>
+    public int SkippedFiles { get; }
 
     /// <summary>The entries, by key, environment key, then target (null first), ordinal.</summary>
     public IReadOnlyList<StatsEntry> Entries { get; }
@@ -184,7 +205,12 @@ public sealed class HistoryView
                 .ThenBy(e => e.Target, StringComparer.Ordinal),
         ];
 
-        return new HistoryView(entries, diagnostics);
+        return new HistoryView(
+            entries,
+            diagnostics,
+            state,
+            [.. pending.Select(r => r.Path).Order(StringComparer.Ordinal)],
+            diagnostics.Count);
     }
 
     /// <summary>The entry of one key in one environment and target.</summary>

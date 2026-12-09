@@ -73,6 +73,7 @@ internal static class HistoryWriter
         w.Property("window", state.Window);
         w.Property("retainDays", state.RetainDays);
         w.TimestampProperty("prunedBefore", state.PrunedBefore);
+        w.Property("prunedRuns", state.PrunedRuns);
 
         w.Name("folded");
         w.BeginArray(lines: true);
@@ -101,8 +102,50 @@ internal static class HistoryWriter
 
         w.EndArray();
 
+        if (state.ChangeTotals is { } totals)
+        {
+            w.Name("changeTotals");
+            w.BeginObject();
+            w.Property("analyzed", totals.Analyzed);
+            w.Property("withFindings", totals.WithFindings);
+            w.TimestampProperty("firstRecordedAt", totals.FirstRecordedAt);
+            w.TimestampProperty("lastRecordedAt", totals.LastRecordedAt);
+            Findings(w, totals.Findings);
+            w.EndObject();
+        }
+
         w.EndObject();
         return w.ToString();
+    }
+
+    public static string Change(ChangeFile change)
+    {
+        var w = new CanonicalJsonWriter();
+        w.BeginObject();
+        Header(w, HistoryKinds.Change);
+        Producer(w, change.Producer);
+        w.Property("commitSha", change.CommitSha);
+        w.Property("parentSha", change.ParentSha);
+        w.TimestampProperty("recordedAt", change.RecordedAt);
+        Findings(w, change.Findings);
+        w.EndObject();
+        return w.ToString();
+    }
+
+    private static void Findings(CanonicalJsonWriter w, IReadOnlyList<ChangeFindingCount> findings)
+    {
+        w.Name("findings");
+        w.BeginArray(lines: true);
+        foreach (ChangeFindingCount finding in findings.OrderBy(f => f.RuleId, StringComparer.Ordinal))
+        {
+            w.BeginObject();
+            w.Property("ruleId", finding.RuleId);
+            w.Property("count", finding.Count);
+            w.Property("suppressed", finding.Suppressed);
+            w.EndObject();
+        }
+
+        w.EndArray();
     }
 
     public static string Shard(StatsShard shard)
