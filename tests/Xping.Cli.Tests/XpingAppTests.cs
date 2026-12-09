@@ -33,7 +33,8 @@ public sealed class XpingAppTests
             File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
             var workspace = new FakeWorkspace(Path.Combine(root, "src"), root, ".xping.yml", "legacy/.xping.yml");
 
-            var (exitCode, _, error) = RunIn(workspace, "record");
+            // record gates on CI before it reads config (Spec 040 §4.2); backfill still loads it first.
+            var (exitCode, _, error) = RunIn(workspace, "backfill");
 
             Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Equal(
@@ -57,7 +58,7 @@ public sealed class XpingAppTests
             GitFailure = "git rev-parse --show-toplevel failed with exit code 128: fatal: detected dubious ownership in repository at '/repo'",
         };
 
-        var (exitCode, _, error) = RunIn(workspace, "record");
+        var (exitCode, _, error) = RunIn(workspace, "backfill");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("cannot locate .xping.yml: git rev-parse --show-toplevel failed", error, StringComparison.Ordinal);
@@ -76,6 +77,7 @@ public sealed class XpingAppTests
     [InlineData("compact", "--retain-days", "0")]
     [InlineData("compact", "--history-ref", "HEAD")]
     [InlineData("record", "--config", ".xping.yml")]
+    [InlineData("record", "--no-push")]
     [InlineData("check", "--history-ref", "xping-history")]
     public void ConfigOptionsThatAreGoneOrBadAreUsageErrors(params string[] args)
     {
@@ -99,7 +101,6 @@ public sealed class XpingAppTests
     }
 
     [Theory]
-    [InlineData("record", "--results", "TestResults/*.trx", "--no-push")]
     [InlineData("compact", "--retain-days", "90")]
     [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
     [InlineData("init", "--provider", "azure-devops", "--dry-run")]
@@ -115,13 +116,14 @@ public sealed class XpingAppTests
     [Theory]
     [InlineData("record", "--env", "  ")]
     [InlineData("record", "--env", "net8/pg 100%")]
-    public void EnvSetsTheLeg(params string[] args)
+    [InlineData("record", "--results", "TestResults/*.trx", "--fan-in", "--sarif", "base.sarif", "--history-ref", "xping-history")]
+    public void RecordParsesItsOptionsAndRefusesOutsideCi(params string[] args)
     {
-        // TODO(spec 040): assert the stamped leg once record imports evidence; check's is Spec 038 phase 2.
-        // Until then a valid value parses and the command runs.
-        var (exitCode, _, error) = Run(args);
+        // Valid values parse; the run is refused before anything else (Spec 040 §4.1).
+        var (exitCode, _, error) = Run([.. args, "--provider", "none"]);
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("record runs only in CI: --provider none turns CI off.", error, StringComparison.Ordinal);
         Assert.DoesNotContain(DiagnosticCodes.ConfigInvalid, error, StringComparison.Ordinal);
     }
 
@@ -144,7 +146,9 @@ public sealed class XpingAppTests
 
         Assert.Equal(ExitCodes.UsageError, exitCode);
         Assert.Contains($"{DiagnosticCodes.ConfigInvalid}: --env is 257 characters long; the most is 256.", error, StringComparison.Ordinal);
-        Assert.Equal(ExitCodes.NotImplemented, Run("record", "--env", new string('a', 256)).ExitCode);
+
+        // 256 parses: the run then stops at the CI gate (Spec 040 §4.1), not at the parser.
+        Assert.Equal(ExitCodes.InputError, Run("record", "--env", new string('a', 256), "--provider", "none").ExitCode);
     }
 
     [Theory]

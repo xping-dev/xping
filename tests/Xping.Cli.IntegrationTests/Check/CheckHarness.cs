@@ -244,6 +244,35 @@ internal sealed class HistoryBranch : IDisposable
     public void FetchInto(TempGitRepo repo) =>
         repo.Run("fetch", "-q", Url.AbsoluteUri, $"refs/heads/{CheckHarness.HistoryRef}:refs/remotes/origin/{CheckHarness.HistoryRef}");
 
+    /// <summary>The paths on the history branch's tip; empty when there is no branch.</summary>
+    public IReadOnlyList<string> Paths()
+    {
+        GitResult result = Git.Run(Root, ["ls-tree", "-r", "--name-only", $"refs/heads/{CheckHarness.HistoryRef}"], CancellationToken.None);
+        return result.Succeeded ? result.OutputText.Split('\n', StringSplitOptions.RemoveEmptyEntries) : [];
+    }
+
+    /// <summary>One file on the tip, as text.</summary>
+    public string Show(string path)
+    {
+        GitResult result = Git.Run(Root, ["show", $"refs/heads/{CheckHarness.HistoryRef}:{path}"], CancellationToken.None);
+        return result.Succeeded ? result.OutputText : throw new InvalidOperationException($"git show {path}: {result.Error}");
+    }
+
+    /// <summary>The number of commits on the branch; 0 when there is none.</summary>
+    public int Commits()
+    {
+        GitResult result = Git.Run(Root, ["rev-list", "--count", $"refs/heads/{CheckHarness.HistoryRef}"], CancellationToken.None);
+        return result.Succeeded ? int.Parse(result.FirstLine, CultureInfo.InvariantCulture) : 0;
+    }
+
+    /// <summary>Makes the branch a commit with exactly these files, whatever they are.</summary>
+    public void Seed(params (string Path, string Text)[] files)
+    {
+        using TempGitRepo seed = TempGitRepo.Init();
+        seed.Commit("seed", files);
+        seed.Run("push", "-q", "--force", Url.AbsoluteUri, $"HEAD:refs/heads/{CheckHarness.HistoryRef}");
+    }
+
     public void Dispose() => _folder.Dispose();
 
     private static void Run(string directory, params string[] args)
@@ -269,6 +298,16 @@ internal sealed class TestHistoryFactory(Func<IHistoryStore?> open) : IHistorySt
         return open() is { } store
             ? HistoryStoreOpening.Opened(store, null)
             : HistoryStoreOpening.WithoutHistory(DiagnosticCodes.Create(DiagnosticCodes.HistoryUnavailable, "History is unavailable: the test has no store."));
+    }
+
+    /// <summary>The same store, for <c>record</c> (Spec 040 §8); none is a missing remote.</summary>
+    public HistoryStoreOpening OpenForWrite(
+        ProviderResolution provider, string historyRef, string repoRoot, CancellationToken cancellationToken)
+    {
+        Opens++;
+        return open() is { } store
+            ? HistoryStoreOpening.Opened(store, null)
+            : HistoryStoreOpening.Refused(HistoryRefusalKind.NoRemote, "the test has no store");
     }
 }
 

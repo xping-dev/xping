@@ -47,8 +47,8 @@ public sealed class ConfigWiringTests : IDisposable
         Assert.Contains(".xping.yml:3:1: unknown key 'polcy' at the root; did you mean 'policy'?", error, StringComparison.Ordinal);
     }
 
+    // record refuses outside CI before it reads config (Spec 040 §4.2).
     [Theory]
-    [InlineData("record")]
     [InlineData("compact")]
     [InlineData("backfill")]
     public async Task AnInvalidConfigExitsWithInputError(string command)
@@ -108,7 +108,7 @@ public sealed class ConfigWiringTests : IDisposable
     {
         _repo.Write(".xping.yml", InvalidConfig);
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "record");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "backfill");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains(".xping.yml:3:1: unknown key 'polcy'", error, StringComparison.Ordinal);

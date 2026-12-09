@@ -55,9 +55,10 @@ xping record [options]
 |---|---|---|---|
 | `--results` | `<value>` | | Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable. |
 | `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
-| `--no-push` | | | Write the run file to the history ref locally but do not push it. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
 | `--env` | `<value>` | | Matrix leg this job runs, for example "windows-pg16": every matrix value except a shard. Default: the leg the CI provider names, if any. |
+| `--fan-in` | | | Record every job's results found, one run file per environment, not only this job's. For one record job over sessions other jobs uploaded, such as shards. |
+| `--sarif` | `<value>` | | Write an empty SARIF log to this file: the default branch's code-scanning baseline. |
 
 ## xping compact
 
