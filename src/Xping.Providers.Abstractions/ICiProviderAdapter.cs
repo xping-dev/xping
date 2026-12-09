@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using Xping.Core.Diagnostics;
+using Xping.Providers.Backfill;
 using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
@@ -13,7 +14,7 @@ namespace Xping.Providers;
 /// <summary>One CI provider (§8): whether it is active, its context, its secrets and its API.</summary>
 /// <remarks>
 /// Spec 008's members, the comment client (Spec 035), the summary target (Spec 036) and the history
-/// remote (Spec 026). Later specs add their own: the backfill source (052).
+/// remote (Spec 026), the backfill source (Spec 052 §7).
 /// </remarks>
 public interface ICiProviderAdapter
 {
@@ -65,6 +66,16 @@ public interface ICiProviderAdapter
     /// <param name="secrets">The credentials.</param>
     /// <returns>The remote, or why there is none (XPD042).</returns>
     HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets);
+
+    /// <summary>Creates the backfill source (Spec 052 §7.1). Creating it makes no call.</summary>
+    /// <param name="context">The context; the source lists the repository it names, on its <c>ApiUrl</c>.</param>
+    /// <param name="secrets">The credentials; the source uses <see cref="ProviderSecrets.Api"/>.</param>
+    /// <param name="http">The backfill client (Spec 052 §7.4), which doesn't follow redirects.</param>
+    /// <param name="time">The clock a rate limit's reset is waited on.</param>
+    /// <param name="options">The source options (Spec 052 §3).</param>
+    /// <returns>The source, or why there is none (XPD079).</returns>
+    BackfillSourceResult CreateBackfillSource(
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options);
 }
 
 /// <summary>A context as read, and what was noticed reading it.</summary>

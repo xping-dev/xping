@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Providers.Backfill;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
 using Xping.Session.Models.Runs;
@@ -78,6 +79,12 @@ public sealed class GitLabAdapter : ICiProviderAdapter
             HistoryRemotes.Basic(AccessTokenUser, secrets.HistoryWriter),
             [SkipCiPushOption]);
     }
+
+    /// <inheritdoc />
+    /// <remarks>TODO(spec 054): the GitLab source.</remarks>
+    public BackfillSourceResult CreateBackfillSource(
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options) =>
+        BackfillSourceResult.NotBuilt;
 
     /// <summary>The Basic user name for <c>CI_JOB_TOKEN</c>: the only one GitLab takes with it (Spec 010 §11.4, P3).</summary>
     public const string JobTokenUser = "gitlab-ci-token";

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Providers;
+using Xping.Providers.Backfill;
 using Xping.Providers.Comments;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
@@ -203,6 +204,10 @@ internal sealed class FailingProviderAdapter : ICiProviderAdapter
     public SummaryTarget ReadSummaryTarget(IEnvironmentVariableProvider env, int processId) => Fail<SummaryTarget>();
 
     public HistoryRemoteResult HistoryRemote(ProviderContext context, ProviderSecrets secrets) => Fail<HistoryRemoteResult>();
+
+    public BackfillSourceResult CreateBackfillSource(
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options) =>
+        Fail<BackfillSourceResult>();
 
     private T Fail<T>()
     {
