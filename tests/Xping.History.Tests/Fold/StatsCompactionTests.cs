@@ -140,6 +140,26 @@ public sealed class StatsCompactionTests
     }
 
     [Fact]
+    public async Task AChangeFileThatOverflowsTheTotalsIsNeitherFoldedNorDeleted()
+    {
+        var history = new TestHistory();
+        string[] paths =
+        [
+            history.AddChange(Day(1), Finding("XP001", int.MaxValue)),
+            history.AddChange(Day(2), Finding("XP001", int.MaxValue)),
+        ];
+
+        CompactionPlan plan = await history.CompactAsync(After(Day(100)), retainDays: 30);
+
+        string folded = Assert.Single(plan.FoldedChanges);
+        string kept = Assert.Single(paths, p => p != folded);
+        Diagnostic diagnostic = Assert.Single(plan.Diagnostics);
+        Assert.Equal((DiagnosticCodes.HistoryFileInvalid, kept), (diagnostic.Code, diagnostic.File));
+        Assert.Equal([kept], history.Changes);
+        Assert.Equal(new ChangeFindingCount("XP001", int.MaxValue, 0), Assert.Single(history.State!.ChangeTotals!.Findings));
+    }
+
+    [Fact]
     public async Task ANewerMajorChangeFileRefusesTheCompaction()
     {
         var history = new TestHistory();

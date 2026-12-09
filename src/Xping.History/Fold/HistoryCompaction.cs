@@ -158,8 +158,12 @@ public static class HistoryCompaction
             prunedBefore = cutoff;
 
         // Step 6, change files (Spec 083 §5.4): those recorded before the cutoff are folded into
-        // changeTotals and deleted; invalid ones are reported and left, as invalid run files.
-        List<KeyValuePair<string, ChangeFile>> oldChanges = [];
+        // changeTotals and deleted; invalid ones are reported and left, as invalid run files. So is
+        // one whose counts would overflow the totals.
+        var changeTally = new ChangeTally();
+        if (stored?.ChangeTotals is { } storedTotals)
+            changeTally.Add(storedTotals);
+        List<string> oldChanges = [];
         foreach (KeyValuePair<string, HistoryRead<ChangeFile>> change in changes.OrderBy(c => c.Key, StringComparer.Ordinal))
         {
             if (!change.Value.IsValid)
@@ -169,7 +173,17 @@ public static class HistoryCompaction
             }
             else if (change.Value.Value.RecordedAt < cutoff)
             {
-                oldChanges.Add(new(change.Key, change.Value.Value));
+                if (changeTally.TryAdd(change.Value.Value))
+                {
+                    oldChanges.Add(change.Key);
+                }
+                else
+                {
+                    diagnostics.Add(DiagnosticCodes.Create(
+                        DiagnosticCodes.HistoryFileInvalid,
+                        $"History file {change.Key} is invalid and is not used: its counts overflow the change totals.",
+                        change.Key));
+                }
             }
         }
 
@@ -188,7 +202,7 @@ public static class HistoryCompaction
 
             // Every run retention deletes was folded, here or before; dropped runs never were (§6).
             PrunedRuns = (stored?.PrunedRuns ?? 0) + pruned.Count,
-            ChangeTotals = ChangeTally.Fold(stored?.ChangeTotals, oldChanges.Select(c => c.Value)),
+            ChangeTotals = changeTally.ToTotals(),
             Folded = [.. allFolded.Where(f => f.StartedAt >= cutoff).OrderBy(f => f.Path, StringComparer.Ordinal)],
 
             // A pair is stored when its first-seen run is folded; pairs seen only in runs still
@@ -207,7 +221,7 @@ public static class HistoryCompaction
             [.. eligiblePaths.Order(StringComparer.Ordinal)],
             [.. pruned.Concat(dropped).Order(StringComparer.Ordinal)],
             dropped.Order(StringComparer.Ordinal).ToArray(),
-            [.. oldChanges.Select(c => c.Key)],
+            [.. oldChanges],
             diagnostics);
     }
 

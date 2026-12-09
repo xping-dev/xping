@@ -280,17 +280,7 @@ internal sealed class VerifierWalk
             changeFiles = await _blobs.ChangesAsync(Files(source, IsChange)).ConfigureAwait(false);
         }
 
-        CompactionPlan plan;
-        try
-        {
-            plan = HistoryCompaction.Plan(meta, state, shards, runs, changeFiles, options, now);
-        }
-        catch (OverflowException)
-        {
-            // Forged counts can sum past what state.changeTotals holds; no compaction could have written it.
-            return Replay.Failed(HistoryPaths.State, "the replay's change totals overflow");
-        }
-
+        CompactionPlan plan = HistoryCompaction.Plan(meta, state, shards, runs, changeFiles, options, now);
         if (plan.Refused)
             return Replay.Failed(null, "the replay is refused: " + string.Join(" ", plan.Diagnostics.Select(d => d.Message)));
         if (plan.IsEmpty)

@@ -45,25 +45,38 @@ internal sealed class ChangeTally
         AddFindings(change.Findings);
     }
 
-    /// <summary>The stored totals plus the files folded now; the stored totals when no file is folded.</summary>
-    /// <exception cref="OverflowException">A sum no longer fits the file's integers.</exception>
-    public static ChangeTotals? Fold(ChangeTotals? stored, IEnumerable<ChangeFile> folded)
+    /// <summary>
+    /// Adds the file unless a sum would no longer fit <c>state.changeTotals</c>'s integers. Each file
+    /// can be valid while their sum isn't (forged counts, Spec 083 §14); compaction leaves such a file
+    /// in place, as an invalid one, so it never writes totals it can't hold.
+    /// </summary>
+    public bool TryAdd(ChangeFile change)
     {
-        var tally = new ChangeTally();
-        if (stored is not null)
-            tally.Add(stored);
-        foreach (ChangeFile change in folded)
-            tally.Add(change);
+        bool fits = Fits(Analyzed + 1)
+            && Fits(WithFindings + 1)
+            && change.Findings.All(f =>
+            {
+                (long count, long suppressed) = _findings.GetValueOrDefault(f.RuleId);
+                return Fits(count + f.Count) && Fits(suppressed + f.Suppressed);
+            });
+        if (fits)
+            Add(change);
+        return fits;
+    }
 
-        return tally.Analyzed == 0
+    /// <summary>The totals as <c>state.changeTotals</c> stores them; null when nothing is tallied.</summary>
+    /// <exception cref="OverflowException">A sum doesn't fit; never after <see cref="TryAdd"/> alone.</exception>
+    public ChangeTotals? ToTotals() =>
+        Analyzed == 0
             ? null
             : new ChangeTotals(
-                checked((int)tally.Analyzed),
-                checked((int)tally.WithFindings),
-                tally.First!.Value,
-                tally.Last!.Value,
-                [.. tally.Findings.Select(f => new ChangeFindingCount(f.RuleId, checked((int)f.Count), checked((int)f.Suppressed)))]);
-    }
+                checked((int)Analyzed),
+                checked((int)WithFindings),
+                First!.Value,
+                Last!.Value,
+                [.. Findings.Select(f => new ChangeFindingCount(f.RuleId, checked((int)f.Count), checked((int)f.Suppressed)))]);
+
+    private static bool Fits(long value) => value <= int.MaxValue;
 
     private void Span(DateTimeOffset at)
     {
