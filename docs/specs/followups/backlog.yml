@@ -100,3 +100,22 @@
     and the assembly-dependent steps of Spec 006 §5.2 (1 run-attempt filter, 2 Indistinct drop, 4 first-in-Tests-order
     grouping, 5 assembled attempt order and Number), as Spec 006 §5.1, §5.2 and §15 now say.
   created: '2026-12-02'
+- id: FU-061-0001
+  from:
+    spec: '061'
+    phase: null
+    pr: 285
+    finding: null
+  target_spec: null
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: true
+  summary: 'Make Xping.Session''s public API a contract at the first public release, 2.0.0-beta.1 (Spec
+    061 O3; alphas carry none). At that release - (1) AGENTS.md adds Xping.Session''s public API to the
+    schema/*.json exception; (2) move every entry from src/Xping.Session/PublicAPI.Unshipped.txt to
+    PublicAPI.Shipped.txt; (3) set RS0026 back from none in .editorconfig and make FailureSignatureBuilder.Build
+    one overload, or keep it off with a comment saying why. In the release after it - (4) set EnablePackageValidation
+    and PackageValidationBaselineVersion 2.0.0-beta.1 in Xping.Session.csproj: validation compares against
+    a version already on nuget.org.'
+  created: '2026-12-09'
