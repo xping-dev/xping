@@ -193,7 +193,7 @@ public static class BackfillArchive
         {
             for (int i = 1; i < segments.Length; i++)
             {
-                string parent = string.Join('/', segments[..i]);
+                string parent = string.Join('/', segments[..i]).Normalize(NormalizationForm.FormC);
                 if (filesByName.Contains(parent))
                     return Refused(ArchiveRefusal.Corrupt, $"the entry '{Printable(string.Join('/', segments))}' is inside the file '{Printable(parent)}'");
             }

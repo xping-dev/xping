@@ -79,6 +79,21 @@ public sealed class BackfillArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEntryUnderAFileInAnotherNormalFormIsRefusedBeforeWriting()
+    {
+        // NFC "é" is a file; NFD "é" is the second entry's parent. APFS folds the two, ext4
+        // doesn't, so only the name check makes the archive read alike on both.
+        byte[] zip = Zip(("é", "x"), ("é/b.xml", "<a/>"));
+
+        ArchiveExtraction result = await Extract(zip);
+
+        Assert.False(result.Extracted);
+        Assert.Equal(ArchiveRefusal.Corrupt, result.Refusal);
+        Assert.Contains("inside the file", result.Reason!, StringComparison.Ordinal);
+        Assert.Empty(System.IO.Directory.EnumerateFileSystemEntries(Directory));
+    }
+
+    [Fact]
     public async Task TheSizeIsCountedNotTrusted()
     {
         // The header says 10 bytes; the data inflates to 4 000. Taking the header's word would
