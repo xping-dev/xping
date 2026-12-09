@@ -12,23 +12,18 @@ public sealed class RedactionTests
     [Theory]
     [InlineData("Authorization: Bearer abc123", "Authorization: <secret>")]
     [InlineData("authorization:Bearer abc123", "authorization:<secret>")]
-    [InlineData("X-API-Key: xpg_live_1234", "X-API-Key: <secret>")]
-    [InlineData("sent\nX-Api-Key: xpg_live_1234\nnext", "sent\nX-Api-Key: <secret>\nnext")]
+    [InlineData("sent\nX-Api-Key: k1\nnext", "sent\nX-Api-Key: <secret>\nnext")]
     public void HeaderValuesAreRemoved(string text, string expected)
     {
         Assert.Equal(expected, Redaction.Scrub(text));
     }
 
     [Theory]
-    [InlineData("code=abc&state=xyz", "code=<secret>&state=<secret>")]
-    [InlineData("grant_type=refresh_token&refresh_token=r1 more", "grant_type=refresh_token&refresh_token=<secret> more")]
-    [InlineData("device_code=d1", "device_code=<secret>")]
-    [InlineData("code_verifier=v1", "code_verifier=<secret>")]
     [InlineData("token=t1&token_type_hint=refresh_token", "token=<secret>&token_type_hint=refresh_token")]
-    [InlineData("/callback?code=abc", "/callback?code=<secret>")]
+    [InlineData("grant_type=refresh_token&refresh_token=r1 more", "grant_type=refresh_token&refresh_token=<secret> more")]
     [InlineData("#access_token=opaque123&expires_in=900", "#access_token=<secret>&expires_in=900")]
     [InlineData("id_token=i1", "id_token=<secret>")]
-    [InlineData("client_id=xping-cli&client_secret=s1", "client_id=xping-cli&client_secret=<secret>")]
+    [InlineData("client_id=app&client_secret=s1", "client_id=app&client_secret=<secret>")]
     public void FormFieldsAreRemoved(string text, string expected)
     {
         Assert.Equal(expected, Redaction.Scrub(text));
@@ -44,6 +39,14 @@ public sealed class RedactionTests
         Assert.Equal(text, Redaction.Scrub(text));
     }
 
+    [Theory]
+    [InlineData("git exited with code=2")]
+    [InlineData("""{"state": "cancelled", "code": "E42"}""")]
+    public void ExitCodesAndStatesAreNotSecrets(string text)
+    {
+        Assert.Equal(text, Redaction.Scrub(text));
+    }
+
     [Fact]
     public void TokenValuesInAJsonBodyAreRemoved()
     {
@@ -55,13 +58,13 @@ public sealed class RedactionTests
     }
 
     [Fact]
-    public void TokenValuesInTheStoredRecordAreRemoved()
+    public void CamelCaseTokenValuesInAJsonBodyAreRemoved()
     {
-        const string record = """{"refreshToken":"r1","accessToken":"a1","email":"jane@example.com"}""";
+        const string body = """{"refreshToken":"r1","accessToken":"a1","email":"jane@example.com"}""";
 
         Assert.Equal(
             """{"refreshToken":"<secret>","accessToken":"<secret>","email":"jane@example.com"}""",
-            Redaction.Scrub(record));
+            Redaction.Scrub(body));
     }
 
     // Spec 008 §7: the CI tokens with a prefix are scrubbed by shape even when never registered.
@@ -89,7 +92,7 @@ public sealed class RedactionTests
     }
 
     [Theory]
-    [InlineData("Xping.Cli.Auth failed in System.Net.Http")]
+    [InlineData("Xping.Cli.Commands failed in System.Net.Http")]
     [InlineData("at Microsoft.Extensions.Configuration.FileConfigurationProvider.HandleException()")]
     [InlineData("at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess(Task task)")]
     public void ADottedTypeNameIsKept(string text)

@@ -169,7 +169,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 - `dotnet build` is clean, `dotnet format --verify-no-changes` passes, `dotnet test` passes for every project.
 - `Directory.Build.props`: `NoWarn` is `1701;1702` for `src/` and `CA1515;CA2007;CA1859;CS1591` for tests, each with a reason that doesn't name `sdk-dotnet`. `.editorconfig` has no `Internals` section, and `IDE0005` is a warning for every `.cs` file.
 - `grep -rn "DurationFormatter\|StackFrameLookup\|SystemEnvironmentVariableProvider\|ArgumentValidation\|CallerArgumentExpression" src tests --include='*.cs' --include='*.csproj'` finds nothing.
-- `grep -rniE "xping cloud|\bportal\b|dashboard|xping (report|where|clear)|xping\.cli\.auth|uploader|xpg_live|device_?code|code_?verifier|the pilot" src tests --include='*.cs'` finds only provenance headers (`Copied from xping-dev/dashboard@…`), `NoCloudDependencyTests`, and files §3.6 assigns to a spec not yet in `main`. `grep -rni "pilot" docs/reference schema --include='*.md'` finds nothing.
+- `grep -rniE "xping cloud|\bportal\b|dashboard|xping (report|where|clear)|xping\.cli\.auth|uploader|xpg_live|device_?code|code_?verifier|the pilot" src tests --include='*.cs'` finds only provenance headers (`Copied from` or `Adapted from xping-dev/dashboard@…`), `NoCloudDependencyTests`, the CI log section's `Xping report: <outcome>` title and its tests (Spec 036 §7.3: the current product's wording, not the old `report` command), and files §3.6 assigns to a spec not yet in `main`. `grep -rni "pilot" docs/reference schema --include='*.md'` finds nothing.
 - `Directory.Packages.props` has System.CommandLine 3.0.x.
 
 ## 6. Decisions
