@@ -74,7 +74,10 @@ public sealed class CompactionPlan
     /// </summary>
     /// <returns>The changes by path; empty for an empty plan.</returns>
     /// <exception cref="HistoryWriteException">A file readers would reject, such as one over the size limit; the message names it.</exception>
-    public IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> Changes()
+    public IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> Changes() => Changes(HistoryJson.MaxFileBytes);
+
+    /// <summary><see cref="Changes()"/> with another size limit, so tests can reach it without 64 MiB files.</summary>
+    internal IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> Changes(int maxBytes)
     {
         var changes = new SortedDictionary<string, ReadOnlyMemory<byte>?>(StringComparer.Ordinal);
         if (IsEmpty)
@@ -84,7 +87,7 @@ public sealed class CompactionPlan
         {
             // Not a conditional expression: its null would convert through byte[] to an empty memory.
             if (shard.Value is { } value)
-                changes[shard.Key] = Write(shard.Key, () => HistoryJson.Write(value, State.Window));
+                changes[shard.Key] = Write(shard.Key, () => HistoryJson.Write(value, State.Window, maxBytes));
             else
                 changes[shard.Key] = null;
         }
@@ -101,7 +104,7 @@ public sealed class CompactionPlan
         foreach (string run in pruned.Except(FoldedRuns, StringComparer.Ordinal))
             changes[HistoryPaths.FoldMarker(run)] = null;
 
-        changes[HistoryPaths.State] = Write(HistoryPaths.State, () => HistoryJson.Write(State));
+        changes[HistoryPaths.State] = Write(HistoryPaths.State, () => HistoryJson.Write(State, maxBytes));
         return changes;
     }
 

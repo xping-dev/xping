@@ -16,6 +16,12 @@ public static class HistoryPaths
     /// <summary>The folder of run files, one per job.</summary>
     public const string Runs = "runs/";
 
+    /// <summary>The folder of change files (Spec 083 §5).</summary>
+    public const string Changes = "changes/";
+
+    /// <summary>The folder of the compaction state, the shards and the fold markers.</summary>
+    public const string Stats = "stats/";
+
     /// <summary>The compaction state.</summary>
     public const string State = "stats/state.json";
 
@@ -54,5 +60,20 @@ public static class HistoryPaths
 
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(IdentityKeys.DeclarationKey(testKey)));
         return Shards + Convert.ToHexStringLower(hash, 0, 1) + ".json";
+    }
+
+    /// <summary>
+    /// Whether a path is a history path (Spec 084 §2): <see cref="Meta"/>, or under <see cref="Runs"/>,
+    /// <see cref="Changes"/> or <see cref="Stats"/>. Other files on the branch are ignored.
+    /// </summary>
+    /// <param name="path">A path on the branch.</param>
+    /// <returns>Whether it is one.</returns>
+    public static bool IsHistoryPath(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return path == Meta
+            || path.StartsWith(Runs, StringComparison.Ordinal)
+            || path.StartsWith(Changes, StringComparison.Ordinal)
+            || path.StartsWith(Stats, StringComparison.Ordinal);
     }
 }
