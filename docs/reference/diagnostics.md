@@ -8,7 +8,7 @@ Source: `src/Xping.Core/Diagnostics/DiagnosticCodes.cs`; a test keeps this page 
 |---|---|---|---|
 | XPD001 | `InputFormatUnknown` | error | No importer can read the file, or the importer called doesn't read its format (a JUnit importer given a file whose root is `TestRun`). |
 | XPD002 | `InputUnreadable` | error | Malformed or truncated XML or JSON, an invalid `schemaVersion`, or a file that can't be opened. |
-| XPD003 | `SchemaVersionUnsupported` | error | The file's major schema version is not this Xping's major: newer, or older such as the pilot's `0.1`. The message names both versions. |
+| XPD003 | `SchemaVersionUnsupported` | error | The file's major schema version is not this Xping's major: newer, or older such as the `0.1` written by the `Xping.Sdk.*` 1.0.0-rc packages. The message names both versions. |
 | XPD004 | `ExecutionSkipped` | warning | One execution is unusable (for example, no test name or an outcome from a newer schema), or one testcase of a JUnit file has no name. The rest of the file is read. |
 | XPD005 | `TestsWithoutFingerprint` | info | Once per imported file: N tests have no fingerprint and are keyed by their name, so a rename starts a new history. Names the first five. |
 | XPD006 | `CaseIdUnsafe` | warning | Once per method whose cases can't be told apart: a display name cut short, an argument shown only as its type name, an unbalanced argument list, or two cases that printed alike. All its cases share one history; when even that can't split them, they get none. Names the test, the reason and an example display name. |

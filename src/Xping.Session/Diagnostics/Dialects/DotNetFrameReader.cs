@@ -48,10 +48,56 @@ internal sealed class DotNetFrameReader : FrameReader
         // Compiler-generated names carry ordinals ("<Place>d__5", "<>c__DisplayClass4_0") that
         // renumber when a method or lambda is added above, so they are rewritten to the method the
         // author declared. Generic arity stays: Repo`1 and Repo`2 are different types.
-        string text = StackFrameLookup.DeclaredMethod(match.Groups["identifier"].Value) +
+        string text = DeclaredMethod(match.Groups["identifier"].Value) +
                       match.Groups["arguments"].Value;
 
         frame = new ReadFrame(text, FrameworkNamespaces.IsFramework(text));
         return LineKind.Frame;
+    }
+
+    /// <summary>
+    /// Rewrites a compiler-generated identifier back to the method the author declared, leaving
+    /// every other part of the identifier as the runtime printed it.
+    /// </summary>
+    private static string DeclaredMethod(string frame)
+    {
+        // Async and iterator methods compile to a nested type: "Type+<Setup>d__1.MoveNext", and
+        // lambdas to "Type.<>c__DisplayClass4_0.<Setup>b__0". Both name the original method between
+        // angle brackets, but the lambda form also carries an empty "<>" pair in front of the
+        // closure class, so the first bracket pair is not necessarily the informative one.
+        int first = frame.IndexOf('<');
+        if (first >= 0)
+        {
+            string? declared = LastBracketedName(frame, first);
+            if (declared != null)
+            {
+                // Everything in front of the first generated segment is the type the author wrote.
+                string owner = frame.Substring(0, first).TrimEnd('.', '+');
+                frame = owner.Length == 0 ? declared : owner + "." + declared;
+            }
+        }
+
+        return frame;
+    }
+
+    /// <summary>
+    /// Returns the last non-empty name enclosed in angle brackets, or <see langword="null"/>.
+    /// </summary>
+    private static string? LastBracketedName(string frame, int from)
+    {
+        string? found = null;
+
+        for (int i = from; i >= 0 && i < frame.Length; i = frame.IndexOf('<', i + 1))
+        {
+            int close = frame.IndexOf('>', i + 1);
+            if (close < 0)
+                break;
+
+            // "<>" fronts a closure class and names nothing; the method's own name follows it.
+            if (close > i + 1)
+                found = frame.Substring(i + 1, close - i - 1);
+        }
+
+        return found;
     }
 }

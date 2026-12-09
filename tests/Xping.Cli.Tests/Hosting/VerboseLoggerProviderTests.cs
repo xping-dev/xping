@@ -27,7 +27,7 @@ public sealed class VerboseLoggerProviderTests : IDisposable
     [Fact]
     public void NothingIsWrittenWithoutVerbose()
     {
-        _provider.CreateLogger("Xping.Cli.Auth").LogInformation("hello");
+        _provider.CreateLogger("Xping.Cli.Commands").LogInformation("hello");
 
         Assert.Empty(_error.ToString());
     }
@@ -37,7 +37,7 @@ public sealed class VerboseLoggerProviderTests : IDisposable
     {
         _options.Verbose = true;
 
-        _provider.CreateLogger("Xping.Cli.Auth").LogInformation("hello");
+        _provider.CreateLogger("Xping.Cli.Commands").LogInformation("hello");
 
         Assert.Equal("hello" + Environment.NewLine, _error.ToString());
     }
@@ -48,7 +48,7 @@ public sealed class VerboseLoggerProviderTests : IDisposable
         _options.Verbose = true;
 
         _provider.CreateLogger("System.Net.Http.HttpClient").LogInformation("GET https://example");
-        _provider.CreateLogger("Xping.Sdk.Core.Uploader").LogInformation("upload");
+        _provider.CreateLogger("Xping.History").LogInformation("history");
 
         Assert.Empty(_error.ToString());
     }
@@ -58,7 +58,7 @@ public sealed class VerboseLoggerProviderTests : IDisposable
     {
         _options.Verbose = true;
 
-        _provider.CreateLogger("Xping.Cli.Auth").LogDebug("detail");
+        _provider.CreateLogger("Xping.Cli.Commands").LogDebug("detail");
 
         Assert.Empty(_error.ToString());
     }
@@ -68,11 +68,11 @@ public sealed class VerboseLoggerProviderTests : IDisposable
     {
         _options.Verbose = true;
 
-        _provider.CreateLogger("Xping.Cli.Auth").LogWarning(
-            new InvalidOperationException("refresh_token=abc failed"), "sent code={Code}", "xyz");
+        _provider.CreateLogger("Xping.Cli.Commands").LogWarning(
+            new InvalidOperationException("refresh_token=abc failed"), "sent token={Token}", "xyz");
 
         string written = _error.ToString();
-        Assert.Contains("sent code=<secret>", written, StringComparison.Ordinal);
+        Assert.Contains("sent token=<secret>", written, StringComparison.Ordinal);
         Assert.Contains("refresh_token=<secret> failed", written, StringComparison.Ordinal);
         Assert.DoesNotContain("xyz", written, StringComparison.Ordinal);
         Assert.DoesNotContain("abc", written, StringComparison.Ordinal);
