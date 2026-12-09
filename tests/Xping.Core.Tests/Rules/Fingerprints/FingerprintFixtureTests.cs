@@ -23,6 +23,7 @@ public sealed class FingerprintFixtureTests
         ["bound-loosened"] = ["Acme.Billing.Tests.PremiumFeeTests.Calculate_PremiumOrder_ChargesAFee", "Acme.Billing.Tests.PremiumFeeTests.Score_IsOnTheRatingScale"],
         ["equal-strength-rewrite"] = ["Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_ReturnsFee"],
         ["expectation-unchanged"] = ["Acme.Billing.Tests.ExportTests.ExportPath_JoinsWithABackslash", "Acme.Billing.Tests.ExportTests.Export_StandardOrder_WritesTheQuotedFee"],
+        ["expected-local-changed"] = ["Acme.Billing.Tests.InvoiceTests.Currency_NewInvoice_IsTheDefault", "Acme.Billing.Tests.InvoiceTests.Fee_StandardOrder_IsCharged"],
         ["helper-moved"] = ["Acme.Billing.Tests.RefundServiceTests.Refund_PartialAmount_UpdatesTheInvoice"],
         ["jest-weakened"] = ["Cart totals applies the voucher", "Cart totals lists every item"],
         ["problem1-timeout"] = ["Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms"],
