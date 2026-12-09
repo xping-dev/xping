@@ -269,7 +269,8 @@ public sealed record BackfillArtifactRule(string Name, string? WorkflowFile, str
 
 - `SourceId` is opaque to core and handed back to the source (`ListJobsAsync`, `FetchAsync`).
 - `JobIdentity` and `RunnerFacts` are Spec 024's, so a source builds them with the same rules (`EnvironmentCapture.ReadJob` parses a GitLab job name; Spec 024 §5.2).
-- The three adapters return `NotBuilt` until their source spec lands.
+- The three adapters return `NotBuilt` until their source spec lands (`BackfillSourceResult.NotBuilt`; `Available(source)` and `Unavailable(reason)` build the others).
+- The contract also gets `BackfillSourceContractTests` (each adapter's `NotBuilt`, `IsEmpty`, the exception's default `Unreachable`) and `BackfillHttpClientTests` (§7.4's log line and budget) beside §12.1's.
 
 ### 7.2 What a source must do
 
@@ -298,9 +299,10 @@ public sealed record ArchiveExtraction(bool Extracted, int Files, long Bytes, Ar
 public enum ArchiveRefusal { Limit, Corrupt }   // Limit: a size or count limit; Corrupt: anything else (bad entry, header, CRC, truncation, empty)
 ```
 
-- At most 256 MiB read from the stream, 10 000 entries and 1 GiB extracted; the sizes are counted as bytes are written, not trusted from the headers.
-- Regular files only: an entry with a Unix symlink or other non-file mode in its external attributes is refused. Names: `/` and `\` as separators; no empty, `.` or `..` segment; not rooted; no drive letter; no character below U+0020; each resolved path must be under `directory`. A name that appears twice is refused.
-- `ExtractGzipAsync`: the same stream and total limits, 10 000 members, 256 MiB per member; each member's CRC32 and length checked; member names ignored (Spec 054 §6.1).
+- At most 256 MiB read from the stream, 10 000 entries and 1 GiB extracted (public constants `MaxReadBytes`, `MaxEntries`, `MaxExtractedBytes`, `MaxMemberBytes`); the sizes are counted as bytes are written, not trusted from the headers. A zip is copied to a temp file outside `directory` (the zip reader needs a seekable stream), under the read limit. An entry whose written size or CRC-32 differs from its header is `Corrupt` (the runtime's zip reader stops a deflated entry at its header's size, so a header that understates is caught here, not by the total). The entry count is taken before the zip reader opens the archive (it makes an object per entry): the largest of the end-of-central-directory record's count, the zip64 record's count when there is one, and the central directory headers walked from each record's offset, each walk stopping past the limit. Both records count because the reader takes zip64 only when an EOCD field is saturated, so a zip64 record can disagree with what the reader walks. A saturated EOCD field (count 0xFFFF, offset 0xFFFFFFFF) is zip64's sentinel and is left out when there is a zip64 record.
+- Regular files only: an entry with a Unix symlink or other non-file mode in its external attributes is refused; a directory entry (name ending in a separator) only creates its directory. Names: `/` and `\` as separators; no empty, `.` or `..` segment; not rooted; no drive letter; no `:` (a Windows alternate data stream); no segment ending in a dot or a space (Windows drops them); no character below U+0020 and no lone surrogate; each resolved path must be under `directory`. These hold on every OS, so an archive reads alike everywhere. A name that appears twice is refused, compared ignoring case and in Unicode NFC (on macOS and Windows names differing in case are one file, and APFS takes NFC and NFD as one too), and so is an entry under a name another entry writes as a file. Every name is checked before anything is written. A file or directory the filesystem still won't create beside the others (a folding the checks don't know) is `Corrupt`, not a disk failure. An archive with no file is `Corrupt`. Entry names in a `Reason` have control characters replaced and are cut at 200 characters.
+- `ExtractGzipAsync`: the same stream and total limits, 10 000 members, 256 MiB per member; each member's CRC32 and length checked; member names ignored (Spec 054 §6.1). Members are split by reading the header and trailer around each member's deflate data (RFC 1952), so a stream with bytes after the last member, an empty stream or a reserved flag is `Corrupt`. `prefix` must be a plain file name (`ArgumentException` otherwise).
+- Cancellation or a disk failure empties `directory` too, then rethrows.
 - A refused archive is the job's `Failed` (the run is retried next time; a source spec may treat a refused archive as permanent and say why).
 
 ### 7.4 The backfill HTTP client
@@ -308,9 +310,10 @@ public enum ArchiveRefusal { Limit, Corrupt }   // Limit: a size or count limit;
 Built by the CLI for `CreateBackfillSource`, separate from `IProviderApi`'s (Spec 047 §7: its 30 s total budget fits a lookup, not a backfill):
 
 - `AllowAutoRedirect = false`: the client never follows a `3xx` itself, so no host other than `ApiUrl` is called, except by the explicit second request of Spec 055 §7.2 (GitHub) and Spec 054 §7.1 (gitlab.com), under AGENTS.md's backfill exception (O1), which is why the client has no host guard: each of those classes checks its own host set. No client-wide download mode is added: each source follows its provider's one redirect in its own class, with this client, and a later source that needs the same specifies its own, under the same rule.
-- 30 s per request; a download (a response read as a stream) 5 min.
-- JSON bodies over 8 MiB are not parsed (`Failed` for a job, `Unreachable` for a listing, or the run's failure where §7.2 allows it), as Spec 047 §7.
-- The verbose log gets one line per request: method, path without query, status, milliseconds. Never a header or a body. The storage requests of Spec 055 §7.2 and Spec 054 §7.1 log their host instead of their path.
+- 30 s per request; a download (a response read as a stream) 5 min. The client's own timeout is the 30 s (`HttpClient.Timeout`: the whole of a buffered request, the headers of a streamed one); a source reading a download's body cancels it after `BackfillHttp.DownloadTimeout`.
+- JSON bodies over 8 MiB (`BackfillHttp.MaxJsonBytes`) are not parsed (`Failed` for a job, `Unreachable` for a listing, or the run's failure where §7.2 allows it), as Spec 047 §7.
+- The verbose log gets one line per request: method, path without query, status (or `failed`), milliseconds. Never a header or a body. The storage requests of Spec 055 §7.2 and Spec 054 §7.1 log their host instead of their path: any request whose scheme and host aren't `ApiUrl`'s logs its host.
+- Code: `BackfillHttpClient.Create(apiUrl, logger)` in `Xping.Cli/Hosting` (a `SocketsHttpHandler` under a logging `DelegatingHandler`); the budgets in `Xping.Providers.Abstractions/Backfill/BackfillHttp` (`RequestTimeout`, `DownloadTimeout`, `MaxJsonBytes`), so a source reads them from the contract. Built in phase 1; phase 2 creates it per backfill.
 
 ## 8. Exit codes
 
@@ -387,7 +390,7 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 ### 12.1 Unit (`Xping.Cli.Tests/Backfill`, `Xping.Providers.Abstractions.Tests/Backfill`)
 
 - `BackfillRuns`: `RunsInHistoryComeFromThePathPrefix` / `AnUnparsablePathIsIgnored` / theory `EachCheckSkipsTheRun` (§5.1's rows: a `workflowRun` or tag event, another repository, another branch, a PR, a short SHA, a run id with a letter, a start outside the range) / `AMissingSourcePartLeavesTheKeyCoarser` / `TheBackfillMachinesHostIsNeverUsed`.
-- `BackfillArchive`: `AZipIsExtracted` / theory `AHostileEntryIsRefused` (`../x`, `/etc/x`, `C:\x`, a symlink entry, a duplicate name, a control character) / `TheSizeIsCountedNotTrusted` (an entry whose header lies) / `TooManyEntriesIsRefused` / `ARefusedArchiveLeavesTheDirectoryEmpty`; for `ExtractGzipAsync`, Spec 054 §12's `GzipMembersSplitExactly` / `AHostileGzipIsRefused` / `ARefusedGzipLeavesTheDirectoryEmpty` / `TheMemberNameIsIgnored`.
+- `BackfillArchive`: `AZipIsExtracted` / theory `AHostileEntryIsRefused` (`../x`, `/etc/x`, `C:\x`, a symlink entry, a duplicate name, a control character) / `TheSizeIsCountedNotTrusted` (an entry whose header lies) / `TheExtractedTotalIsCountedAcrossEntries` / `TooManyEntriesIsRefused` / `ARefusedArchiveLeavesTheDirectoryEmpty`; for `ExtractGzipAsync`, Spec 054 §12's `GzipMembersSplitExactly` / `AHostileGzipIsRefused` / `ARefusedGzipLeavesTheDirectoryEmpty` / `TheMemberNameIsIgnored`.
 
 ### 12.2 End to end (`Xping.Cli.IntegrationTests/Backfill`)
 
@@ -414,7 +417,7 @@ Existing tests that change, since `backfill` now gates before reading config (§
 | `Xping.Providers.Abstractions/Backfill` | New: §7.1's types (with Spec 055's `BackfillSourceOptions` and `AttemptStartedAt`), `BackfillArchive`; `ICiProviderAdapter.CreateBackfillSource` (the three adapters return `NotBuilt`). Spec 008 §10's sketch was never built. |
 | `Xping.Cli/Backfill` | New: `BackfillOptions`, `BackfillPipeline`, `BackfillRuns`. |
 | `Xping.Cli/Commands/BackfillCommand.cs` | Calls the pipeline; `--provider` added; `--since` and `--max-runs` validated (§3); no `RepoConfig.TryLoad`. |
-| `Xping.Cli/Hosting` | The backfill `HttpClient` (§7.4). |
+| `Xping.Cli/Hosting` | The backfill `HttpClient` (§7.4), `BackfillHttpClient` (phase 1; created by the pipeline in phase 2). |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD079–XPD083. |
 | `docs/reference/history.md` | "Backfill": §9's job per provider, the order with `compact`, resuming. |
 | `docs/reference/commands.md` | Regenerated (Spec 046). |
