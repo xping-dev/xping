@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -84,7 +83,7 @@ public sealed partial class FingerprintAddFixtureTests
         FingerprintAddFixture before = FingerprintAddFixture.Run(name);
         foreach (FixtureFile file in before.Files.Where(f => f.Changed))
         {
-            FileDiscovery discovery = CSharpTestDiscovery.Discover(file.Path, FingerprintAddFixture.Text(file.Written!));
+            FileDiscovery discovery = CSharpTestDiscovery.Discover(file.Path, FingerprintAddFixture.Text(file.Written!), TestContext.Current.CancellationToken);
             Assert.True(discovery.Parsed);
 
             FingerprintPlan replanned = new CSharpFingerprintWriter().Plan(
@@ -137,7 +136,7 @@ public sealed partial class FingerprintAddFixtureTests
                 References.Value,
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-            Microsoft.CodeAnalysis.Diagnostic[] errors = [.. compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)];
+            Microsoft.CodeAnalysis.Diagnostic[] errors = [.. compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(d => d.Severity == DiagnosticSeverity.Error)];
             Assert.True(errors.Length == 0, $"{name} [{string.Join(';', symbols)}]: {string.Join(Environment.NewLine, errors.Select(e => e.ToString()))}");
         }
     }

@@ -72,6 +72,17 @@ After this, `src/` projects have `NoWarn` `1701;1702` and test projects `CA1515;
 
 A doomed member in a kept file (`JsonSessionStore`'s reads and deletes, Spec 060 §3.3) gets `#pragma warning disable` before it and `restore` after it, with the same comment. A doomed file still in `main` when this spec's phase 2 lands gets one line under its headers: `#pragma warning disable <codes> // Deleted by Spec <NNN> §<n>.`, listing only the codes that fire in it (an unused suppression is itself reported, `IDE0079`). The pragma goes with the file. If the other spec lands first, there is nothing to do. Today the list is: `EnvironmentDetector.cs` (`CA1031`, `CA1848`, `CA1873`), `PullRequestContext.cs` (`CA1056`), `AzureDevOpsPullRequestDetector.cs`, `CompositePullRequestContextDetector.cs`, `GitHubPullRequestDetector.cs`, `GitLabPullRequestDetector.cs` (`CA1031`, `CA1848`, `CA1873`), and in `Xping.Providers.Abstractions.Tests` `EnvironmentDetectorTests.cs` (`CA1031`, `CA1707`, `xUnit1051`), `NoOpEnvironmentDetectorTests.cs` (`CA1707`, `xUnit1051`), `EnvironmentInfoBuilderTests.cs` and every `PullRequest/` test file with underscore names except `PullRequestEnvironmentTests.cs` (`CA1707`), all Spec 008 §12.1; `FindingCoordinator.cs` (`CA1031`, Spec 060 §3.1).
 
+#### 3.1.4 As built (phase 2)
+
+`main` had moved on by the time phase 2 ran. What changed from the counts above:
+
+- No doomed file or doomed `JsonSessionStore` member was left (Specs 008 and 060 deleted them first), so no pragma was added. `PullRequestEnvironment` and `AzureDevOpsVcsProvider` no longer log: the `[LoggerMessage]` survivors in `src/` are 6, in `JsonSessionStore` (5) and `StoreRetention` (1).
+- `Xping.Cli` gained about 40 `CA1873` hits after this spec was written. They already go through `[LoggerMessage]`, but pass computed arguments (`Redaction.Scrub(ex.ToString())`, interpolated strings, `Milliseconds(…)`). CA1873 flags a computed argument to a `[LoggerMessage]` method even inside `if (logger.IsEnabled(…))`; it accepts the guard only for the `LoggerExtensions` methods. Each call is now behind an `IsEnabled` check, with the argument computed into a local first. Messages, levels and event IDs are unchanged.
+- `CA1711` was not 0: `ReportCounts.SuppressedNew` is renamed `SuppressedInChange`, and the History tests' xUnit collection `ProcessEnvironmentCollection` is renamed `ProcessEnvironmentTests`.
+- `xUnit1051` also fired in `FingerprintAddFixtureTests` and `AttributeClassFileTests`; they pass `TestContext.Current.CancellationToken` too. `LogCommandTests` logs through a `[LoggerMessage]` method.
+- With documentation generated for test projects, `CS1573` reported `HistorySizeGenerator`'s record, which documented one parameter of many; the note moved into its summary.
+- The `catch (Exception)` sites in `Xping.Cli` that already carried a `#pragma warning disable CA1031` with a reason keep it. Only the four survivors without one got `[SuppressMessage]`.
+
 ### 3.2 Dead code
 
 | Item | Users today | Verdict |
@@ -178,7 +189,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 |---|---|
 | Fix analyzer findings in code another spec deletes? | No. Suppress per file with the spec's name (§3.1.3); the line goes with the file. Fixing 15 catch-alls in `EnvironmentDetector` that Spec 008 deletes is wasted work, and keeping the global `NoWarn` until then lets new code in the meantime grow the same findings. |
 | `CA1031`: global suppression or per site? | Per site, with a reason. Four deliberate catch-alls survive, in three files; a later spec that adds one (Spec 018's rule isolation) writes its reason too. |
-| `CA1848`/`CA1873`: suppress or `[LoggerMessage]`? | `[LoggerMessage]`: 5 surviving calls in `src/`, the analyzer's own fix, and it works on netstandard2.0. Tests keep a scoped suppression. |
+| `CA1848`/`CA1873`: suppress or `[LoggerMessage]`? | `[LoggerMessage]`: 6 surviving calls in `src/` (§3.1.4), the analyzer's own fix, and it works on netstandard2.0. Tests keep a scoped suppression. |
 | `IDE0005` in tests? | Yes, with documentation generation on and `CS1591` off. The build showed no other documentation warning in tests. |
 | Drop the OAuth field names? | Yes (§3.4). No flow produces them, and `code`/`state` over-redact. Token and secret names stay. |
 | System.CommandLine 3.0 now or later? | Now: it's a drop-in today, and every command spec adds options to the tree. |

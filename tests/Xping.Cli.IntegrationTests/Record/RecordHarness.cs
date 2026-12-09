@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Xping.Cli.Check;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
-using Xping.Cli.IntegrationTests.Check;
 using Xping.Cli.Record;
 using Xping.Core.Diagnostics;
 using Xping.Core.Git;

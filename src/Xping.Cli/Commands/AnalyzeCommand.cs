@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using System.CommandLine;
-using System.CommandLine.Parsing;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -308,7 +307,11 @@ internal static partial class AnalyzeCommand
             if (run.Failure is { } failure)
             {
                 internalError = true;
-                LogTupleFailed(context.Log, tuple.Id, Redaction.Scrub(failure.SourceException.ToString()));
+                if (context.Log.IsEnabled(LogLevel.Information))
+                {
+                    string detail = Redaction.Scrub(failure.SourceException.ToString());
+                    LogTupleFailed(context.Log, tuple.Id, detail);
+                }
             }
 
             // §6.2: the dump first, the result last, so a result file means every file of the tuple is there.

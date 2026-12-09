@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System;
 using System.Collections.Concurrent;
-using System.IO;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
-using System.Threading;
 using Xping.Session.Identity;
 
 namespace Xping.Session.Diagnostics;
@@ -145,6 +143,7 @@ public static class SourceLocationLookup
         return i > 2 && i < path.Length && path[i] == '/';
     }
 
+    [SuppressMessage("Design", "CA1031", Justification = "Best-effort PDB read: no failure of reflection or symbol reading is worth failing a test run over.")]
     private static (string?, int?) Resolve(MethodInfo method)
     {
         try

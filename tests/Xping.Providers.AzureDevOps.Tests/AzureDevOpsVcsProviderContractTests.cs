@@ -50,13 +50,13 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task ResolveRepositoryAsync_Services_ReturnsTheRepositoryGuid()
+    public async Task ServicesResolvesToTheRepositoryGuid()
     {
         _handler.On(HttpMethod.Get, "/fabrikam/Shop/_apis/git/repositories/web",
             _ => FakeHttpHandler.Respond(200, $$"""{"id":"{{RepositoryId}}","name":"web"}"""), query: "api-version=7.1");
 
         VcsCallResult<VcsRepositoryRef> result =
-            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, default);
+            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.ExternalRepositoryId.Should().Be(RepositoryId);
         RecordedRequest sent = _handler.Requests.Single();
@@ -69,31 +69,31 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     {
         _handler.On(HttpMethod.Get, "/fabrikam/Shop/_apis/git/repositories/web", _ => FakeHttpHandler.Respond(200, $$"""{"id":"{{RepositoryId}}"}"""));
 
-        await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, new VcsCredential(Jwt), default);
+        await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, new VcsCredential(Jwt), TestContext.Current.CancellationToken);
 
         _handler.Requests.Single().Authorization.Should().Be("Bearer " + Jwt);
     }
 
     [Fact]
-    public async Task ResolveRepositoryAsync_ServerWithCollectionAndSpaces_EscapesEachSegment()
+    public async Task AServerWithACollectionAndSpacesEscapesEachSegment()
     {
         VcsRepositoryRef server = new(CiProvider.AzureDevOps, new Uri("https://tfs.example/tfs/Default%20Collection/"), "Online Shop", "My Repo", null);
         _handler.On(HttpMethod.Get, "/tfs/Default%20Collection/Online%20Shop/_apis/git/repositories/My%20Repo",
             _ => FakeHttpHandler.Respond(200, $$"""{"id":"{{RepositoryId}}"}"""));
 
-        VcsCallResult<VcsRepositoryRef> result = await _sut.ResolveRepositoryAsync(server, _credential, default);
+        VcsCallResult<VcsRepositoryRef> result = await _sut.ResolveRepositoryAsync(server, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.ExternalRepositoryId.Should().Be(RepositoryId);
         _handler.Requests.Single().Uri.Query.Should().Be("?api-version=7.1");
     }
 
     [Fact]
-    public async Task ResolveRepositoryAsync_RepositoryNotVisible_IsNotFound()
+    public async Task ARepositoryThatIsNotVisibleIsNotFound()
     {
         _handler.On(HttpMethod.Get, "/fabrikam/Shop/_apis/git/repositories/web", _ => FakeHttpHandler.Respond(404, """{"message":"TF401019"}"""));
 
         VcsCallResult<VcsRepositoryRef> result =
-            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, default);
+            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.NotFound);
     }
@@ -101,13 +101,13 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     [Theory]
     [InlineData(203)]
     [InlineData(200)]
-    public async Task ResolveRepositoryAsync_SignInPage_IsUnauthorized(int status)
+    public async Task ASignInPageIsUnauthorized(int status)
     {
         _handler.On(HttpMethod.Get, "/fabrikam/Shop/_apis/git/repositories/web",
             _ => FakeHttpHandler.Respond(status, "<html><body>Sign in</body></html>", ("Content-Type", "text/html; charset=utf-8")));
 
         VcsCallResult<VcsRepositoryRef> result =
-            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, default);
+            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unauthorized);
     }
@@ -116,23 +116,23 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     [InlineData("""{"name":"web"}""")]
     [InlineData("""{"id":42}""")]
     [InlineData("not json")]
-    public async Task ResolveRepositoryAsync_NoRepositoryId_IsUnexpected(string body)
+    public async Task AResponseWithoutARepositoryIdIsUnexpected(string body)
     {
         _handler.On(HttpMethod.Get, "/fabrikam/Shop/_apis/git/repositories/web", _ => FakeHttpHandler.Respond(200, body));
 
         VcsCallResult<VcsRepositoryRef> result =
-            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, default);
+            await _sut.ResolveRepositoryAsync(_repo with { ExternalRepositoryId = null }, _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unexpected);
     }
 
     [Fact]
-    public async Task CreateCommentAsync_Created_OpensAClosedThreadAndReturnsItsReference()
+    public async Task ACreatedCommentOpensAClosedThreadAndReturnsItsReference()
     {
         _handler.On(HttpMethod.Post, ThreadsPath,
             _ => FakeHttpHandler.Respond(200, """{"id":148,"status":"closed","comments":[{"id":1,"content":"hello"}]}"""), query: "api-version=7.1");
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Json.Should().Be($$"""{"repositoryId":"{{RepositoryId}}","threadId":148,"commentId":1}""");
         JsonElement sent = JsonDocument.Parse(_handler.Requests.Single().Body!).RootElement;
@@ -144,55 +144,55 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_ConfiguredThreadStatus_IsSent()
+    public async Task TheConfiguredThreadStatusIsSent()
     {
         _options.ThreadStatus = "active";
         _handler.On(HttpMethod.Post, ThreadsPath, _ => FakeHttpHandler.Respond(200, """{"id":148,"comments":[{"id":1}]}"""));
 
-        await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         JsonDocument.Parse(_handler.Requests.Single().Body!).RootElement.GetProperty("status").GetString().Should().Be("active");
     }
 
     [Fact]
-    public async Task CreateCommentAsync_Unresolved_IsUnexpectedWithoutACall()
+    public async Task CreatingOnAnUnresolvedRepositoryIsUnexpectedWithoutACall()
     {
         VcsCallResult<VcsCommentRef> result =
-            await _sut.CreateCommentAsync(_repo with { ExternalRepositoryId = null }, 7, "hello", _credential, default);
+            await _sut.CreateCommentAsync(_repo with { ExternalRepositoryId = null }, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unexpected);
         _handler.Requests.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task UpdateCommentAsync_UsesTheRepositoryOfTheReference()
+    public async Task AnUpdateUsesTheRepositoryOfTheReference()
     {
         const string other = "0a6c5d3e-1111-2222-3333-444455556666";
         _handler.On(HttpMethod.Patch, $"/fabrikam/Shop/_apis/git/repositories/{other}/pullRequests/7/threads/148/comments/1",
             _ => FakeHttpHandler.Respond(200));
 
-        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(148, 1, other), "edited", _credential, default);
+        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(148, 1, other), "edited", _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
     }
 
     [Fact]
-    public async Task UpdateCommentAsync_CommentDeletedByAUser_IsNotFound()
+    public async Task UpdatingACommentAUserDeletedIsNotFound()
     {
         // Azure DevOps accepts the edit of a deleted comment and keeps it hidden.
         _handler.On(HttpMethod.Patch, ThreadsPath + "/148/comments/1",
             _ => FakeHttpHandler.Respond(200, """{"id":1,"content":"edited","isDeleted":true}"""));
 
-        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(148, 1), "edited", _credential, default);
+        VcsCallResult result = await _sut.UpdateCommentAsync(_repo, 7, Ref(148, 1), "edited", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.NotFound);
     }
 
     [Fact]
-    public async Task UpdateCommentAsync_GitLabReference_IsUnexpectedWithoutACall()
+    public async Task UpdatingWithAGitLabReferenceIsUnexpectedWithoutACall()
     {
         VcsCallResult result = await _sut.UpdateCommentAsync(
-            _repo, 7, new VcsCommentRef("""{"projectId":42,"noteId":987}"""), "edited", _credential, default);
+            _repo, 7, new VcsCommentRef("""{"projectId":42,"noteId":987}"""), "edited", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.Unexpected);
         _handler.Requests.Should().BeEmpty();
@@ -203,12 +203,12 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     {
         GivenSelf();
         _handler.On(HttpMethod.Post, ThreadsPath, _ => FakeHttpHandler.Respond(200, """{"id":148,"comments":[{"id":1}]}"""));
-        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, default);
+        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(_repo, 7, Marker + "\nfirst", _credential, TestContext.Current.CancellationToken);
 
         _handler.On(HttpMethod.Get, ThreadsPath, _ => FakeHttpHandler.Respond(200, Threads((148, Marker + "\nfirst", SelfId, false, false))));
         _handler.On(HttpMethod.Patch, ThreadsPath + "/148/comments/1", _ => FakeHttpHandler.Respond(200, """{"id":1}"""));
-        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
-        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, default);
+        VcsCallResult<VcsComment?> found = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
+        VcsCallResult updated = await _sut.UpdateCommentAsync(_repo, 7, found.Value!.Ref, Marker + "\nsecond", _credential, TestContext.Current.CancellationToken);
 
         found.Value.Ref.Should().Be(created.Value);
         updated.IsSuccess.Should().BeTrue();
@@ -224,7 +224,7 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
             (148, Marker + " newest", SelfId, false, false),
             (150, "LGTM", "someone", false, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Ref.Json.Should().Be($$"""{"repositoryId":"{{RepositoryId}}","threadId":148,"commentId":1}""");
     }
@@ -237,7 +237,7 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
             (140, Marker + " mine", SelfId.ToUpperInvariant(), false, false),
             (148, Marker + " forged", "11111111-0000-4000-8000-000000000002", false, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Ref.Json.Should().Be($$"""{"repositoryId":"{{RepositoryId}}","threadId":140,"commentId":1}""");
     }
@@ -250,7 +250,7 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
             (140, Marker, SelfId, false, true),
             (141, Marker, SelfId, true, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
@@ -262,7 +262,7 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
         GivenSelf();
         _handler.On(HttpMethod.Get, ThreadsPath, _ => FakeHttpHandler.Respond(200, Threads((140, "report\n" + Marker, SelfId, false, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value.Should().BeNull();
     }
@@ -273,7 +273,7 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
         GivenSelf();
         _handler.On(HttpMethod.Get, ThreadsPath, _ => FakeHttpHandler.Respond(200, Threads((140, Marker + "\nbody", SelfId, false, false))));
 
-        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, default);
+        VcsCallResult<VcsComment?> result = await _sut.FindOwnCommentAsync(_repo, 7, Marker, _credential, TestContext.Current.CancellationToken);
 
         result.Value!.Body.Should().Be(Marker + "\nbody");
     }
@@ -295,10 +295,10 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
         _handler.On(HttpMethod.Post, threads, _ => FakeHttpHandler.Respond(200, """{"id":148,"comments":[{"id":1}]}"""));
         _handler.On(HttpMethod.Patch, threads + "/148/comments/1", _ => FakeHttpHandler.Respond(200));
 
-        VcsRepositoryRef resolved = (await _sut.ResolveRepositoryAsync(repo, _credential, default)).Value!;
-        await _sut.FindOwnCommentAsync(resolved, 7, Marker, _credential, default);
-        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(resolved, 7, "x", _credential, default);
-        await _sut.UpdateCommentAsync(resolved, 7, created.Value!, "y", _credential, default);
+        VcsRepositoryRef resolved = (await _sut.ResolveRepositoryAsync(repo, _credential, TestContext.Current.CancellationToken)).Value!;
+        await _sut.FindOwnCommentAsync(resolved, 7, Marker, _credential, TestContext.Current.CancellationToken);
+        VcsCallResult<VcsCommentRef> created = await _sut.CreateCommentAsync(resolved, 7, "x", _credential, TestContext.Current.CancellationToken);
+        await _sut.UpdateCommentAsync(resolved, 7, created.Value!, "y", _credential, TestContext.Current.CancellationToken);
 
         _handler.Requests.Should().HaveCount(5);
         _handler.Requests.Should().AllSatisfy(r =>
@@ -315,11 +315,11 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     [InlineData(400, VcsFailureKind.InvalidBody)]
     [InlineData(503, VcsFailureKind.Transient)]
     [InlineData(302, VcsFailureKind.Unexpected)]
-    public async Task CreateCommentAsync_ErrorStatus_MapsToItsFailureKind(int status, VcsFailureKind expected)
+    public async Task AnErrorStatusMapsToItsFailureKind(int status, VcsFailureKind expected)
     {
         _handler.On(HttpMethod.Post, ThreadsPath, _ => FakeHttpHandler.Respond(status, """{"message":"nope"}"""));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(expected);
         result.Failure.HttpStatus.Should().Be(status);
@@ -327,11 +327,11 @@ public sealed class AzureDevOpsVcsProviderContractTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateCommentAsync_TooManyRequests_IsRateLimitedForTheRetryAfterSeconds()
+    public async Task TooManyRequestsIsRateLimitedForTheRetryAfterSeconds()
     {
         _handler.On(HttpMethod.Post, ThreadsPath, _ => FakeHttpHandler.Respond(429, "{}", ("Retry-After", "12")));
 
-        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, default);
+        VcsCallResult<VcsCommentRef> result = await _sut.CreateCommentAsync(_repo, 7, "hello", _credential, TestContext.Current.CancellationToken);
 
         result.Failure!.Kind.Should().Be(VcsFailureKind.RateLimited);
         result.Failure.RetryAfter.Should().Be(TimeSpan.FromSeconds(12));

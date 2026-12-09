@@ -100,14 +100,18 @@ internal sealed partial class ProviderContextSource(
             Capabilities = ProviderCapabilities.From(detection.Context, api),
         };
 
-        LogDetected(
-            logger,
-            ProviderDetection.DisplayName(context.Provider),
-            context.Event,
-            context.Repository ?? "unknown",
-            context.RunId ?? "unknown",
-            context.Tokens.Api ? "present" : "absent",
-            context.Tokens.HistoryWriter ? "present" : "absent");
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            string provider = ProviderDetection.DisplayName(context.Provider);
+            LogDetected(
+                logger,
+                provider,
+                context.Event,
+                context.Repository ?? "unknown",
+                context.RunId ?? "unknown",
+                context.Tokens.Api ? "present" : "absent",
+                context.Tokens.HistoryWriter ? "present" : "absent");
+        }
         return new ProviderResolution(detection.Adapter, context, secrets, api, detection.Diagnostics);
     }
 

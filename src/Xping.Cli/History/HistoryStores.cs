@@ -6,7 +6,6 @@ using Xping.Core;
 using Xping.Core.Diagnostics;
 using Xping.Core.Git;
 using Xping.Core.Results;
-using Xping.Core.Runs;
 using Xping.History.Git;
 using Xping.History.Model;
 using Xping.History.Stores;

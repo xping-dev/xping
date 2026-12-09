@@ -7,7 +7,6 @@ using Xping.Core.Diagnostics;
 using Xping.Core.Findings;
 using Xping.Core.Results;
 using Xping.Core.Rules;
-using Xping.Core.Runs;
 using Xping.Reporters.Layout;
 
 namespace Xping.Reporters.Text;

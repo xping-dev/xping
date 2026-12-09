@@ -3,7 +3,6 @@
 
 using Xping.Core.Findings;
 using Xping.Core.Rules;
-using Xping.Core.Rules.Inputs;
 using Xping.Core.Tests.Rules.TestSkipped;
 
 namespace Xping.Core.Tests.Rules.SutMocked;

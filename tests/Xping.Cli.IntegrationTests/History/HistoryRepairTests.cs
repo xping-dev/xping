@@ -23,11 +23,8 @@ using Xping.History.Model;
 using Xping.History.Projection;
 using Xping.History.Serialization;
 using Xping.Providers;
-using Xping.Providers.Comments;
 using Xping.Testing;
 using Xping.Testing.Providers;
-
-using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
 namespace Xping.Cli.IntegrationTests.History;
 

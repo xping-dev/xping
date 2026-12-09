@@ -29,7 +29,7 @@ internal static class ReportWords
             counts.Info > 0 ? Number(counts.Info) + " info" : null,
             counts.Suppressed > 0
                 ? Number(counts.Suppressed) + " suppressed"
-                    + (counts.SuppressedNew > 0 ? $" ({Number(counts.SuppressedNew)} added in this change)" : string.Empty)
+                    + (counts.SuppressedInChange > 0 ? $" ({Number(counts.SuppressedInChange)} added in this change)" : string.Empty)
                 : null,
         ];
         return string.Join(", ", parts.OfType<string>());
