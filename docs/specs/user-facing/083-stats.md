@@ -57,7 +57,7 @@ One `StatsPipeline.RunAsync` call, in this order. The first stage that ends in a
 
 ### 4.2 Open
 
-`HistoryStores.OpenForRead(context: null, secrets: null, config, repoRoot, local: true)` → `GitHistoryStore.LocalRef` (Spec 026 §5.5): it reads `refs/remotes/origin/<ref>`, never fetches, and sets `GIT_NO_LAZY_FETCH=1`. Then `OpenAsync`.
+`HistoryStores.OpenForRead(provider: none, historyRef, repoRoot, local: true)` (a `ProviderResolution` with no adapter and no context, as `check --local` passes) → `GitHistoryStore.LocalRef` (Spec 026 §5.5): it reads `refs/remotes/origin/<ref>`, never fetches, and sets `GIT_NO_LAZY_FETCH=1`. It runs §4.1 step 4's ref guard itself; its two `symbolic-ref` calls set `GIT_NO_LAZY_FETCH=1` too. Then `OpenAsync`.
 
 | State | Result |
 |---|---|
@@ -115,6 +115,7 @@ xping 2.0.0. Totals only: no repository, branch, test, file or user names. Nothi
 ```
 
 - Labels are padded to 14 characters. In the findings table the rule title is padded to the longest title, and the count is right-aligned. `, <n> suppressed` is left out when zero.
+- Nouns agree with their count: `1 environment`, `1 unreadable history file`.
 - The failed-first-time rate is `(flaky + failed) / test results` (Spec 025's first-attempt measure). With zero test results the line is `Test results  0` with no counts and no rate.
 - The title is the catalog's (`RuleCatalog`). A rule ID the catalog doesn't know (written by a newer CLI) is shown without a title.
 - Empty states: `History       no runs recorded yet`; `Runs          0 recorded`; `Tests         0 in 0 environments`; `, last compacted` left out when never compacted; `Changes       none analyzed yet` and no findings table; `Findings on analyzed changes: none.` when the findings table would have no rows.
@@ -296,14 +297,22 @@ public static class HistoryTotals
 // Xping.Reporters/Stats
 public static class StatsTextWriter { public static void Write(StatsReport report, ProducerInfo producer, TextWriter writer); }
 public static class StatsJsonWriter { public static void Write(StatsReport report, ProducerInfo producer, Stream stream); }
+public static class StatsOutput   // Spec 034 §3's destinations: stdout (JSON as bytes to its stream) or an atomic --output file
+{
+    public static Task<IReadOnlyList<Diagnostic>> WriteAsync(StatsReport report, ProducerInfo producer, ReportFormat format,
+        ReportDestination destination, MessageScrubber scrubber, CancellationToken cancellationToken);   // XPD046 on a write failure
+}
 
 // Xping.Cli/Stats
 internal sealed record StatsOptions(string? HistoryRef, ReportFormat Format, string? Output);
 internal sealed class StatsPipeline
 {
-    public StatsPipeline(CliContext cli, GitRunner git, IHistoryStoreFactory stores, TimeProvider time);
+    // Git runs only in the store and its ref guard (HistoryStores, whose GitRunner comes from DI); no clock is read.
+    public StatsPipeline(CliContext cli, IHistoryStoreFactory stores);
     public Task<int> RunAsync(StatsOptions options, CancellationToken cancellationToken);
 }
+// IReporterFactory gains ReportDestination Destination(string? outputPath), so stats writes where check's reporters do.
+// producer.version is the SemVer without build metadata.
 
 // Xping.Cli/Record
 internal sealed class ChangeStage
@@ -365,7 +374,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 `Xping.Reporters.Tests/Stats`:
 
 - `TheTextReportMatchesTheGolden` / `TheJsonReportMatchesTheGolden` / `TheJsonValidatesAgainstTheSchema` / `EmptyStatesAreWorded` / `AnEmptyHistoryPrintsNoRate` / `AnUnknownRuleIdHasNoTitle` / `SuppressedIsLeftOutWhenZero` / `TheRateUsesSpec025Format` (theory: `<0.1 %`, `>99.9 %`, `6.1 %`)
-- `TheSchemaVersionsMatchTheCode` (Spec 007 §10) gains `stats.schema.json` and `StatsReport.CurrentSchemaVersion`.
+- `TheSchemaVersionsMatchTheCode` (Spec 007 §10, in `Xping.Cli.IntegrationTests/SchemaCompatibilityTests`) gains `stats.schema.json` and `StatsReport.CurrentSchemaVersion`; `stats.schema.json` gets a baseline in `SchemaBaselines/`.
 
 ### 12.2 End to end (`Xping.Cli.IntegrationTests/Stats`)
 
@@ -374,7 +383,9 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - **Breakdown acceptance:**
   - `AFixtureHistoryGivesTheExpectedTotals` (text and JSON goldens).
   - `TheOutputHasNoIdentifyingStrings`: every identifying value in the fixture carries a unique marker (`zq7` in the repository, history ref, branch, job, environment, namespace, class and method names, paths and user; commit SHAs and run IDs are distinct hex and digit strings that can't occur in counts). Neither format's output contains `zq7` (case-insensitive), any SHA or its 7-character short form, or any run ID as a whole token. Markers, not the raw values, so a job named `test` can't match the fixed word "Tests".
-  - `StatsMakesNoNetworkCall`: `origin`'s URL points at a path that doesn't exist; `stats` succeeds. A recording `GitRunner` shows no `fetch`, `ls-remote`, `push` or `remote` call, and every call has `GIT_NO_LAZY_FETCH=1` (`StatsPipeline` sets it on its own calls too, as the store does). The pipeline resolves no provider adapter or HTTP client: the test replaces them in DI with ones that throw.
+  - `StatsMakesNoNetworkCall`: `origin`'s URL points at a path that doesn't exist; `stats` succeeds. A recording `GitRunner` (a shell script that logs and runs git, registered in DI, where `HistoryStores` takes its runner from; skipped on Windows) shows no `fetch`, `ls-remote`, `push` or `remote` call, and every call has `GIT_NO_LAZY_FETCH=1` (the ref guard's calls set it too, as the store does). The test's workspace is a stub, so it runs no git. The pipeline resolves no provider adapter: the test replaces every adapter in DI with one that throws and sees no call. No HTTP client is registered in DI for a command to resolve.
+- The tests that check diagnostic codes run `StatsPipeline` directly (stderr prints messages, not codes); the goldens, the privacy and no-network tests and `FormatSarifIsAUsageError` run the whole CLI.
+- The fixture's names carry `zq7` (`RegenerateStatsHistory` writes them); variants (an invalid shard, a newer major) are edits of it made in the test.
 - `NoLocalRefIsXPD071AndExit2` (the message has the fetch command) / `ARefWithoutMetaIsXPD071` (a code branch as `--history-ref`) / `ANewerMajorChangeFileIsXPD014AndXPD071` / `AMissingBlobIsXPD042AndXPD071` (a blobless clone) / `ANewerMajorIsXPD014AndXPD071`
 - `AnInvalidShardIsSkippedAndCounted` (XPD013, exit 0, `skippedFiles: 1`, the text's `Skipped` line)
 - `TheHistoryRefOptionWins` / `AnInvalidWorkingTreeConfigExits2` / `AHistoryRefOnTheDefaultBranchExits2` / `FormatSarifIsAUsageError` / `OutputGoesToTheFileOnly` / `AnUnwritableOutputExits2`

@@ -15,6 +15,11 @@ internal interface IReporterFactory
     /// <param name="scrubber">Scrubs the reporter's own diagnostics.</param>
     /// <returns>The reporter.</returns>
     IReporter Create(ReportFormat format, string? outputPath, MessageScrubber scrubber);
+
+    /// <summary>Where a command's own report goes: <c>stats</c> writes totals, not a check result (Spec 083 §4.5).</summary>
+    /// <param name="outputPath">The <c>--output</c> path; null for standard output.</param>
+    /// <returns>Standard output or the file.</returns>
+    ReportDestination Destination(string? outputPath);
 }
 
 /// <summary>The reporters <see cref="ReporterFactory"/> builds, writing to this invocation's stdout or <c>--output</c>.</summary>
@@ -23,7 +28,7 @@ internal sealed class CliReporters(ConsoleIO io) : IReporterFactory
     public IReporter Create(ReportFormat format, string? outputPath, MessageScrubber scrubber) =>
         ReporterFactory.Create(format, Destination(outputPath), scrubber);
 
-    private ReportDestination Destination(string? outputPath) => outputPath is null
+    public ReportDestination Destination(string? outputPath) => outputPath is null
         ? new StandardOutputDestination(io.OutputStream, io.Output, io.OutputGlyphs)
         : new FileDestination(outputPath);
 }

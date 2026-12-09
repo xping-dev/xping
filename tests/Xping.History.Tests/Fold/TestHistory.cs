@@ -32,6 +32,12 @@ internal sealed class TestHistory
 
     public SortedDictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The repository every added run names; none by default.</summary>
+    public string? Repository { get; init; }
+
+    /// <summary>The branch every added run names; none by default.</summary>
+    public string? Branch { get; init; }
+
     public static DateTimeOffset Day(double day) => Day0.AddDays(day);
 
     /// <summary>A time when every run started at or before <paramref name="lastRun"/> is eligible.</summary>
@@ -73,6 +79,8 @@ internal sealed class TestHistory
             Run = new RunInfo
             {
                 Provider = CiProvider.GitHub,
+                Repository = Repository,
+                Branch = Branch,
                 RunId = (++_runs).ToString("D5", System.Globalization.CultureInfo.InvariantCulture),
                 JobAttempt = "1",
                 CommitSha = HistoryModels.Sha,
