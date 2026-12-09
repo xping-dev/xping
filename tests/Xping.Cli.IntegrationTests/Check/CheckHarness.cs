@@ -216,9 +216,12 @@ internal sealed class HistoryBranch : IDisposable
     };
 
     /// <summary>Appends the runs as pending run files.</summary>
-    public async Task AppendAsync(IEnumerable<RunFile> runs, CancellationToken cancellationToken)
+    /// <param name="runs">The runs.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <param name="time">The clock for a new branch's <c>meta.json</c>; the system's by default.</param>
+    public async Task AppendAsync(IEnumerable<RunFile> runs, CancellationToken cancellationToken, TimeProvider? time = null)
     {
-        await using GitHistoryStore store = Store(writable: true);
+        await using GitHistoryStore store = Store(writable: true, time);
         foreach (RunFile[] chunk in runs.Chunk(100))
         {
             await store.AppendRunsAsync(
@@ -276,6 +279,23 @@ internal sealed class HistoryBranch : IDisposable
         using TempGitRepo seed = TempGitRepo.Init();
         seed.Commit("seed", files);
         seed.Run("push", "-q", "--force", Url.AbsoluteUri, $"HEAD:refs/heads/{CheckHarness.HistoryRef}");
+    }
+
+    /// <summary>A commit on the tip made by hand, as someone with the writer credential could push it.</summary>
+    /// <returns>The pushed commit.</returns>
+    public string PushEdits(params (string Path, string Text)[] files) => PushCommit(work => work.Commit("edit", files));
+
+    /// <summary>A commit on the tip made by hand; <paramref name="change"/> makes exactly one commit.</summary>
+    /// <returns>The pushed commit.</returns>
+    public string PushCommit(Action<TempGitRepo> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        using TempGitRepo work = TempGitRepo.Init();
+        work.Run("fetch", "-q", Url.AbsoluteUri, $"refs/heads/{CheckHarness.HistoryRef}:refs/heads/edit");
+        work.Run("checkout", "-q", "edit");
+        change(work);
+        work.Run("push", "-q", Url.AbsoluteUri, $"edit:refs/heads/{CheckHarness.HistoryRef}");
+        return work.Head();
     }
 
     public void Dispose() => _folder.Dispose();

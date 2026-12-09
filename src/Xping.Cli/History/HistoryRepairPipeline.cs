@@ -5,7 +5,6 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Xping.Cli.Hosting;
 using Xping.Cli.Pipeline;
-using Xping.Cli.Record;
 using Xping.Core;
 using Xping.Core.Changes;
 using Xping.Core.Config;
@@ -137,9 +136,10 @@ internal sealed partial class HistoryRepairPipeline
         RaiseAll(resolution.Diagnostics);
         if (resolution.IsAmbiguous)
             return ExitCodes.InputError;
+        bool providerNone = options.Provider == ProviderChoice.None;
         if (resolution.Context is not { } read)
         {
-            Raise(RecordRefusals.NoContext(options.Provider == ProviderChoice.None, Command));
+            Raise(WriteGate.Check(null, providerNone, Command)!);
             return ExitCodes.InputError;
         }
 
@@ -148,10 +148,9 @@ internal sealed partial class HistoryRepairPipeline
         RaiseAll(lookups);
 
         // The gate, before the config: a pull request job stops on the first line.
-        // TODO(spec 041): Spec 041 phase 1 moves this onto the shared WriteGate with record's.
-        if (context.Capabilities.HistoryWrite is { IsAvailable: false, Reason: var reason })
+        if (WriteGate.Check(context, providerNone, Command) is { } refused)
         {
-            Raise(RecordRefusals.For(reason, context, Command));
+            Raise(refused);
             return ExitCodes.InputError;
         }
 
@@ -166,7 +165,7 @@ internal sealed partial class HistoryRepairPipeline
             // The gate and the guard already passed: anything but a missing remote is a bug.
             if (refusal.Kind != HistoryRefusalKind.NoRemote)
                 throw new InvalidOperationException($"The history store was refused after the gate: {refusal.Message}");
-            Raise(RecordRefusals.NoRemote(refusal.Message));
+            Raise(WriteRefusals.NoRemote(refusal.Message));
             return ExitCodes.InputError;
         }
 
@@ -281,7 +280,7 @@ internal sealed partial class HistoryRepairPipeline
         {
             // The writer credential fails on the full fetch first, as record's on its tip fetch.
             Raise(ex.Failure is HistoryStoreFailure.AuthenticationFailed or HistoryStoreFailure.RefProtected
-                && RecordRefusals.For(ex, historyRef) is { } refused
+                && WriteRefusals.For(ex, historyRef, Command) is { } refused
                     ? refused
                     : NotRepaired($"History on {Code(historyRef)} wasn't repaired: {ex.Message.TrimEnd().TrimEnd('.')}."));
             return ExitCodes.InputError;

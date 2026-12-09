@@ -1,6 +1,6 @@
 ---
 spec: "041"
-status: ready
+status: done
 depends_on: ["005", "006", "008", "026", "038", "040", "084"]
 ---
 
@@ -43,7 +43,7 @@ Every option but `--dry-run` is owned by another spec: `--history-ref` (005 §9)
 
 ## 4. Pipeline
 
-One `CompactPipeline.RunAsync` call, in this order. The first stage that ends in a stopping error stops it (§6). The verbose log gets one line per stage with its time, through Spec 038's `StageClock`. There is no time budget: `compact` is a scheduled job, not on a PR's path.
+One `CompactPipeline.RunAsync` call, in this order. The first stage that ends in a stopping error stops it (§6). The verbose log gets one line per stage with its time, through Spec 038's `StageClock`, under Spec 007's stage names: `provider` (§4.1), `git` (§4.3), and `history` for §4.4–§4.7 together (`StageClock` knows no other names). There is no time budget: `compact` is a scheduled job, not on a PR's path. One `now` is read from the `TimeProvider` when the run starts and used for verification, the plan and §4.8's cutoff.
 
 ### 4.1 Provider
 
@@ -209,12 +209,14 @@ As Spec 040 §6.3 and §6.4. An unexpected exception is XPD018, exit 70. 130 (ca
 ## 8. C# API (`Xping.Cli/Compact`)
 
 ```csharp
-internal sealed record CompactOptions(string? HistoryRef, int? RetainDays, ProviderChoice Provider, bool DryRun);
+// Verbose: --verbose, every mismatch of a failed verification (Spec 084 §7.2), as history verify.
+internal sealed record CompactOptions(string? HistoryRef, int? RetainDays, ProviderChoice Provider, bool DryRun, bool Verbose = false);
 
 internal sealed class CompactPipeline
 {
+    // BadgeStage (Spec 087 §10) joins between git and history when Spec 087 is built; until then a TODO(spec 087).
     public CompactPipeline(CliContext cli, ProviderStage provider, GitRunner gitRunner, GitChangeSource git,
-        BadgeStage badge, IHistoryStoreFactory history, IHistoryVerifier verifier, TimeProvider time);   // BadgeStage: Spec 087 §10
+        IHistoryStoreFactory history, IHistoryVerifier verifier, TimeProvider time);
 
     // §4–§6. Returns the exit code. Never throws except OperationCanceledException.
     public Task<int> RunAsync(CompactOptions options, CancellationToken cancellationToken);
@@ -231,7 +233,7 @@ internal interface IHistoryVerifier
 }
 ```
 
-`HistoryVerification` is Spec 084 §11's (`Xping.History/Verification`): `Passed`, `NewerMajor` (a file of a newer major; `compact` then says "upgrade", §4.5), `Diagnostics` and the report. The real `IHistoryVerifier` runs `HistoryVerifier.VerifyAsync(new GitHistoryLog(git, clone), clone.Tip, upTo.Version, now, ct)`; exit 4 is `ExitCodes.HistoryVerificationFailed`.
+`HistoryVerification` is Spec 084 §11's (`Xping.History/Verification`): `Passed`, `NewerMajor` (a file of a newer major; `compact` then says "upgrade", §4.5), `Diagnostics` and the report. The real `IHistoryVerifier`, `FullFetchHistoryVerifier(GitRunner)`, runs `HistoryVerifier.VerifyAsync(new GitHistoryLog(git, clone), clone.Tip, upTo.Version, now, ct)`; exit 4 is `ExitCodes.HistoryVerificationFailed`.
 
 ```csharp
 // Xping.Cli/Pipeline: Spec 040's shared parts, moved out of RecordRefusals and RecordPipeline §4.2.
@@ -249,12 +251,16 @@ internal static class WriteRefusals
     public static Diagnostic NoRemote(string reason);
     public static Diagnostic NewerHistory(string historyRef, string command);
     public static Diagnostic InvalidMeta(string historyRef, string command);   // record only; compact leaves it to verification
-    public static Diagnostic NotHistory(string historyRef, string command);
-    public static Diagnostic? For(HistoryStoreException exception, string historyRef, string command);   // null: transient
+    // looksLikeHistory: the tip has runs/ or stats/, so the message adds §4.4's repair hint.
+    public static Diagnostic NotHistory(string historyRef, string command, bool looksLikeHistory = false);
+    public static Diagnostic? For(HistoryStoreException exception, string historyRef, string command, bool looksLikeHistory = false);   // null: transient
+    public static string TransientCause(HistoryStoreFailure failure);   // the cause in either command's XPD059
+    public static Diagnostic Refused(string message);                    // an XPD056 a command words itself
+    public static string Code(string? value);                            // a ref or branch as a code span
 }
 ```
 
-- `RecordRefusals` keeps only the projection refusals and `TooLarge` (Spec 040 §8).
+- `RecordRefusals` keeps only the projection refusals and `TooLarge` (Spec 040 §8), and `record`'s XPD059 message (`NotWritten`, Spec 040 §6.2), which isn't an XPD056.
 - `compact` uses `ProviderStage` and `IHistoryStoreFactory.OpenForWrite` as `record` does; `OpenForWrite` keeps returning `IHistoryStore`, so tests can wrap it. It doesn't use `ResultStage`.
 - Spec 041 phase 1 does the move and the rename, after Spec 040 is on `main` (§15): `record` is built with `RecordRefusals` and `RecordRefused`. One owner, so no two copies. It also moves `history repair`'s own `HistoryWrite` check (Spec 084 §6 step 1) onto `WriteGate`.
 - `CompactionPlan` already has what §4.6 and §4.8 read (Spec 006 §11): `IsEmpty`, `Refusal`, `Shards` (`null` value = delete), `FoldedRuns`, `DeletedRuns` (pruned **and** dropped runs), `DroppedRuns`, `FoldedChanges` (Spec 083 §5.4), `Diagnostics`.
@@ -316,7 +322,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `TwoCompactsRaceAndOneConflicts` (two in-process pipelines over one bare remote, each with its own store; a fake verifier that waits until both have opened their snapshots forces the race: one commit, both exit 0, the loser prints the conflict line).
 - `ADryRunWritesNothing` (same stdout as a real run with "Would", the remote's tip unchanged).
 - `NoRefIsNothingToCompact` (the verifier isn't called) / `ABranchWithoutMetaIsRefused` / `ANewerHistorySaysUpgrade` (XPD014, XPD056, no verification run) / `AnInvalidMetaFailsVerification` **(real verifier)** (XPD061, exit 4).
-- **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged).
+- **Verification (real verifier):** `AnEditedRunFileBlocksTheCompaction` and `AHandEditedShardBlocksTheCompaction` ( XPD061, Spec 084's code, the tip unchanged) / `AVerifiedHistoryCompacts` (an untampered history with an earlier compaction passes and folds).
 - `VerificationStopsAtTheSnapshot` (a recording fake verifier gets the snapshot; a run appended after it is outside it) / `VerificationRunsWhenThePlanIsEmpty`.
 - `AnInvalidRunFileBlocksTheCompaction` **(real verifier)** (XPD061, the tip unchanged) / `ThePlanGuardsAnInvalidRunFile` (fake verifier passing: the plan's XPD013 warning, the file still on the tip, the rest folded) / `ThePlanGuardsADamagedState` (fake verifier passing, invalid `state.json`: XPD056, exit 2).
 - `ARefDeletedDuringTheRunIsXPD061` (fake verifier returns `null`) / `AFailedFullFetchIsXPD061AndExit2` / `ANewerRunFileSaysUpgrade` **(real verifier)** (a run file of major 2: XPD014, XPD056, exit 2, no XPD061).
@@ -328,6 +334,10 @@ Existing tests that change, since `compact` now refuses outside CI before readin
 
 - `ConfigWiringTests`: the `compact` row of `AnInvalidConfigExitsWithInputError` is removed (`backfill`'s row stays until Spec 052 removes it); `OutsideARepoTheCurrentDirectoryIsUsed` runs `backfill` (Spec 052 §12.2 then removes it); `AGoodHistoryRefAndRetainDaysAreAccepted` expects XPD056 and exit 2 (parsed, then refused outside CI), not exit 69. `ABadHistoryRefOrRetainDaysIsAUsageError` is unchanged (parse errors come first).
 - `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` runs `backfill` (then a `RepoConfig` test, Spec 052 §12.2); the `compact` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` is removed.
+- `ProviderContextSourceTests.ProviderAcceptsItsFiveValues`: its `compact` rows move to `backfill` (`auto` added there), which still reports "not implemented".
+- `AGoodHistoryRefAndRetainDaysAreAccepted` passes `--provider none`, so the refusal doesn't depend on the CI variables of the machine running the tests.
+
+Also in phase 1: `TheIdentityFixtureCompactsIntoOneBaseline` and the fixture's breakdown tests use the fake verifier; `AFailedVerificationIsXPD061AndExit4` and `ANewerFileFoundByVerificationSaysUpgrade` drive §4.5's mapping with a fake verifier's failing and newer-major reports. `samples/compact/` is written by the explicit test `RegenerateCompactFixture`; `state.json`'s producer version is `0.0.0` there and the test writes this CLI's version as `0.0.0` before comparing.
 
 ## 12. Code changes
 
@@ -384,6 +394,11 @@ Built on `feat/spec-041-compact` off `main`, one branch per phase (`phase/spec-0
 | 1. Compact | `1-compact` | §3, §4 with a passing `IHistoryVerifier`, §5–§8 except the Spec 084 verifier, `WriteGate` and `WriteRefusals`, XPD056 rename, the docs, `samples/compact/`. | All but the real-verifier tests. | — (Spec 026 phase 2, Spec 040 merged into `main`) |
 | 2. Verify | `2-verify` | §4.5 with Spec 084's verifier, XPD061, §6.2. | The real-verifier tests. | 1 (Spec 084) |
 
-The feature branch merges into `main` only after phase 2: `compact` never ships without verification.
+The feature branch merges into `main` only after phase 2: `compact` never ships without verification. Phase 1's `CompactPipeline.Create` wires `UnverifiedHistoryVerifier`, a stand-in that passes without fetching (a `TODO(spec 041)`); phase 2 replaces it with `FullFetchHistoryVerifier` (§8) and deletes the stand-in.
+
+Waiting for other specs, as `TODO(spec)` markers (Specs 083 and 087 are not built when phase 1 is):
+
+- §4.6.1's badge stage, `BadgeStage` in the constructor, the badge-only commit and the `Updated badge` / `Would update badge` lines: Spec 087. Until then an empty plan prints ``Nothing to compact.``.
+- §4.8's ``Folded <n> change files into the change totals.`` line and `OldChangeFilesAreFoldedEvenWithNoRunToFold`: Spec 083 (`CompactionPlan.FoldedChanges` doesn't exist yet).
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes.

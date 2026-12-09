@@ -314,7 +314,7 @@ internal sealed record ResultRequest(ResultPatterns Patterns, string StartDirect
 internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, bool Failed);
 ```
 
-- `IHistoryStoreFactory` (Spec 038 §9) gains `OpenForWrite`, so tests pass a store over a temp bare repo. A write with no history remote is refused as `HistoryRefusalKind.NoRemote` with Spec 026 §3.1's bare reason as the message, which `RecordRefusals.NoRemote` wraps.
+- `IHistoryStoreFactory` (Spec 038 §9) gains `OpenForWrite`, so tests pass a store over a temp bare repo. A write with no history remote is refused as `HistoryRefusalKind.NoRemote` with Spec 026 §3.1's bare reason as the message, which `RecordRefusals.NoRemote` wraps (`WriteRefusals.NoRemote` since Spec 041 phase 1).
 - `RecordPipeline` also takes an optional `RecordLimits` (one append's file and byte limits, the store's by default), so a test can split a small fan-in (§4.8), and exposes the diagnostics it raised, since stderr carries no codes.
 - `HeadConfig` (`Xping.Cli/Pipeline`) holds `HEAD`'s resolution, the `.xping.yml` read and the XPD011 listing, shared with `CheckPipeline`.
 - `RecordCommand` builds `RecordOptions` and calls `RecordPipeline`; it no longer calls `RepoConfig.TryLoad`.
