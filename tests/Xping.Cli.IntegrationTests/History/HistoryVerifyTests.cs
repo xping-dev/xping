@@ -200,16 +200,7 @@ public sealed class HistoryVerifyTests : IDisposable
         return Encoding.UTF8.GetString(HistoryJson.Write(edited));
     }
 
-    // A commit on the tip made by hand, as someone with the writer credential could push it.
-    private string PushEdits(params (string Path, string Text)[] files)
-    {
-        using TempGitRepo work = TempGitRepo.Init();
-        work.Run("fetch", "-q", _history.Url.AbsoluteUri, $"refs/heads/{Ref}:refs/heads/edit");
-        work.Run("checkout", "-q", "edit");
-        string sha = work.Commit("edit", files);
-        work.Run("push", "-q", _history.Url.AbsoluteUri, $"edit:refs/heads/{Ref}");
-        return sha;
-    }
+    private string PushEdits(params (string Path, string Text)[] files) => _history.PushEdits(files);
 
     private async Task<VerifyRun> VerifyAsync(
         ProviderContext? context, TestHistoryFactory? factory = null, ProviderSecrets? secrets = null, bool verbose = false)

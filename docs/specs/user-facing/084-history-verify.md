@@ -338,7 +338,7 @@ Over an in-memory `IHistoryLog` built by a `HistoryLogBuilder`: commits of appen
 Spec 041 §11.2's setup: `TempGitRepo`, `FakeProviderAdapter`, a bare repo as the remote, a fixed `TimeProvider`.
 
 - `verify`: `AnUntouchedHistoryExits0` / `AnEditedRunFileExits4WithXPD073AndXPD061` / `NoHistoryIsNothingToVerify` / `OutsideCIIsXPD061AndExit2` / `AFailedFullFetchIsExit2` / `ANewerHistorySaysUpgrade` / `APullRequestMayVerify`.
-- `repair`: `RepairRollsBackAndTheNextCompactPasses` (edit a run file, repair, then `compact` with the real verifier folds; until Spec 041 builds `compact`, the test folds with the harness's compaction and runs `history verify` on the result, with a `TODO(spec 041)`) / `ADeletedMetaIsRepaired` (the push is allowed: the pushed commit has `meta.json`) / `NoRollbackToACommitWithoutMeta` (exit 4) / `ADryRunPushesNothing` / `NothingToRepairIsExit0` / `ARecordDuringRepairIsKept` (the test factory appends a run before the first push) / `AnUnrepairableHistoryIsExit4WithXPD074` / `APullRequestRefusesRepair` (XPD056) / `ARejectedTokenIsXPD056AndExit2`.
+- `repair`: `RepairRollsBackAndTheNextCompactPasses` (edit a run file, repair, then `compact` with the real verifier folds, and `history verify` passes on the result) / `ADeletedMetaIsRepaired` (the push is allowed: the pushed commit has `meta.json`) / `NoRollbackToACommitWithoutMeta` (exit 4) / `ADryRunPushesNothing` / `NothingToRepairIsExit0` / `ARecordDuringRepairIsKept` (the test factory appends a run before the first push) / `AnUnrepairableHistoryIsExit4WithXPD074` / `APullRequestRefusesRepair` (XPD056) / `ARejectedTokenIsXPD056AndExit2`.
 - `TheExitCodesPageListsCode4` is the existing sync test.
 
 ### 13.4 Cost (explicit)

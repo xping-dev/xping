@@ -7,9 +7,11 @@ using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Xping.Cli.Compact;
 using Xping.Cli.History;
 using Xping.Cli.Hosting;
 using Xping.Cli.IntegrationTests.Check;
+using Xping.Cli.IntegrationTests.Compact;
 using Xping.Cli.IntegrationTests.Record;
 using Xping.Core;
 using Xping.Core.Diagnostics;
@@ -73,9 +75,19 @@ public sealed class HistoryRepairTests : IDisposable
         Assert.Equal(Git("rev-parse", good + "^{tree}"), Git("rev-parse", Tip() + "^{tree}"));
         Assert.Equal($"xping history repair: roll back to {good[..7]} [skip ci]", Git("log", "-1", "--format=%s", Tip()));
 
-        // The next compaction folds on the restored history, and the whole of it verifies.
-        // TODO(spec 041): run `compact` itself, with its own verification, once it is built.
-        await _history.CompactAsync(HistoryBranch.Day0.AddDays(365).AddHours(1), Ct);
+        // The next compact verifies the restored history and folds it, and the whole of it verifies.
+        CompactRun compact = await CompactHarness.RunAsync(
+            _repo.Root,
+            CompactHarness.Scheduled(_head),
+            CompactHarness.Options(retainDays: 3650),
+            Factory(),
+            new FullFetchHistoryVerifier(new GitRunner()),
+            HistoryBranch.Day0.AddDays(365).AddHours(1),
+            Ct);
+        Assert.Equal(ExitCodes.Success, compact.ExitCode);
+        Assert.Empty(compact.Diagnostics);
+        Assert.Equal(["Folded 1 run into 1 stats shard."], compact.Lines);
+
         Run verify = await VerifyAsync(RecordHarness.Push(_head));
 
         Assert.Equal(ExitCodes.Success, verify.ExitCode);
@@ -298,19 +310,9 @@ public sealed class HistoryRepairTests : IDisposable
         return Encoding.UTF8.GetString(HistoryJson.Write(edited));
     }
 
-    // A commit on the tip made by hand, as someone with the writer credential could push it.
-    private string PushEdits(params (string Path, string Text)[] files) => PushCommit(work => work.Commit("edit", files));
+    private string PushEdits(params (string Path, string Text)[] files) => _history.PushEdits(files);
 
-    // change makes exactly one commit.
-    private string PushCommit(Action<TempGitRepo> change)
-    {
-        using TempGitRepo work = TempGitRepo.Init();
-        work.Run("fetch", "-q", _history.Url.AbsoluteUri, $"refs/heads/{Ref}:refs/heads/edit");
-        work.Run("checkout", "-q", "edit");
-        change(work);
-        work.Run("push", "-q", _history.Url.AbsoluteUri, $"edit:refs/heads/{Ref}");
-        return work.Head();
-    }
+    private string PushCommit(Action<TempGitRepo> change) => _history.PushCommit(change);
 
     private Task<Run> RepairAsync(
         ProviderContext context,

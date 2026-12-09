@@ -233,7 +233,28 @@ internal sealed class FakeVerifier(Func<IHistorySnapshot, Task<HistoryVerificati
         IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken cancellationToken)
     {
         Calls.Add(upTo);
-        return verify is null ? UnverifiedHistoryVerifier.Passed(upTo.Version) : await verify(upTo);
+        return verify is null ? Passed(upTo.Version) : await verify(upTo);
+    }
+
+    /// <summary>A passing report for <paramref name="commit"/>.</summary>
+    public static HistoryVerification Passed(string commit) =>
+        new(Passed: true, NewerMajor: false, commit, LastGood: null, Commits: 0, Compactions: 0, Rebuilt: 0, Files: 0, [], [], []);
+}
+
+/// <summary>
+/// Wraps a real verifier and keeps its reports, so a test can tell which stage refused: the plan's
+/// guards give the same diagnostics as some verification results (Spec 041 §4.5, §4.6).
+/// </summary>
+internal sealed class RecordingVerifier(IHistoryVerifier inner) : IHistoryVerifier
+{
+    public List<HistoryVerification?> Reports { get; } = [];
+
+    public async Task<HistoryVerification?> VerifyAsync(
+        IHistoryStore store, IHistorySnapshot upTo, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        HistoryVerification? report = await inner.VerifyAsync(store, upTo, now, cancellationToken);
+        Reports.Add(report);
+        return report;
     }
 }
 

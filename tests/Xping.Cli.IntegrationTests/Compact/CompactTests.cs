@@ -233,7 +233,7 @@ public sealed class CompactTests : IDisposable
             if (Interlocked.Increment(ref opened) == 2)
                 both.SetResult();
             await both.Task.WaitAsync(Ct);
-            return UnverifiedHistoryVerifier.Passed(upTo.Version);
+            return FakeVerifier.Passed(upTo.Version);
         });
 
         // Different clocks: two byte-identical compactions would let the store take the winner's commit for
@@ -325,7 +325,7 @@ public sealed class CompactTests : IDisposable
         FakeVerifier verifier = new(async upTo =>
         {
             await AppendAsync(later);
-            return UnverifiedHistoryVerifier.Passed(upTo.Version);
+            return FakeVerifier.Passed(upTo.Version);
         });
 
         CompactRun run = await CompactAsync(verifier: verifier);
@@ -354,7 +354,7 @@ public sealed class CompactTests : IDisposable
     {
         await AppendAsync(Run(1, Linux, Now.AddDays(-2)));
         string? tip = Tip(_history);
-        FakeVerifier verifier = new(upTo => Task.FromResult<HistoryVerification?>(UnverifiedHistoryVerifier.Passed(upTo.Version) with
+        FakeVerifier verifier = new(upTo => Task.FromResult<HistoryVerification?>(FakeVerifier.Passed(upTo.Version) with
         {
             Passed = false,
             Mismatches = [new HistoryMismatch(upTo.Version, HistoryMismatchKind.Edited, "runs/x.json", "edited runs/x.json")],
@@ -405,7 +405,7 @@ public sealed class CompactTests : IDisposable
     {
         await AppendAsync(Run(1, Linux, Now.AddDays(-2)));
         Diagnostic newer = DiagnosticCodes.Create(DiagnosticCodes.HistoryVersionUnsupported, "runs/x.json is of a newer major.");
-        FakeVerifier verifier = new(upTo => Task.FromResult<HistoryVerification?>(UnverifiedHistoryVerifier.Passed(upTo.Version) with
+        FakeVerifier verifier = new(upTo => Task.FromResult<HistoryVerification?>(FakeVerifier.Passed(upTo.Version) with
         {
             Passed = false,
             NewerMajor = true,
@@ -416,6 +416,120 @@ public sealed class CompactTests : IDisposable
 
         Assert.Equal(ExitCodes.InputError, run.ExitCode);
         Assert.Equal([DiagnosticCodes.HistoryVersionUnsupported, DiagnosticCodes.HistoryWriteRefused], run.Codes);
+    }
+
+    // ---- §4.5 with Spec 084's verifier ----
+
+    [Fact]
+    public async Task AnEditedRunFileBlocksTheCompaction()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-3)), Run(2, Linux, Now.AddDays(-2)));
+        string path = RunFiles()[0];
+        RunFile edited = HistoryJson.ReadRun(Blob(_history, path)!, path).Value! with { Tests = [HistoryBranch.Pass(AddsItem, 999)] };
+        string edit = _history.PushEdits((path, Encoding.UTF8.GetString(HistoryJson.Write(edited))));
+
+        CompactRun run = await CompactAsync(verifier: RealVerifier());
+
+        AssertBlocked(run, edit);
+        Assert.Equal($"Commit {edit[..7]} changed {path}; run and change files are never edited.", run.Diagnostics[0].Message);
+    }
+
+    [Fact]
+    public async Task AHandEditedShardBlocksTheCompaction()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-3)));
+        await FoldAsync(_history, Now.AddDays(-2), retainDays: 90, Ct);
+        await AppendAsync(Run(2, Linux, Now.AddDays(-1)));
+        string shard = _history.Paths().First(p => p.StartsWith(HistoryPaths.Stats, StringComparison.Ordinal) && p != HistoryPaths.State);
+
+        // Still valid JSON: only the edit is wrong.
+        string edit = _history.PushEdits((shard, _history.Show(shard) + "\n"));
+
+        CompactRun run = await CompactAsync(verifier: RealVerifier());
+
+        AssertBlocked(run, edit);
+    }
+
+    [Fact]
+    public async Task AnInvalidRunFileBlocksTheCompaction()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-2)));
+        await using (GitHistoryStore store = _history.Store(writable: true))
+            await store.AppendRunsAsync([KeyValuePair.Create("runs/broken.json", (ReadOnlyMemory<byte>)Encoding.UTF8.GetBytes("{"))], Ct);
+
+        CompactRun run = await CompactAsync(verifier: RealVerifier());
+
+        AssertBlocked(run, Tip(_history)!);
+        Assert.Equal("runs/broken.json", run.Diagnostics[0].File);
+    }
+
+    [Fact]
+    public async Task AnInvalidMetaFailsVerification()
+    {
+        RunFile file = Run(1, Linux, Now.AddDays(-2));
+        _history.Seed((HistoryPaths.Meta, "{}"), (RunFileNames.Path(file), Encoding.UTF8.GetString(HistoryJson.Write(file))));
+
+        CompactRun run = await CompactAsync(verifier: RealVerifier());
+
+        AssertBlocked(run, Tip(_history)!);
+    }
+
+    [Fact]
+    public async Task ANewerRunFileSaysUpgrade()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-2)));
+        await using (GitHistoryStore store = _history.Store(writable: true))
+        {
+            await store.AppendRunsAsync(
+                [KeyValuePair.Create("runs/newer.json", (ReadOnlyMemory<byte>)Encoding.UTF8.GetBytes("""{"schemaVersion":"2.0","kind":"run"}"""))], Ct);
+        }
+
+        string? tip = Tip(_history);
+        RecordingVerifier verifier = new(RealVerifier());
+
+        CompactRun run = await CompactAsync(verifier: verifier);
+
+        // The plan's guard (§4.6) refuses a newer run file with the same codes; only the verifier's
+        // report shows §4.5's path ran.
+        HistoryVerification report = Assert.Single(verifier.Reports)!;
+        Assert.True(report.NewerMajor);
+        Assert.False(report.Passed);
+        Assert.Equal(ExitCodes.InputError, run.ExitCode);
+        Assert.Equal([DiagnosticCodes.HistoryVersionUnsupported, DiagnosticCodes.HistoryWriteRefused], run.Codes);
+        Assert.Equal(
+            "History on `xping-history` was written by a newer Xping; upgrade to compact.",
+            run.Single(DiagnosticCodes.HistoryWriteRefused).Message);
+        Assert.Equal(tip, Tip(_history));
+    }
+
+    [Fact]
+    public async Task AVerifiedHistoryCompacts()
+    {
+        await AppendAsync(Run(1, Linux, Now.AddDays(-3)));
+        await FoldAsync(_history, Now.AddDays(-2), retainDays: 90, Ct);
+        await AppendAsync(Run(2, Linux, Now.AddDays(-1)));
+
+        CompactRun run = await CompactAsync(verifier: RealVerifier());
+
+        Assert.Equal(ExitCodes.Success, run.ExitCode);
+        Assert.Empty(run.Diagnostics);
+        Assert.Equal(["Folded 1 run into 1 stats shard."], run.Lines);
+    }
+
+    private static FullFetchHistoryVerifier RealVerifier() => new(new Xping.Core.Git.GitRunner());
+
+    // XPD073 for each mismatch, then XPD061; Spec 084's exit code; nothing written.
+    private void AssertBlocked(CompactRun run, string tip)
+    {
+        Assert.Equal(ExitCodes.HistoryVerificationFailed, run.ExitCode);
+        Assert.Equal([DiagnosticCodes.HistoryMismatch, DiagnosticCodes.HistoryNotVerified], run.Codes);
+        Assert.Equal(
+            "History on `xping-history` failed verification; compact writes nothing until it is repaired "
+                + "(see docs/reference/history.md#repairing-history).",
+            run.Single(DiagnosticCodes.HistoryNotVerified).Message);
+        Assert.Contains(run.Diagnostics[0].Message, run.Error, StringComparison.Ordinal);
+        Assert.Empty(run.Output);
+        Assert.Equal(tip, Tip(_history));
     }
 
     // ---- §4.6: the plan's guards ----
