@@ -198,6 +198,21 @@ public sealed class BackfillArchiveTests : IDisposable
     }
 
     [Fact]
+    public async Task AWriteFailureThatIsNotAClashIsRethrownAndEmptiesTheDirectory()
+    {
+        // A file name longer than any filesystem allows: create fails with nothing in the way, as a
+        // read-only or full disk does. That is not the archive's fault, so it is not Corrupt.
+        byte[] gzip = [.. Member("<a/>")];
+        string prefix = new('j', 300);
+        using var stream = new MemoryStream(gzip);
+
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            BackfillArchive.ExtractGzipAsync(stream, Directory, prefix, Limits, TestContext.Current.CancellationToken));
+
+        Assert.Empty(System.IO.Directory.EnumerateFileSystemEntries(Directory));
+    }
+
+    [Fact]
     public async Task ACancelledZipLeavesTheDirectoryEmpty()
     {
         // The zip is read whole before an entry is written, so a file left in the directory stands

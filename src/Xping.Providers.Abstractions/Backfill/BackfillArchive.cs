@@ -204,7 +204,7 @@ public static class BackfillArchive
 
         foreach (string directory in directories)
         {
-            if (!TryCreateDirectory(directory))
+            if (!TryCreateDirectory(directory, root))
                 return Refused(ArchiveRefusal.Corrupt, $"the directory '{Printable(directory[root.Length..])}' can't be created beside another entry");
         }
 
@@ -223,10 +223,11 @@ public static class BackfillArchive
                 output = Create(path);
 #pragma warning restore CA2000
             }
-            catch (IOException)
+            catch (IOException) when (Clashes(path, root))
             {
                 // A name the filesystem takes for one already written, by a folding the name checks
-                // don't know: the archive's fault, not the disk's.
+                // don't know: the archive's fault, not the disk's. Any other failure is the disk's,
+                // and is rethrown (§7.3).
                 return Refused(ArchiveRefusal.Corrupt, $"the entry '{printable}' can't be written beside another entry");
             }
 
@@ -296,7 +297,7 @@ public static class BackfillArchive
                         output = Create(path);
 #pragma warning restore CA2000
                     }
-                    catch (IOException) when (!input.LimitExceeded)
+                    catch (IOException) when (!input.LimitExceeded && Clashes(path, root))
                     {
                         return Refused(ArchiveRefusal.Corrupt, $"gzip member {members} can't be written: the directory already holds its file");
                     }
@@ -441,17 +442,32 @@ public static class BackfillArchive
     private static FileStream Create(string path) =>
         new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, BufferSize, FileOptions.Asynchronous);
 
-    private static bool TryCreateDirectory(string path)
+    private static bool TryCreateDirectory(string path, string root)
     {
         try
         {
             Directory.CreateDirectory(path);
             return true;
         }
-        catch (IOException)
+        catch (IOException) when (Clashes(path, root))
         {
             return false;
         }
+    }
+
+    // A failed create is the archive's fault only when something is already in the way: the path, or
+    // a file where one of its folders under root should be. A read-only or full disk is not that.
+    private static bool Clashes(string path, string root)
+    {
+        if (File.Exists(path) || Directory.Exists(path))
+            return true;
+        for (string? parent = Path.GetDirectoryName(path); parent is not null && parent.Length >= root.Length; parent = Path.GetDirectoryName(parent))
+        {
+            if (File.Exists(parent))
+                return true;
+        }
+
+        return false;
     }
 
     // Counts the entries the zip reader would load, from the end-of-central-directory record (zip64's
