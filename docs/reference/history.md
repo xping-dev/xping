@@ -137,7 +137,7 @@ The filter can't tell apart siblings that share a job name and leg (shards, or G
 
 ## Commits
 
-Xping builds each commit with git plumbing on the fetched tip, never in a working tree, and pushes without force. If another job pushed first, it rebuilds on the new tip and tries again (up to 10 times). It never edits a run file and refuses a branch whose tip has no `meta.json`.
+Xping builds each commit with git plumbing on the fetched tip, never in a working tree, and pushes without force. If another job pushed first, it rebuilds on the new tip and tries again (up to 10 times). It never edits a run file, except that `history repair` may restore one's earlier bytes, and refuses a branch whose tip has no `meta.json` (a rollback that restores a deleted `meta.json` is checked on the commit it pushes).
 
 Author and committer are `xping <history@xping.invalid>`, unsigned. Every message ends in `[skip ci]`, so the push doesn't start a pipeline:
 
@@ -146,8 +146,70 @@ Author and committer are `xping <history@xping.invalid>`, unsigned. Every messag
 | One run file | `xping record: runs/<name>.json [skip ci]` |
 | Several | `xping record: <n> run files [skip ci]` |
 | Compaction | `xping compact [skip ci]` |
+| Rollback | `xping history repair: roll back to <short sha> [skip ci]` |
 
 On GitLab the push also sends the push option `ci.skip`.
+
+## Verifying history
+
+History is untrusted: anyone with the writer credential, a repository admin or a bug can change it. `xping history verify` fetches every commit of the history branch and checks, commit by commit, oldest first:
+
+- run and change files are only added; a commit may delete one only if it is invalid, or in a compaction;
+- `meta.json` is added by the first commit and never changed;
+- `stats/` changes only in a compaction (a commit that changes `stats/state.json`);
+- every compaction is exactly what Xping's fold gives on the commit before it, with the time, window, retention and producer in its `state.json`: same shards, same state, same run files folded and pruned, byte for byte. A compaction dated more than an hour after the check is a mismatch;
+- the branch is linear: a merge commit is a mismatch;
+- every history file at the tip is valid.
+
+Commit messages are never trusted. Files that aren't history (a README, `badge/`) are ignored.
+
+```sh
+xping history verify
+```
+
+It runs in any CI job that can read the history branch, pull requests included, and writes nothing. Outside CI it refuses: a developer's clone of the branch is often shallow or blobless, and the replay needs every object.
+
+Output: one XPD073 per mismatch on stderr, naming the commit, the path and what is wrong (at most 10 per commit and 100 in total; `--verbose` lists them all), then XPD061 with the last good commit. The last stdout line sums it up:
+
+```
+Verified `xping-history` up to 3f2b9c1: 1204 commits, 365 compactions replayed, 2711 files checked. Passed.
+```
+
+Exit codes: `0` passed (or no history yet), `4` failed, `2` when it couldn't verify (no CI, no history remote, the fetch failed, or a newer Xping wrote the history). See [exit codes](exit-codes.md#xping-history-verify).
+
+**Cost.** Verification fetches the whole branch (up to ~2.75 GB per year of history at the size below; the fetch may take up to 30 minutes) and replays every compaction since the branch began, so it grows with the history's age.
+
+**Rollbacks.** A commit whose history files are exactly those of an earlier good commit, plus every valid run and change file added since, is a rollback: it clears the mismatches of the commits it undoes. `history repair` writes one; a revert made by hand counts too. Verify prints one line per rollback before the summary:
+
+```
+Commits 9a8b7c6..5d6e7f8 were rolled back to 1a2b3c4 by 0f1e2d3.
+```
+
+## Repairing history
+
+A history that fails verification is never compacted. To repair it:
+
+1. **Read the report.** `xping history verify` names each bad commit and file (XPD073) and the last good commit (XPD061).
+2. **Find the cause first.** Who pushed the bad commit (the provider's audit log), and did the writer credential leak? If it may have, rotate it (`xping init` prints the setup steps).
+3. **Roll back.** Run `xping history repair` on the default branch with the credential `compact` uses, as a manual job beside the scheduled one. Run it with `--dry-run` first (`--verbose` lists every file it would restore or remove). It pushes one commit, `xping history repair: roll back to <sha> [skip ci]`, that restores the last good commit's `meta.json`, `stats/` and run files, keeps every valid run and change file recorded since, and drops invalid ones. Nothing is force-pushed and branch protection stays on. It verifies its own commit before it pushes, and if `record` pushes meanwhile, it starts over on the new tip and keeps that run too.
+4. **Compact.** The next scheduled `compact` verifies the branch and folds the restored runs. Run it by hand to unblock at once.
+5. **When repair exits 4** there is no good commit to roll back to: the first commit is bad, or the last good one has no valid `meta.json`. Reset: delete the history branch (lift its force-push and deletion protection for a moment) and let the next `record` start it again, or backfill it. Baselines start over.
+
+```
+Rolled back `xping-history` to 1a2b3c4: undid 3 commits, kept 41 run files and 2 change files added since, removed 1 invalid file.
+```
+
+The job, per provider, with the writer credential set as in your `compact` job:
+
+| Provider | Job |
+|---|---|
+| GitHub Actions | A workflow with `on: workflow_dispatch` on the default branch: check out, mint the writer token as the `compact` workflow does, then `xping history repair --dry-run` (and, once the output looks right, without `--dry-run`) with `XPING_HISTORY_TOKEN` set on that step only. |
+| GitLab CI | A job with `when: manual` and `rules: - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`, in the environment that holds `XPING_HISTORY_TOKEN` (the one `record` and `compact` declare), running `xping history repair`. |
+| Azure Pipelines | A pipeline with `trigger: none`, run by hand on the default branch, with `xping history repair` inside the same `AzureCLI@2` step that sets `XPING_HISTORY_TOKEN` for `compact`. |
+
+**What a rollback costs.** The undone compactions' work is redone by the next `compact`. A rollback far back restores every run pruned since, which the next `compact` must read, within a 512 MiB read limit; past that, reset instead.
+
+Exit codes: `0` pushed, nothing to repair, no history yet, or a dry run; `4` no good commit (XPD074); `2` the run may not write history (XPD056), the fetch or push failed or 10 pushes lost the race (XPD074), or a newer Xping wrote the history (XPD061). See [exit codes](exit-codes.md#xping-history-repair).
 
 ## Size
 

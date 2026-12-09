@@ -157,14 +157,16 @@ internal sealed class HistoryBranch : IDisposable
     public static HistoryBranch Create() => new();
 
     /// <summary>A store over the branch: read-only, as <c>check</c> opens it.</summary>
-    public GitHistoryStore Store(bool writable = false) => GitHistoryStore.Remote(
+    /// <param name="writable">Whether it writes.</param>
+    /// <param name="time">The clock its commits are dated with; the system's by default.</param>
+    public GitHistoryStore Store(bool writable = false, TimeProvider? time = null) => GitHistoryStore.Remote(
         Git,
         new GitHistoryStoreOptions(
             new GitHistoryRemote(Url, null, null, []),
             CheckHarness.HistoryRef,
             writable,
             Producer,
-            TimeProvider.System,
+            time ?? TimeProvider.System,
             (_, _) => Task.CompletedTask,
             () => 0.5));
 
@@ -225,15 +227,18 @@ internal sealed class HistoryBranch : IDisposable
         }
     }
 
-    /// <summary>Folds every pending run into shards (Spec 006 §10), as <c>compact</c> does.</summary>
-    public async Task CompactAsync(CancellationToken cancellationToken)
+    /// <summary>Folds every pending run into shards (Spec 006 §10), as <c>compact</c> does, a year after <see cref="Day0"/>.</summary>
+    public Task CompactAsync(CancellationToken cancellationToken) => CompactAsync(null, cancellationToken);
+
+    /// <summary>Folds every pending run into shards (Spec 006 §10), as <c>compact</c> does, at <paramref name="now"/>.</summary>
+    public async Task CompactAsync(DateTimeOffset? now, CancellationToken cancellationToken)
     {
         await using GitHistoryStore store = Store(writable: true);
         IHistorySnapshot snapshot = (await store.OpenAsync(cancellationToken))!;
         CompactionPlan plan = await HistoryCompaction.PlanAsync(
             snapshot,
             new HistoryOptions { Producer = Producer, Window = 100, RetainDays = 3650 },
-            Day0.AddDays(365),
+            now ?? Day0.AddDays(365),
             cancellationToken);
         if (plan.Refused)
             throw new InvalidOperationException(string.Join("; ", plan.Diagnostics.Select(d => d.Message)));
@@ -298,6 +303,16 @@ internal sealed class TestHistoryFactory(Func<IHistoryStore?> open) : IHistorySt
         return open() is { } store
             ? HistoryStoreOpening.Opened(store, null)
             : HistoryStoreOpening.WithoutHistory(DiagnosticCodes.Create(DiagnosticCodes.HistoryUnavailable, "History is unavailable: the test has no store."));
+    }
+
+    /// <summary>The same store, for <c>history verify</c> (Spec 084 §5); none is a missing remote.</summary>
+    public HistoryStoreOpening OpenForVerify(
+        ProviderResolution provider, string historyRef, string repoRoot, CancellationToken cancellationToken)
+    {
+        Opens++;
+        return open() is { } store
+            ? HistoryStoreOpening.Opened(store, null)
+            : HistoryStoreOpening.Refused(HistoryRefusalKind.NoRemote, "the test has no store");
     }
 
     /// <summary>The same store, for <c>record</c> (Spec 040 §8); none is a missing remote.</summary>

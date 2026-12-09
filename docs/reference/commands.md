@@ -10,6 +10,7 @@ Exit codes are listed in [exit-codes.md](exit-codes.md). Text output is for peop
 | [xping check](#xping-check) | Check a pull/merge request (or the working tree with --local) for weakened tests. |
 | [xping record](#xping-record) | Append this default-branch run to execution history. |
 | [xping compact](#xping-compact) | Roll raw history runs up into baselines and prune old runs. |
+| [xping history](#xping-history) | Check and repair the history branch. |
 | [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. |
 | [xping init](#xping-init) | Add Xping CI steps, .xping.yml, AGENTS.md rules and test fingerprints to this repository. |
 | [xping fingerprint](#xping-fingerprint) | Manage stable test fingerprints. |
@@ -74,6 +75,46 @@ xping compact [options]
 | `--retain-days` | `<value>` | | Delete raw run files older than this many days after rolling them up. Default: history.retainDays in .xping.yml, else 90. |
 | `--dry-run` | | | Show what would change without writing anything. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+
+## xping history
+
+Check and repair the history branch.
+
+```text
+xping history <command>
+```
+
+| Command | Description |
+|---|---|
+| [xping history verify](#xping-history-verify) | Verify every commit of the history branch: run files only added, every compaction replayed, every file valid. Writes nothing. |
+| [xping history repair](#xping-history-repair) | Roll the history branch back to its last good commit, keeping every run added since: one new commit, never a force push. Runs where compact runs, with the writer credential. |
+
+## xping history verify
+
+Verify every commit of the history branch: run files only added, every compaction replayed, every file valid. Writes nothing.
+
+```text
+xping history verify [options]
+```
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
+| `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+
+## xping history repair
+
+Roll the history branch back to its last good commit, keeping every run added since: one new commit, never a force push. Runs where compact runs, with the writer credential.
+
+```text
+xping history repair [options]
+```
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
+| `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+| `--dry-run` | | | Show what would change without writing anything. |
 
 ## xping backfill
 

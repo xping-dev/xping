@@ -337,6 +337,14 @@ public static class DiagnosticCodes
     public const string OtherJobsNotRecorded = "XPD060";
 
     /// <summary>
+    /// History couldn't be verified, or failed verification (Spec 084 §5, Spec 041 §10). Shared by
+    /// <c>history verify</c>, <c>history repair</c> and <c>compact</c>; the message names the ref:
+    /// outside CI, no history remote, the full fetch failed, or a newer Xping wrote it (exit 2); or it
+    /// failed verification, naming the last good commit (exit 4).
+    /// </summary>
+    public const string HistoryNotVerified = "XPD061";
+
+    /// <summary>
     /// <c>fingerprint add</c> left a file with tests to mark unchanged (Spec 042 §10.2):
     /// <c>encoding</c> (its text doesn't encode back to its bytes), <c>readOnly</c>, or
     /// <c>changed</c> (it changed on disk between reading and writing). Names the file and the
@@ -352,6 +360,20 @@ public static class DiagnosticCodes
     /// </summary>
     public const string FingerprintAttributeUnavailable = "XPD063";
 
+    /// <summary>
+    /// History verification found a commit that breaks the history's rules, or an invalid file at
+    /// the verified commit (Spec 084 §7.2). One per mismatch, naming the commit, the path and what is
+    /// wrong; capped at 10 per commit and 100 in total unless <c>--verbose</c>.
+    /// </summary>
+    public const string HistoryMismatch = "XPD073";
+
+    /// <summary>
+    /// <c>history repair</c> couldn't write the rollback (Spec 084 §6): no good commit to roll back to
+    /// (exit 4), or the fetch or push failed, every push lost the race, or the ref was deleted while
+    /// it ran (exit 2). Names the ref and the reason.
+    /// </summary>
+    public const string HistoryNotRepaired = "XPD074";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -361,7 +383,8 @@ public static class DiagnosticCodes
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
-            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused => DiagnosticSeverity.Error,
+            or ProviderAmbiguous or DiffBaseNotFound or RecordRefused or HistoryNotVerified or HistoryMismatch
+            or HistoryNotRepaired => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped

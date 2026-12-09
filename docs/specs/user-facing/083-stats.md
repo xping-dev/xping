@@ -360,6 +360,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `RetentionAddsToPrunedRuns` / `DroppedRunsDoNotCountAsPruned` / `ACompactionThatDeletesNothingKeepsPrunedRuns`
 - `OldChangeFilesFoldIntoChangeTotalsAndAreDeleted` / `ChangeFilesInsideRetentionStay` / `AnInvalidChangeFileIsNeitherFoldedNorDeleted` / `TotalsAddChangeTotalsAndChangeFiles` / `ACompactionCanDeleteAChangeFileItFolded`
 - Store contract (Spec 006 §14): `AppendOutsideRunsIsRefused` becomes `AppendOutsideRunsAndChangesIsRefused`; new `AChangeFileIsAppendedWithTheRuns`.
+- Verifier (`Xping.History.Tests/Verification`, Spec 084 §13.1, which lands first and leaves `TODO(spec 083)`s): `AWrongPrunedRunsIsReported` / `AWrongChangeTotalsIsReported` / `AFoldedChangeFileKeptIsReported` / `AnInvalidChangeFileAtTheTipIsReported`, the change-file case of `ACompactionRebuiltOnANewerTipPasses`, and change files folded in `AnUntouchedHistoryPasses`. Phase 1 reads change files with this spec's reader in `ParsedBlobs.ValidAsync` and adds old change files to the replay's candidates (Spec 084 §4.3 step 5).
 
 `Xping.Reporters.Tests/Stats`:
 
