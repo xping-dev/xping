@@ -11,7 +11,7 @@ Exit codes are listed in [exit-codes.md](exit-codes.md). Text output is for peop
 | [xping record](#xping-record) | Append this default-branch run to execution history. |
 | [xping compact](#xping-compact) | Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential. |
 | [xping history](#xping-history) | Check and repair the history branch. |
-| [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. |
+| [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. Runs once, in a manual default-branch job with the writer credential, followed by compact. |
 | [xping init](#xping-init) | Add Xping CI steps, .xping.yml, AGENTS.md rules and test fingerprints to this repository. |
 | [xping fingerprint](#xping-fingerprint) | Manage stable test fingerprints. |
 | [xping skills](#xping-skills) | Manage coding-agent skills. |
@@ -118,7 +118,7 @@ xping history repair [options]
 
 ## xping backfill
 
-Import past default-branch test results from the CI provider into history.
+Import past default-branch test results from the CI provider into history. Runs once, in a manual default-branch job with the writer credential, followed by compact.
 
 ```text
 xping backfill [options]
@@ -126,8 +126,8 @@ xping backfill [options]
 
 | Option | Value | Default | Description |
 |---|---|---|---|
-| `--since` | `<value>` | | Import runs that started on or after this date (ISO 8601). |
-| `--max-runs` | `<value>` | | Import at most this many runs. |
+| `--since` | `<value>` | | Import runs that started on or after this time (ISO 8601; a date alone is midnight UTC). Default: now minus history.retainDays. |
+| `--max-runs` | `<value>` | | Add at most this many runs; runs already in history or without results don't count. Default: no limit. |
 | `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
 | `--dry-run` | | | Show what would change without writing anything. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |

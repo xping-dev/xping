@@ -78,6 +78,7 @@ As Spec 040 §4.6: `HistoryStores.OpenForWrite` (no remote → XPD056, exit 2), 
 - `StoredAliases`, as `record`.
 - `prunedBefore` (Spec 006 §10), when set.
 - **Runs in history**: from `snapshot.List("runs/")`, the set of `(commitSha, runId)` taken from each path's first two parts (Spec 006 §5.4). Valid because `RunFileNames` writes `<commitSha>-<runId>-…` and every source's run id is digits only (§5.1), as every provider's live run id is, so the first `-` after the SHA ends the run id. A path that doesn't parse is ignored here.
+- A branch without `meta.json` is refused here (`WriteRefusals.NotHistory`, XPD056, exit 2), as `compact` does (Spec 041 §4.4), not left to the first append: nothing is listed or fetched first. A transient store failure in this read is XPD081, exit 0, as a lost push (§5.3).
 - **Compacted**: `state.json` lists at least one folded run → one XPD082 (info): ``History on `<ref>` is already compacted: backfilled runs fold as late runs, so "runs since last failure" can be a lower bound (Spec 006 §7.3).``
 
 Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, and runs that landed meanwhile are dropped from the batch and counted as already in history. That covers a `record` of an older run's re-run attempt (GitHub allows re-runs for 30 days) landing during a long backfill. Two backfills at once write the same paths (`AlreadyExists`). A `record` that lands between that re-read and the push can still double one run; rare, and accepted (§15).
@@ -99,7 +100,7 @@ Before each append (§4.8) the listing is read again from a fresh `OpenAsync`, a
 3. **Budget**: `--max-runs` runs added (in batches, flushed or pending) → the walk ends (§4.9's last line says so). Runs the re-read before a mid-walk append drops (§4.5) give their budget back, and the walk goes on while runs remain. The final flush comes after the walk has ended, so runs it drops are not replaced: the summary then reports fewer than n added.
 4. **Jobs**: `source.ListJobsAsync(run, ct)`, then `BackfillRuns.CheckJobs` (§5.1's job rows). Any job failing them skips the whole run with reason `invalid`.
 5. **Fetch**, each job in the order listed: a new empty directory under the system temp folder; `source.FetchAsync(job, directory, ct)` (§7.2). `NoResults` and `Expired` leave the job out; `Failed` skips the whole run (XPD080).
-6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, or `ResultRead.HasErrors` → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
+6. **Import** each fetched directory, as Spec 040 §4.5 but with no patterns and no identity scan: `ResultReader.ListAsync` over the directory as a literal path (a walk, Spec 023 §4.2.1), `ImportAsync` with `ImportContext(run block, environment, repoRoot, clock, Fingerprints: null)`. The run block is `run.Run` with `RunAttempt = job.RunAttempt`; the environment is §6's. Any file `Failed`, `ResultRead.HasErrors`, or an XPD041 (a walked file that is empty or whose head can't be read, which the walk leaves out of `Files`) → the run is skipped (XPD080). A walk turns a broken file into a warning (Spec 023 §4.3); here it costs the run, so a truncated report never becomes a partial run. Import diagnostics go to the verbose log only: thousands of jobs would flood stderr.
 7. **Assemble and project**: `RunAssembler.Assemble`, then `RunProjection.Project` for every `EnvironmentRun` (a job's results may hold several, as a fan-in's do, Spec 040 §7.1), with:
 
 | Option | From |
@@ -139,8 +140,10 @@ Added 100 runs (212 run files) started 2026-10-02 to 2026-11-29.
 Backfill done: 412 runs added, 30 already in history, 12 without results, 40 expired, 2 in settle time, 5 not imported (XPD080).
 ```
 
-- The summary leaves out zero counts. When the walk ended early: ``Backfill stopped (<--max-runs 50 reached | XPD081>): 50 runs added, …; run xping backfill again to continue.``
-- With `--dry-run`: ``Would add …`` per batch, and a last line ``Dry run: nothing written.``
+- The summary leaves out zero counts, except the runs added, which it always names (`Backfill done: 0 runs added, 100 already in history.`). When the walk ended early: ``Backfill stopped (<--max-runs 50 reached | XPD081>): 50 runs added, …; run xping backfill again to continue.``
+- With `--dry-run`: ``Would add …`` per batch, the summary with ``<n> runs would be added``, and a last line ``Dry run: nothing written.`` A dry run doesn't re-read the listing before a batch (§4.5): nothing is appended.
+- After a refused token (§5.3) the summary is ``Backfill stopped (XPD079): …``, and the exit 2.
+- A setup failure from a mid-walk append (§4.8) exits 2 at once, after its XPD056, without the summary line; the batches before it stay.
 - Nothing listed at all: ``Nothing to backfill: the provider lists no default-branch run between <since> and <until>.``
 - Values go through Spec 036 §8's printable-text rule; diagnostics go to stderr through `DiagnosticPrinter`.
 
@@ -204,6 +207,7 @@ The key decides which baseline a run feeds (Spec 024), and it is part of the pat
 - **Session files without a job** (a host-only key such as `linux-x64`, written where the CI variables weren't visible) take the built environment below, as Spec 024 §7.1 does in CI: a host-only key never reaches history. `ImportContext`'s stamping already does this when the built environment has a job; when it has none either, the file keeps `default`-like coarseness and counts for XPD083.
 - **Everything else** (JUnit, TRX, session files the source wrote from API data, §7.2) gets the environment core builds from the job: `EnvironmentCapture.Build(job.Job, job.Runner, new HostFacts(null, null, null))`. Never `HostFacts.Current`: the backfill machine's OS and CPU count say nothing about a past job. A part the source couldn't read stays absent, so the key is coarser, never wrong in another way.
 - `BackfillJob.KeyIsExact` is the source's claim that `Job` and `Runner` hold every key part `record` would have read in that job (Spec 024 §4.2 table, §5). Each source spec says, per provider and part, what the API gives (for example GitHub's job display name versus `GITHUB_JOB`, and no `--env` leg).
+- A run file "used the built environment" when its key is the built environment's key. It counts as approximate when `KeyIsExact` is `false`, or when the built environment has no job (the jobless session files above).
 - Jobs whose results used the built environment and whose `KeyIsExact` is `false` are still written. One XPD083 per backfill: ``<n> run files have an environment key the provider's API couldn't fully rebuild; their baselines may not match runs recorded by record (Spec 052 §6).`` and the verbose log lists the keys. They still count where baselines are compared across environments (XP003, XP005; Spec 025 §6.2) and in `xping stats`. Open point O2.
 
 ## 7. Source contract
@@ -346,13 +350,14 @@ Stopping early is exit 0, as a lost push is for `record`: the history is correct
 internal sealed record BackfillOptions(DateTimeOffset? Since, int? MaxRuns, string? HistoryRef, ProviderChoice Provider, bool DryRun,
     BackfillSourceOptions SourceOptions);   // §3's source options, passed to CreateBackfillSource (§4.4)
 
-// §4.8's batch size; tests lower it. The store's own per-call limits are Spec 026 §6.2's.
-internal sealed record BackfillLimits(int BatchRuns = 100);
+// §4.8's batch size and the store's per-call limits (Spec 026 §6.2's by default); tests lower them.
+internal sealed record BackfillLimits(int BatchRuns = 100, int MaxFiles = AppendLimits.MaxFiles, long MaxBytes = AppendLimits.MaxBytes);
 
 internal sealed class BackfillPipeline
 {
+    // backfillHttp: creates §7.4's client for context.ApiUrl once the provider is known (§4.4); the pipeline disposes it.
     public BackfillPipeline(CliContext cli, ProviderStage provider, GitRunner gitRunner, GitChangeSource git,
-        ResultReader results, IHistoryStoreFactory history, HttpClient backfillHttp, TimeProvider time,
+        ResultReader results, IHistoryStoreFactory history, Func<Uri?, HttpClient> backfillHttp, TimeProvider time,
         BackfillLimits? limits = null);
 
     // §4–§8. Returns the exit code. Never throws except OperationCanceledException.
@@ -364,10 +369,13 @@ internal static class BackfillRuns
 {
     public static IReadOnlySet<(string CommitSha, string RunId)> InHistory(IReadOnlyList<string> runPaths);   // §4.5
     public static string? Check(BackfillRun run, ProviderContext context, DateTimeOffset since, DateTimeOffset until);   // §5.1 run rows; null: ok
-    public static string? CheckJobs(BackfillRun run, IReadOnlyList<BackfillJob> jobs, DateTimeOffset since, DateTimeOffset until);   // §5.1 job rows
+    public static string? CheckJobs(BackfillRun run, IReadOnlyList<BackfillJob> jobs, DateTimeOffset since);   // §5.1 job rows that catch a source bug
+    public static bool InSettleTime(IReadOnlyList<BackfillJob> jobs, DateTimeOffset until);   // §5.1's last row: not a bug
     public static SessionEnvironment Environment(BackfillJob job);   // §6
 }
 ```
+
+- `CheckJobs` runs first, then `InSettleTime`. A job at or after `until` in a run with no start of its own is in the settle time, not `invalid`: the job rows overlap there, and it is the recent run the settle row is for.
 
 - `BackfillCommand` builds `BackfillOptions` and calls the pipeline; it no longer calls `RepoConfig.TryLoad` (the gate runs first, §4.2).
 - `ResultReader` is the one `check` and `record` use (session, TRX, JUnit importers).
@@ -408,7 +416,8 @@ Reused: XPD056 (with command `backfill`), XPD013, XPD014, XPD018, XPD019, XPD043
 Existing tests that change, since `backfill` now gates before reading config (§4.2), as `record` and `compact` do:
 
 - `ConfigWiringTests`: the `backfill` row of `AnInvalidConfigExitsWithInputError` goes; `OutsideARepoTheCurrentDirectoryIsUsed` goes too: every built command then finds the repo root first (Specs 038 §4.1, 039 §4, 042 §4), and `ConfigLocationTests.OutsideARepoTheCurrentDirectoryIsUsed` already covers the fallback. The `backfill` rows of `ABadHistoryRefOrRetainDaysIsAUsageError` and `ThereIsNoConfigOption` stay: parse errors come first.
-- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` calls `RepoConfig.TryLoad` with a failing git runner instead of running a command; the `backfill` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` goes.
+- `XpingAppTests`: `AGitFailureOtherThanNoRepoIsAnInputError` and `ConfigDiagnosticsAreNamedFromTheRepoRoot` call `RepoConfig.TryLoad` directly (the latter ran `backfill` to load config too); the `backfill` row of `EveryCommandParsesItsOptionsAndReportsNotImplemented` goes.
+- `ProviderContextSourceTests` and `ProviderEnvironmentTests` ran `backfill` as the command that only detects the provider and reports "not implemented"; they now expect the gate's exit 2. `ProviderStep`, which only `backfill` still called, is deleted.
 
 ## 13. Code changes
 

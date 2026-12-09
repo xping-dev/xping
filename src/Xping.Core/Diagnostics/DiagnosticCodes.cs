@@ -304,7 +304,7 @@ public static class DiagnosticCodes
     public const string LocalHistoryMissing = "XPD055";
 
     /// <summary>
-    /// <c>record</c> or <c>compact</c> can't write history from this run (Spec 040 §5, Spec 041 §5): no
+    /// <c>record</c>, <c>compact</c> or <c>backfill</c> can't write history from this run (Spec 040 §5, Spec 041 §5, Spec 052 §4): no
     /// CI context, not a default-branch run, no writer credential, no history remote, a projection
     /// refused, a newer, missing or damaged history, a file over 64 MiB, or a setup failure from the
     /// store (rejected credential, protected ref, a branch that isn't history). The message names the
@@ -376,6 +376,37 @@ public static class DiagnosticCodes
     /// </summary>
     public const string HistoryNotRepaired = "XPD074";
 
+    /// <summary>
+    /// <c>backfill</c> can't read past runs (Spec 052 §4.4, §5.3): no source for the provider yet, no
+    /// provider token, an unsupported repository, a source option for another provider, or the
+    /// provider refused the token. Exit 2.
+    /// </summary>
+    public const string BackfillUnavailable = "XPD079";
+
+    /// <summary>
+    /// <c>backfill</c> skipped runs for a reason (Spec 052 §4.7, §4.8): invalid, fetch failed, import
+    /// failed, projection refused, too large. One per backfill: counts per reason and the first 20 run
+    /// ids. The next backfill tries them again.
+    /// </summary>
+    public const string RunsNotBackfilled = "XPD080";
+
+    /// <summary>
+    /// <c>backfill</c> stopped early (Spec 052 §5.3): a rate limit, an unreachable provider or a lost
+    /// push. Names the cause and says to run it again. Exit 0.
+    /// </summary>
+    public const string BackfillStopped = "XPD081";
+
+    /// <summary>
+    /// The history is already compacted, so backfilled runs fold as late runs (Spec 052 §4.5).
+    /// </summary>
+    public const string BackfillIntoCompactedHistory = "XPD082";
+
+    /// <summary>
+    /// <c>backfill</c> wrote run files with an environment key the provider's API couldn't fully
+    /// rebuild (Spec 052 §6). One per backfill, with the count.
+    /// </summary>
+    public const string BackfillKeyApproximate = "XPD083";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -386,7 +417,7 @@ public static class DiagnosticCodes
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
             or ProviderAmbiguous or DiffBaseNotFound or HistoryWriteRefused or HistoryNotVerified or HistoryMismatch
-            or HistoryNotRepaired => DiagnosticSeverity.Error,
+            or HistoryNotRepaired or BackfillUnavailable => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
@@ -398,10 +429,10 @@ public static class DiagnosticCodes
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
             or ResultsPredateChanges or RunAlreadyRecorded or NothingRecorded or HistoryNotWritten
-            or OtherJobsNotRecorded => DiagnosticSeverity.Warning,
+            or OtherJobsNotRecorded or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
-            or CapabilityUnavailable or LocalHistoryMissing => DiagnosticSeverity.Info,
+            or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

@@ -78,7 +78,7 @@ public sealed class ProviderContextSourceTests
     {
         var (exitCode, _, error) = Run(null, null, "backfill", "--verbose");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("No CI provider detected", error, StringComparison.Ordinal);
     }
 
@@ -103,10 +103,11 @@ public sealed class ProviderContextSourceTests
     [InlineData("backfill", "none")]
     public void ProviderAcceptsItsFiveValues(string command, string provider)
     {
+        // Parsed, then refused by the write gate: no CI run here may write history (Spec 052 §4.2).
         var (exitCode, _, error) = Run(null, null, command, "--provider", provider);
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
-        Assert.Contains("not implemented", error, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.DoesNotContain("--help` for usage.", error, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -164,7 +165,7 @@ public sealed class ProviderContextSourceTests
     {
         var (exitCode, _, error) = Run(null, null, "backfill", "--provider", "github");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("GITHUB_SERVER_URL", error, StringComparison.Ordinal);
     }
 
@@ -179,7 +180,7 @@ public sealed class ProviderContextSourceTests
 
         var (exitCode, _, error) = Run(environment, adapter, "backfill", "--verbose");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("CI provider: GitLab, event Scheduled, repository group/fake, run 4242", error, StringComparison.Ordinal);
         Assert.Equal(1, adapter.Reads);
     }
