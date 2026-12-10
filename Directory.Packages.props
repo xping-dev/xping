@@ -6,15 +6,15 @@
 
   <ItemGroup Label="CLI">
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Label="Config (Xping.Core)">
     <!-- The only maintained .NET YAML parser that keeps node positions (Spec 005 §13). -->
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
     <!-- In-memory glob matching for every path list in .xping.yml (Spec 005 §7). -->
-    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.16" />
     <!-- JSON Schema 2020-12: validates .xping.yml at run time, and the session fixtures in tests.
          Pinned to 8.x: 8.0.5 is the last MIT release; 9.0 moved to the OSMF EULA. -->
     <PackageVersion Include="JsonSchema.Net" Version="8.0.5" />
@@ -26,9 +26,9 @@
   </ItemGroup>
 
   <ItemGroup Label="Session (netstandard2.0)">
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="System.Text.Json" Version="10.0.15" />
-    <PackageVersion Include="System.Reflection.Metadata" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
+    <PackageVersion Include="System.Reflection.Metadata" Version="10.0.16" />
     <!-- Build-time only (PrivateAssets=all): checks Xping.Session's public API against its
          PublicAPI.*.txt baseline (Spec 061 §8). Nothing ships with the package. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
@@ -38,7 +38,7 @@
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <!-- Code coverage for Microsoft.Testing.Platform; CI uploads it to Codecov. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <!-- Apache-2.0 fork of FluentAssertions 7; the dashboard tests copied here use its API.
          FluentAssertions 8+ needs a commercial licence, so it is not used. -->
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
