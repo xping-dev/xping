@@ -195,7 +195,9 @@ public static class FileClassifier
         return IsTestFileName(segments[^1], language);
     }
 
-    private static bool IsTestFolder(string segment)
+    /// <summary>Whether a folder's name says it holds tests (§6.2).</summary>
+    /// <param name="segment">The folder's name.</param>
+    internal static bool IsTestFolder(string segment)
     {
         foreach (string name in TestFolderNames)
         {

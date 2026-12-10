@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <TestingPlatformCommandLineArguments>--list-tests</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+</Project>

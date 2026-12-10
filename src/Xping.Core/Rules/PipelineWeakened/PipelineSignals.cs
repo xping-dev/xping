@@ -7,32 +7,9 @@ using Xping.Core.Rules.Inputs;
 
 namespace Xping.Core.Rules.PipelineWeakened;
 
-/// <summary>One weakening found on one pair of sides (Spec 086 §2).</summary>
-/// <param name="Kind">The evidence kind (§9.2).</param>
-/// <param name="File">The path the finding is on.</param>
-/// <param name="Path">The anchor's path on its side.</param>
-/// <param name="HeadPath">The file's head path, for a base anchor in a renamed file; null otherwise.</param>
-/// <param name="Side">The anchor's side.</param>
-/// <param name="Line">The anchor's line; null when only the file is known.</param>
-/// <param name="Text">The anchor line as written; empty without a line.</param>
-/// <param name="Message">What happened, without the full stop (§9.3).</param>
-/// <param name="Data">The kind's own evidence data.</param>
-internal sealed record WeakeningSignal(
-    string Kind,
-    string File,
-    string Path,
-    string? HeadPath,
-    LocationSide Side,
-    int? Line,
-    string Text,
-    string Message,
-    IReadOnlyList<(string Key, string Value)> Data);
-
 /// <summary>Finds the weakenings of pipeline files (Spec 086 §4, §5).</summary>
 internal static class PipelineSignals
 {
-    private static readonly (FlagEffect Effect, string Kind)[] Switches = [(FlagEffect.Skip, "testsSkipped"), (FlagEffect.Ignore, "failuresIgnored")];
-
     /// <summary>The signals of every changed pipeline file.</summary>
     /// <param name="changed">The changed files.</param>
     /// <returns>The signals, in an order that doesn't depend on the files'.</returns>
@@ -169,34 +146,8 @@ internal static class PipelineSignals
         }
 
         int line = @new.Command.Line;
-        IReadOnlyList<CommandFlag> oldFilters = PipelinePatterns.FlagsOf(old.Command, FlagEffect.Filter);
-        foreach (CommandFlag flag in PipelinePatterns.FlagsOf(@new.Command, FlagEffect.Filter))
-        {
-            string newValue = Values(flag);
-            (string, string)[] data = [.. common, ("flag", flag.Uses[0].Flag), ("newValue", newValue)];
-            if (Named(oldFilters, flag.Name) is not { } before)
-            {
-                string written = string.Join(' ', flag.Uses.Select(u => u.Written));
-                yield return Signal("testFilterAdded", file, head, line, PipelineWeakenedText.FilterAdded(command, written), data);
-            }
-            else if (Values(before) is var oldValue && !string.Equals(oldValue, newValue, StringComparison.Ordinal))
-            {
-                yield return Signal(
-                    "testFilterChanged", file, head, line, PipelineWeakenedText.FilterChanged(command, oldValue, newValue), [.. data, ("oldValue", oldValue)]);
-            }
-        }
-
-        foreach ((FlagEffect effect, string kind) in Switches)
-        {
-            IReadOnlyList<CommandFlag> before = PipelinePatterns.FlagsOf(old.Command, effect);
-            foreach (CommandFlag flag in PipelinePatterns.FlagsOf(@new.Command, effect).Where(f => Named(before, f.Name) is null))
-            {
-                FlagUse use = flag.Uses[0];
-                string written = use.IsInline || string.Equals(use.Value, "test", StringComparison.Ordinal) ? use.Written : use.Flag;
-                string message = effect == FlagEffect.Skip ? PipelineWeakenedText.TestsSkipped(command, written) : PipelineWeakenedText.FailuresIgnored(command, written);
-                yield return Signal(kind, file, head, line, message, [.. common, ("flag", written)]);
-            }
-        }
+        foreach (FlagChange change in FlagChange.Between(old.Command, @new.Command, command))
+            yield return Signal(change.Kind, file, head, line, change.Message, [.. common, .. change.Data]);
 
         if (string.Equals(old.Command.Runner, "dotnet", StringComparison.Ordinal))
         {
@@ -212,29 +163,12 @@ internal static class PipelineSignals
         }
     }
 
-    private static CommandFlag? Named(IReadOnlyList<CommandFlag> flags, string name) =>
-        flags.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.Ordinal));
-
-    private static string Values(CommandFlag flag) =>
-        TestCommands.Collapse(string.Join(' ', flag.Uses.Select(u => u.Value)));
-
     private static (string Key, string Value)[] Of(GateStep step, TestCommand command) =>
         [("job", step.Job), ("step", step.Label), ("runner", command.Runner), ("command", command.Text)];
 
     private static WeakeningSignal Signal(
-        string kind, PipelineFile file, PipelineSide side, int? line, string message, params (string Key, string Value)[] data)
-    {
-        IReadOnlyList<string> lines = side.Yaml?.Lines ?? [];
-        int? known = line >= 1 && line <= lines.Count ? line : null;
-        return new WeakeningSignal(
-            kind,
-            file.Path,
-            side.Path,
-            side.Side == LocationSide.Base ? file.RenamedTo : null,
-            side.Side,
-            known,
-            known is { } at ? lines[at - 1] : string.Empty,
-            message,
-            data);
-    }
+        string kind, PipelineFile file, PipelineSide side, int? line, string message, params (string Key, string Value)[] data) =>
+        WeakeningSignal.At(
+            kind, file.Path, file.RenamedTo, side.Path, side.Side, side.Yaml?.Lines ?? [], line, message,
+            data.Select(d => (d.Key, EvidenceValue.Of(d.Value))));
 }

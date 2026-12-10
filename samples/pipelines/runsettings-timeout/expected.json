@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testTimeoutLoosened",
+    "path": "unit.runsettings",
+    "side": "head",
+    "line": 3,
+    "message": "Timeout `TestSessionTimeout` raised from 600000 to 3600000."
+  },
+  {
+    "kind": "testTimeoutLoosened",
+    "path": "unit.runsettings",
+    "side": "head",
+    "line": 6,
+    "message": "Timeout `TestTimeout` removed."
+  },
+  {
+    "kind": "testTimeoutLoosened",
+    "path": "unit.runsettings",
+    "side": "base",
+    "line": 9,
+    "message": "Timeout `DefaultTimeout` removed."
+  }
+]

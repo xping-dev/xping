@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "analysisNarrowed",
+    "path": ".xping.yml",
+    "side": "head",
+    "line": 3,
+    "message": "Glob `**/*.approved.txt` removed from analysis.snapshots; takes effect once merged."
+  },
+  {
+    "kind": "analysisNarrowed",
+    "path": ".xping.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Glob `tests/**` added to analysis.snapshots, so files it matches are no longer tests; takes effect once merged."
+  }
+]

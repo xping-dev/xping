@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "..\\All.sln",
+    "projects": [
+      "src\\Api\\Api.csproj",
+      "tests\\Api\\Api.Checks.csproj"
+    ]
+  }
+}
