@@ -35,7 +35,7 @@ internal static class DotnetTestPlans
         DotnetTestArgv argv = DotnetTestArgv.Parse(request.Command, detected);
         List<RerunInvocation> invocations = [];
         List<string> batch = [];
-        foreach ((string name, List<string> keys) in keysByRunName)
+        foreach (string name in keysByRunName.Keys.Where(n => !HasFixtureArguments(n)))
         {
             if (Fits([.. batch, name]))
             {
@@ -44,17 +44,28 @@ internal static class DotnetTestPlans
             }
 
             Close();
-            if (Fits([name]))
-                batch.Add(name);
-            else
-                skipped.AddRange(keys.Select(k => new RerunSkip(k, RerunSkipReason.TooLong)));
+            Start(name);
         }
 
         Close();
+        foreach (string name in keysByRunName.Keys.Where(HasFixtureArguments))
+        {
+            Start(name);
+            Close();
+        }
+
         return new RerunPlan(
             detected.Runner, invocations, [.. skipped.OrderBy(s => s.Key, StringComparer.Ordinal)], null);
 
         bool Fits(IReadOnlyList<string> names) => Commands(names).All(c => CommandLines.Fits(c.Argv));
+
+        void Start(string name)
+        {
+            if (Fits([name]))
+                batch.Add(name);
+            else
+                skipped.AddRange(keysByRunName[name].Select(k => new RerunSkip(k, RerunSkipReason.TooLong)));
+        }
 
         void Close()
         {
@@ -85,21 +96,26 @@ internal static class DotnetTestPlans
     /// <summary>The filter selecting every case of each run name (Spec 081 §5.1).</summary>
     /// <param name="runNames">The run names.</param>
     /// <param name="throughMsBuild">
-    /// Whether the filter reaches the runner as an MSBuild property, which splits at <c>,</c> and <c>;</c>.
+    /// Whether the filter reaches the runner as an MSBuild property, which reads <c>,</c>, <c>;</c> and
+    /// <c>"</c> as syntax.
     /// </param>
     /// <returns>The filter.</returns>
     public static string Filter(IReadOnlyList<string> runNames, bool throughMsBuild) =>
         string.Join('|', runNames.Select(runName =>
         {
-            string m = Escape(runName);
-            string clauses = $@"FullyQualifiedName={m}|FullyQualifiedName~{m}\(|FullyQualifiedName~{m}<";
+            string clause = "FullyQualifiedName=" + Escape(runName);
             return throughMsBuild
-                ? clauses
+                ? clause
                     .Replace("%", "%25", StringComparison.Ordinal)
                     .Replace(",", "%2C", StringComparison.Ordinal)
                     .Replace(";", "%3B", StringComparison.Ordinal)
-                : clauses;
+                    .Replace("\"", "%22", StringComparison.Ordinal)
+                : clause;
         }));
+
+    // NUnit's adapter crashes on some of them ('(', a string holding a quote), and takes every other
+    // test of the filter with it. So each such run name gets a batch of its own.
+    private static bool HasFixtureArguments(string runName) => runName.AsSpan().ContainsAny("()\"");
 
     private static string Escape(string runName)
     {

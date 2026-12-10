@@ -8,8 +8,7 @@ namespace Xping.Core.Tests.Rerun;
 
 public sealed class DotnetTestPlansTests
 {
-    private static string Clauses(string m) =>
-        $@"FullyQualifiedName={m}|FullyQualifiedName~{m}\(|FullyQualifiedName~{m}<";
+    private static string Clauses(string m) => "FullyQualifiedName=" + m;
 
     private static RerunPlan Mtp(string[] arguments, params RerunTest[] tests) =>
         Plan(["dotnet", "test", .. arguments], tests, DotnetTestMode.Mtp);
@@ -29,7 +28,7 @@ public sealed class DotnetTestPlansTests
             [
                 "dotnet", "test", "Acme.sln", "-c", "Release", "--logger", "console;verbosity=normal", "--no-build",
                 "--filter",
-                @"FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<|FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds\(|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds<",
+                "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds",
                 "--logger", "trx", "--results-directory", "/r/1", "--", "RunConfiguration.TreatNoTestsAsError=true",
             ],
             invocation.Argv);
@@ -78,8 +77,8 @@ public sealed class DotnetTestPlansTests
     [Fact]
     public void MsBuildSeparatorsAreEncodedInVSTestFilters() =>
         Assert.Equal(
-            Clauses("N%25%3B.F<Int32%2CString>.M"),
-            After(Only(VSTest(Test("N%;.F<Int32,String>.M"))), "--filter"));
+            Clauses(@"N%25%3B.F\(%22a%22\)<Int32%2CString>.M"),
+            After(Only(VSTest(Test("N%;.F(\"a\")<Int32,String>.M"))), "--filter"));
 
     [Theory]
     [InlineData("bin/Tests.dll")]
@@ -179,18 +178,18 @@ public sealed class DotnetTestPlansTests
 
         RerunPlan plan = VSTest(tests);
 
-        Assert.True(plan.Invocations.Count > 10);
+        Assert.True(plan.Invocations.Count > 5);
         Assert.All(plan.Invocations, i => Assert.InRange(string.Join(' ', i.Argv).Length, 1, 8000));
 
-        // Each batch but the last is full: one more method (about 200 characters) wouldn't fit.
-        Assert.All(plan.Invocations.SkipLast(1), i => Assert.InRange(string.Join(' ', i.Argv).Length, 7800, 8000));
+        // Each batch but the last is full: one more method (under 70 characters) wouldn't fit.
+        Assert.All(plan.Invocations.SkipLast(1), i => Assert.InRange(string.Join(' ', i.Argv).Length, 7900, 8000));
         Assert.Equal(tests.Select(t => t.Key), plan.Invocations.SelectMany(i => i.Keys));
     }
 
     [Fact]
     public void EachInvocationHasItsOwnResultsDirectory()
     {
-        RerunPlan plan = VSTest([.. Enumerable.Range(0, 200).Select(i => Test($"Acme.Shop.Tests.CartTests.Adds_{i:000}"))]);
+        RerunPlan plan = VSTest([.. Enumerable.Range(0, 400).Select(i => Test($"Acme.Shop.Tests.CartTests.Adds_{i:000}"))]);
 
         Assert.Equal(Enumerable.Range(1, plan.Invocations.Count).Select(n => $"/r/{n}"), plan.Invocations.Select(i => i.ResultsDirectory));
         Assert.All(plan.Invocations, i => Assert.Equal(i.ResultsDirectory, After(i, "--results-directory")));
@@ -201,11 +200,22 @@ public sealed class DotnetTestPlansTests
     [InlineData(DotnetTestMode.Mtp)]
     public void ARunNameLongerThanTheBudgetIsSkipped(DotnetTestMode mode)
     {
-        string name = "N.C." + new string('B', 3000);
+        string name = "N.C." + new string('B', 8000);
         RerunPlan plan = Plan(["dotnet", "test"], [Test("N.C.A"), Test(name), Test("N.C.C")], mode);
 
         Assert.Equal([new RerunSkip("fqn:" + name, RerunSkipReason.TooLong)], plan.Skipped);
         Assert.Equal(["fqn:N.C.A", "fqn:N.C.C"], plan.Invocations.SelectMany(i => i.Keys).Distinct());
+    }
+
+    [Fact]
+    public void AFixtureWithArgumentsGetsItsOwnBatch()
+    {
+        RerunTest[] tests = [Test("N.A.M"), Test("N.Args('(').M"), Test("N.Args(1).M"), Test("N.Z.M")];
+
+        Assert.Equal(
+            ["fqn:N.A.M,fqn:N.Z.M", "fqn:N.Args('(').M", "fqn:N.Args(1).M"],
+            VSTest(tests).Invocations.Select(i => string.Join(',', i.Keys)));
+        Assert.Equal(6, Mtp([], tests).Invocations.Count);
     }
 
     [Fact]

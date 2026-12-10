@@ -7,7 +7,7 @@
         "test",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds\\(|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds<",
+        "FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds",
         "--logger",
         "trx",
         "--results-directory",
@@ -19,7 +19,7 @@
         "fqn:Acme.Shop.Tests.PriceTests.Rounds#1",
         "fqn:Acme.Shop.Tests.PriceTests.Rounds#2"
       ],
-      "cmdSafe": false
+      "cmdSafe": true
     }
   ],
   "skipped": []

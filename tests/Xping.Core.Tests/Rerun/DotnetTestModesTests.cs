@@ -9,7 +9,7 @@ public sealed class DotnetTestModesTests
 {
     [Theory]
     [InlineData("""{ "test": { "runner": "Microsoft.Testing.Platform" } }""")]
-    [InlineData("""{ "Test": { "RUNNER": "microsoft.testing.platform" } }""")]
+    [InlineData("""{ "test": { "runner": "microsoft.testing.platform" } }""")]
     [InlineData("\uFEFF{ \"test\": { \"runner\": \"Microsoft.Testing.Platform\" } }")]
     public void GlobalJsonSelectsMtp(string text) =>
         Assert.Equal(DotnetTestMode.Mtp, DotnetTestModes.FromGlobalJson(text));
@@ -33,6 +33,8 @@ public sealed class DotnetTestModesTests
     [Theory]
     [InlineData("{}")]
     [InlineData("""{ "test": { "runner": "VSTest" } }""")]
+    [InlineData("""{ "Test": { "runner": "Microsoft.Testing.Platform" } }""")]
+    [InlineData("""{ "test": { "RUNNER": "Microsoft.Testing.Platform" } }""")]
     [InlineData("""{ "runner": "Microsoft.Testing.Platform" }""")]
     public void AnyOtherGlobalJsonIsVSTest(string text) =>
         Assert.Equal(DotnetTestMode.VSTest, DotnetTestModes.FromGlobalJson(text));

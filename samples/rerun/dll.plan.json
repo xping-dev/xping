@@ -9,7 +9,7 @@
         "Release",
         "bin/Tests.dll",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32,String>.Works|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32,String>.Works\\(|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32,String>.Works<",
+        "FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32,String>.Works",
         "--logger",
         "trx",
         "--results-directory",

@@ -7,7 +7,7 @@
         "test",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32%2CString>.Works|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32%2CString>.Works\\(|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32%2CString>.Works<|FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32>.Works|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32>.Works\\(|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32>.Works<",
+        "FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32%2CString>.Works|FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32>.Works",
         "--logger",
         "trx",
         "--results-directory",

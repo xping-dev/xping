@@ -8,7 +8,7 @@
         "Acme.sln",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem",
         "--logger",
         "trx",
         "--results-directory",
@@ -19,7 +19,7 @@
       "keys": [
         "fqn:Acme.Shop.Tests.CartTests.AddsItem"
       ],
-      "cmdSafe": false
+      "cmdSafe": true
     }
   ],
   "skipped": []
