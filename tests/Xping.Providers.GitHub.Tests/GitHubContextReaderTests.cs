@@ -2,6 +2,7 @@
 // Copyright (c) Xping
 
 using System.Text;
+using System.Text.Json.Nodes;
 using Xping.Core.Diagnostics;
 using Xping.Core.Runs;
 using Xping.Session.Models.Environments;
@@ -12,10 +13,10 @@ namespace Xping.Providers.GitHub.Tests;
 
 public sealed class GitHubContextReaderTests : IDisposable
 {
-    private const string MergeSha = "5f1c0e8a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e";
-    private const string HeadSha = "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b";
-    private const string BaseSha = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
-    private const string ForkHeadSha = "1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9d0c";
+    private const string MergeSha = "b89d81637403980c70713c867dc8bee809bd7347";
+    private const string HeadSha = "d71c4a96847327f5880226fd768c59a9fb0d5e05";
+    private const string BaseSha = "8d75633d2616fb0c1b798ff0faf0c728114f4077";
+    private const string ForkHeadSha = "8023cc341e6028518208f6906a42a309bf6d0228";
 
     private readonly GitHubAdapter _adapter = new();
     private readonly List<string> _tempFiles = [];
@@ -54,11 +55,11 @@ public sealed class GitHubContextReaderTests : IDisposable
         Assert.Equal(RunEvent.PullRequest, context.Event);
         Assert.Equal(new Uri("https://github.com"), context.ServerUrl);
         Assert.Equal(new Uri("https://api.github.com"), context.ApiUrl);
-        Assert.Equal("acme/widgets", context.Repository);
+        Assert.Equal("xping-fixtures/context-fixtures", context.Repository);
         Assert.True(context.RepositoryOnProvider);
-        Assert.Equal("9876543210", context.RunId);
-        Assert.Equal(2, context.RunAttempt);
-        Assert.Equal("2", context.JobAttempt);
+        Assert.Equal("48531890509", context.RunId);
+        Assert.Equal(1, context.RunAttempt);
+        Assert.Equal("1", context.JobAttempt);
         Assert.Equal(MergeSha, context.CommitSha);
         Assert.Equal("feature/login", context.Branch);
         Assert.Equal("main", context.DefaultBranch);
@@ -68,7 +69,7 @@ public sealed class GitHubContextReaderTests : IDisposable
         Assert.Null(context.JobStartedAt);
 
         PullRequestRef pr = context.PullRequest!;
-        Assert.Equal(42, pr.Number);
+        Assert.Equal(1, pr.Number);
         Assert.Equal("main", pr.BaseBranch);
         Assert.Equal("feature/login", pr.HeadBranch);
         Assert.Equal(HeadSha, pr.HeadSha);
@@ -82,12 +83,12 @@ public sealed class GitHubContextReaderTests : IDisposable
     {
         ProviderContext context = Read("pr-same-repo").Context;
 
-        Assert.Equal(new JobIdentity { Name = "ci.yml:test" }, context.Job);
+        Assert.Equal(new JobIdentity { Name = "record-context.yml:record" }, context.Job);
         Assert.Equal(
-            new RunnerFacts(RunnerOs.Linux, RunnerArch.X64, "ubuntu24", null, null, RunnerType.Hosted, "GitHub Actions 12"),
+            new RunnerFacts(RunnerOs.Linux, RunnerArch.X64, "ubuntu26", null, null, RunnerType.Hosted, "GitHub Actions 1000000012"),
             context.Runner);
 
-        RunnerFacts selfHosted = Read("push-default").Context.Runner;
+        RunnerFacts selfHosted = Read("push-self-hosted").Context.Runner;
         Assert.Equal((RunnerOs.MacOS, RunnerArch.Arm64, RunnerType.SelfHosted), (selfHosted.Os!.Value, selfHosted.Arch!.Value, selfHosted.Type!.Value));
     }
 
@@ -96,7 +97,7 @@ public sealed class GitHubContextReaderTests : IDisposable
     {
         ProviderContext context = _adapter.ReadContext(Fixture("pr-same-repo").With(("GITHUB_WORKFLOW_REF", null))).Context;
 
-        Assert.Equal("CI:test", context.Job?.Name);
+        Assert.Equal("record-context:record", context.Job?.Name);
     }
 
     [Fact]
@@ -115,12 +116,21 @@ public sealed class GitHubContextReaderTests : IDisposable
 
         Assert.True(pr.IsFork);
         Assert.Equal(ForkHeadSha, pr.HeadSha);
+        Assert.Equal("fix-readme", pr.HeadBranch);
+    }
+
+    [Fact]
+    public void AnEmptyDescriptionIsNull()
+    {
+        PullRequestRef pr = Read("pr-same-repo-empty-body").Context.PullRequest!;
+
+        Assert.Equal("Add a file", pr.Title);
         Assert.Null(pr.Description);
     }
 
     [Fact]
     public void ADeletedForkIsAFork() =>
-        Assert.True(Read("pr-deleted-fork").Context.PullRequest!.IsFork);
+        Assert.True(Read("pr-fork-deleted").Context.PullRequest!.IsFork);
 
     [Fact]
     public void PullRequestTargetHasNoCommitSha()
@@ -158,6 +168,16 @@ public sealed class GitHubContextReaderTests : IDisposable
     }
 
     [Fact]
+    public void AReRunHasItsAttempt()
+    {
+        ProviderContext context = Read("rerun").Context;
+
+        Assert.Equal(2, context.RunAttempt);
+        Assert.Equal("2", context.JobAttempt);
+        Assert.True(context.IsDefaultBranchRun);
+    }
+
+    [Fact]
     public void ATagPushIsOther()
     {
         ProviderContext context = Read("push-tag").Context;
@@ -180,11 +200,11 @@ public sealed class GitHubContextReaderTests : IDisposable
     [Fact]
     public void AWorkflowRunTakesThePrAndHeadShaFromThePayload()
     {
-        ProviderContext context = Read("workflow-run").Context;
+        ProviderContext context = Read("workflow-run-pr").Context;
 
         Assert.Equal(RunEvent.WorkflowRun, context.Event);
         Assert.Null(context.CommitSha);
-        Assert.Equal(42, context.PullRequest!.Number);
+        Assert.Equal(1, context.PullRequest!.Number);
         Assert.Equal(HeadSha, context.PullRequest.HeadSha);
         Assert.Null(context.PullRequest.Title);
         Assert.Null(context.PullRequest.Author);
@@ -193,13 +213,13 @@ public sealed class GitHubContextReaderTests : IDisposable
     [Fact]
     public void AWorkflowRunTakesPrBranchesFromThePayload()
     {
-        PullRequestRef pr = Read("workflow-run").Context.PullRequest!;
+        PullRequestRef pr = Read("workflow-run-pr").Context.PullRequest!;
 
         Assert.Equal(("main", "feature/login"), (pr.BaseBranch, pr.HeadBranch));
     }
 
     [Theory]
-    [InlineData("workflow-run", false)]
+    [InlineData("workflow-run-pr", false)]
     [InlineData("workflow-run-fork", true)]
     public void AWorkflowRunKnowsWhetherItIsAFork(string fixture, bool isFork) =>
         Assert.Equal(isFork, Read(fixture).Context.TriggeringRun!.IsFork);
@@ -212,24 +232,24 @@ public sealed class GitHubContextReaderTests : IDisposable
     public void AForkWorkflowRunKeepsItsTriggeringRun()
     {
         Assert.Equal(
-            new TriggeringRunRef { HeadSha = ForkHeadSha, HeadRepository = "contributor/widgets", IsFork = true, IsPullRequest = true },
+            new TriggeringRunRef { HeadSha = ForkHeadSha, HeadRepository = "contributor/context-fixtures", IsFork = true, IsPullRequest = true },
             Read("workflow-run-fork").Context.TriggeringRun);
     }
 
     [Fact]
     public void AWorkflowRunWithSeveralPullRequestsHasNone()
     {
-        string json = File.ReadAllText(EventFile("workflow-run")).Replace(
+        string json = File.ReadAllText(EventFile("workflow-run-pr")).Replace(
             "\"pull_requests\": [",
             "\"pull_requests\": [{ \"number\": 7, \"head\": { \"ref\": \"feature/login\" }, \"base\": { \"ref\": \"release\" } },",
             StringComparison.Ordinal);
 
-        Assert.Null(ReadWithEvent("workflow-run", Encoding.UTF8.GetBytes(json)).Context.PullRequest);
+        Assert.Null(ReadWithEvent("workflow-run-pr", Encoding.UTF8.GetBytes(json)).Context.PullRequest);
     }
 
     [Fact]
     public void ThePrAuthorComesFromTheEvent() =>
-        Assert.Equal(new PullRequestAuthor("octocat", IsBot: false), Read("pr-same-repo").Context.PullRequest!.Author);
+        Assert.Equal(new PullRequestAuthor("maintainer", IsBot: false), Read("pr-same-repo").Context.PullRequest!.Author);
 
     [Fact]
     public void ABotAuthorIsABot() =>
@@ -237,7 +257,7 @@ public sealed class GitHubContextReaderTests : IDisposable
 
     [Fact]
     public void AWorkflowRunHasNoAuthor() =>
-        Assert.Null(Read("workflow-run").Context.PullRequest!.Author);
+        Assert.Null(Read("workflow-run-pr").Context.PullRequest!.Author);
 
     [Fact]
     public void AnEmuLoginIsRead() =>
@@ -297,7 +317,7 @@ public sealed class GitHubContextReaderTests : IDisposable
         ProviderContextRead read = ReadWithEvent("pr-same-repo", json);
 
         Assert.Empty(read.Diagnostics);
-        Assert.Equal(42, read.Context.PullRequest!.Number);
+        Assert.Equal(1, read.Context.PullRequest!.Number);
     }
 
     [Fact]
@@ -356,10 +376,7 @@ public sealed class GitHubContextReaderTests : IDisposable
 
     private static FakeEnvironment Fixture(string name) => FakeEnvironment.Fixture("github", name);
 
-    private static string EventFile(string name) => RepositoryPathsFor(name + ".event.json");
-
-    private static string RepositoryPathsFor(string file) =>
-        Xping.Testing.RepositoryPaths.Combine("samples", "providers", "github", file);
+    private static string EventFile(string name) => FakeEnvironment.File("github", name, "event.json");
 
     private static void AssertIncomplete(ProviderContextRead read, string variable)
     {
@@ -372,8 +389,9 @@ public sealed class GitHubContextReaderTests : IDisposable
 
     private ProviderContextRead WithLogin(string login)
     {
-        string json = File.ReadAllText(EventFile("pr-same-repo")).Replace("\"octocat\"", "\"" + login + "\"", StringComparison.Ordinal);
-        return ReadWithEvent("pr-same-repo", Encoding.UTF8.GetBytes(json));
+        JsonNode payload = JsonNode.Parse(File.ReadAllText(EventFile("pr-same-repo")))!;
+        payload["pull_request"]!["user"]!["login"] = login;
+        return ReadWithEvent("pr-same-repo", Encoding.UTF8.GetBytes(payload.ToJsonString()));
     }
 
     private ProviderContextRead ReadWithEvent(string fixture, byte[] json)

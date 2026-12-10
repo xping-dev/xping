@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/image:ubuntu26/job:ci.yml:test",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64", "image": "ubuntu26" },
+  "job": { "name": "ci.yml:test" },
+  "runner": { "name": "GitHub Actions 1000000005", "type": "hosted", "cpuCount": 4 }
+}

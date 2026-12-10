@@ -36,8 +36,8 @@ One fixture per row, recorded on github.com hosted runners in a dedicated throwa
 | `pr-same-repo` | `pull_request` `opened` from a branch | PR number, merge `CommitSha`, head SHA, `DiffBase`, title and body, `IsFork: false` |
 | `pr-same-repo-empty-body` | `pull_request` with no description | `body: null` reads as `Description: null` (§5.3) |
 | `pr-fork` | `pull_request` from the contributor's fork | `IsFork: true`, fork branch name |
-| `pr-fork-deleted` | fork deleted while its PR stays open, then a label added (the recorder listens to `pull_request` `types: [opened, synchronize, labeled]`) | `head.repo: null` → `IsFork: true`. If GitHub runs no workflow for it, the fixture is hand-written from `pr-fork` with `head.repo: null` and says so in a `README` line |
-| `pr-target` | `pull_request_target` from the fork | `CommitSha: null` |
+| `pr-fork-deleted` | fork deleted while its PR stays open, then a label added (the recorder listens to `pull_request` `types: [opened, synchronize, labeled]`) | `head.repo: null` → `IsFork: true`. Hand-written from `pr-fork` with `head.repo: null` (`samples/README.md` says so): the PR was closed when its fork was deleted, and a label added after that started no workflow (2026-12-10) |
+| `pr-target` | `pull_request_target` from the fork | `CommitSha: null`. GitHub blocks this event in public repositories by default (a run ends in `startup_failure`); recorded under a temporary Actions policy that allowed it |
 | `push-default` | `push` to `main` | default-branch run, `DefaultBranch` from `repository.default_branch` |
 | `push-branch` | `push` to another branch | `IsDefaultBranchRun: false` |
 | `push-tag` | `push` of a tag | `Other`, `Branch: null` |
@@ -49,14 +49,16 @@ One fixture per row, recorded on github.com hosted runners in a dedicated throwa
 | `workflow-run-push` | `workflow_run` after `push-default` | no PR; `TriggeringRun.IsPullRequest: false`, so no lookup |
 | `reusable` | `push`; two caller jobs in `ci.yml` call one reusable workflow `test.yml` | what `GITHUB_WORKFLOW_REF` and `GITHUB_JOB` hold (Spec 024 §14) |
 | `container` | `push`; a job with `container: mcr.microsoft.com/dotnet/sdk` | whether `ImageOS` and `RUNNER_*` reach the container (Spec 024 §14) |
-| `pr-copilot` | `pull_request` `opened` by Copilot's coding agent (Spec 050 §7.3) | `PullRequest.Author` `Copilot`, `IsBot`; the Copilot account's login and id are kept by the scrub |
+| `pr-copilot` | `pull_request` of a PR by Copilot's coding agent, assigned to an issue (Spec 050 §7.3); `synchronize`, since the `opened` run wasn't approved | `PullRequest.Author` is the person who assigned it, `IsBot: false`: GitHub makes that person the PR's and the commits' author (2026-12-10). Copilot is only in the branch name and, in git, a co-author trailer. The Copilot account's login and id (`assignees`) are kept by the scrub |
 | `rerun` | `push-default` re-run with "Re-run failed jobs" | `GITHUB_RUN_ATTEMPT=2`, the jobs API for attempt 2 (§4.1) |
 
-Each fixture is three files in `samples/providers/github/<fixture>/`: `env` (`KEY=value` lines, Spec 008 §12.2's format), `event.json` (the file at `GITHUB_EVENT_PATH`), and `expected.json`: the `ProviderContext` the reader must produce, written by a test-only serializer (camelCase, absent for `null`, `Tokens` as presence only, no `Capabilities`). These replace Spec 008's hand-written GitHub fixtures. Hand-written ones stay only for what a real run can't produce: a missing, oversized or BOM-prefixed event file, a malformed SHA or PR number, a description over 65 536 code units.
+A run that waits for approval (a first-time contributor, Copilot) runs as attempt 2: attempt 1 is the one that ended in `action_required`. So `pr-fork` and `pr-copilot` have `GITHUB_RUN_ATTEMPT=2` without a re-run.
+
+Each fixture is three files in `samples/providers/github/<fixture>/`: `env` (`KEY=value` lines, Spec 008 §12.2's format), `event.json` (the file at `GITHUB_EVENT_PATH`), and `expected.json`: the `ProviderContext` the reader must produce, written by a test-only serializer (camelCase, absent for `null`, `Tokens` as presence only, no `Capabilities`), rewritten by the explicit test `RegenerateRecordedContexts`. Some also have Spec 024 §10's `environment.json`. These replace Spec 008's hand-written GitHub fixtures. Hand-written ones stay only for what a real run can't produce: a missing, oversized or BOM-prefixed event file, a malformed SHA or PR number, a description over 65 536 code units, a self-hosted runner, an older GitHub Enterprise Server, a bot's PR. They keep Spec 008 §12.2's flat names (`<case>.env`).
 
 ### 3.2 The recorder
 
-`samples/providers/github/recorder/record-context.yml`, a workflow copied into the test repo, triggered on every event in §3.1. One step per job:
+`samples/providers/github/recorder/record-context.yml`, a workflow copied into the test repo, triggered on every event in §3.1. `ci.yml` and `test.yml` beside it are the workflow the `workflow_run` fixtures follow and the reusable one it calls. One step per job:
 
 ```sh
 env | grep -E '^(GITHUB_|RUNNER_|ImageOS=|ImageVersion=|CI=)' | grep -vE '^(GITHUB_TOKEN|ACTIONS_)' | sort > env
@@ -65,11 +67,11 @@ cp "$GITHUB_EVENT_PATH" event.json
 
 then uploads both as an artifact named after the fixture. No token is mapped into that job, so none can be in `env`; the `grep -v` is a second guard. `ACTIONS_RUNTIME_TOKEN` and `ACTIONS_ID_TOKEN_REQUEST_*` are dropped by the same pattern.
 
-A maintainer downloads the artifacts and runs `samples/providers/github/recorder/scrub.sh <dir>`, which uses `jq` and `sed` only:
+A maintainer downloads the artifacts and runs `samples/providers/github/recorder/scrub.sh <dir> <names-file>` (the names file lists each real name, its kind and its id), which uses `jq` and `sed` only:
 
 - the org, repo, maintainer and contributor names → `xping-fixtures`, `context-fixtures`, `maintainer`, `contributor`, in every string (URLs included, any case, also inside longer words such as `<login>-patch-1`) and in every recorded env value (`RUNNER_WORKSPACE` holds the repo name);
 - every `email` → `<login>@example.com`; `name` of a person → the login; `avatar_url`, `gravatar_id` → empty strings;
-- numeric ids of the two accounts (not of GitHub's own `Copilot` account), the org, the test repo and the fork → fixed values (`1` to `5`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_REPOSITORY_ID`), since the accounts and org outlive the repo; every `node_id` → `N_<n>` in order of appearance (GraphQL `node(id:)` resolves them globally). Run, job and PR ids are kept: they belong to the deleted repo;
+- numeric ids of the two accounts (not of GitHub's own `Copilot` account), the org, the test repo and the fork → fixed values (`1` to `5`), in the payload and in env (`GITHUB_ACTOR_ID`, `GITHUB_TRIGGERING_ACTOR_ID` if present, `GITHUB_REPOSITORY_OWNER_ID`, `GITHUB_REPOSITORY_ID`), since the accounts and org outlive the repo; every `node_id` (and `*_node_id`) → `N_<n>` in order of appearance in its file (GraphQL `node(id:)` resolves them globally). Run, job and PR ids are kept: they belong to the deleted repo;
 - `RUNNER_NAME` kept (a hosted runner name, not a person's), `RUNNER_TEMP`, `RUNNER_TOOL_CACHE` and paths under `/home/runner` kept.
 
 SHAs are kept: they are commits of the deleted repo and its deleted fork, which commit search no longer finds. Before committing, `scrub.sh --check <dir> <names-file>` greps the fixtures for every name and id in a file the maintainer keeps outside the repo (case-insensitive, also inside longer words); a hit fails the scrub. The real names never enter the repo, not even hashed.
@@ -77,7 +79,7 @@ SHAs are kept: they are commits of the deleted repo and its deleted fork, which 
 ### 3.3 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` and `event.json` gives `expected.json` byte for byte, and no XPD020.
-- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders, or `Copilot` with its id in the `pr-copilot` fixture (a GitHub-owned account, Spec 050 §7.3); no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
+- `TheFixturesAreScrubbed`: no email outside `@example.com`; every `node_id` is `N_<n>`; account and owner ids are `1` to `5`; logins and owners are only the placeholders, or an account GitHub owns, with its id: `github` and `github-actions[bot]` (§8's comments), and `Copilot` in the `pr-copilot` fixture (Spec 050 §7.3); no `ghs_`/`ghp_`/`github_pat_` shape (Spec 008 §7). The check against real names is `scrub.sh --check` (§3.2), not a test: a test would need the names in the repo.
 
 Spec 008 §13's GitHub reader tests stay; those whose case is now recorded read the recorded fixture.
 
@@ -170,7 +172,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 
 ## 8. Recorded API responses
 
-`samples/providers/github/api/<name>.json`: `{ "request": "GET /repos/...", "status": 200, "headers": { … }, "body": … }`, recorded with `curl -sS -D` by a second workflow in the test repo, `record-api.yml`, and scrubbed by `scrub.sh`. Its jobs never dump env: the token is mapped into the `curl` step only (`env: GH_TOKEN: ${{ github.token }}`), and only response headers and bodies are saved. One job per permission set: `actions: read`, `contents: read` and `pull-requests: write` for the successful responses (it runs while a PR from §3.1 is open and while the run is in progress, for `jobs-page-1`); `permissions: {}` for `jobs-forbidden`; `pull-requests: read` only for `comment-forbidden`. `user-forbidden` comes from any of them. The test repo is public, so GitHub may answer a `permissions: {}` job's Actions read with 200: a forbidden response that comes back as a success is hand-written from GitHub's documented 403 and marked so in the file, as `rate-limited` is. A fake `HttpMessageHandler` in `Xping.Providers.GitHub.Tests` serves them by method and path, and fails the test on any request it has no file for.
+`samples/providers/github/api/<name>.json`: `{ "request": "GET /repos/...", "status": 200, "headers": { … }, "body": … }`, recorded with `curl -sS -D` by a second workflow in the test repo, `record-api.yml` (with `record-api.sh`), and scrubbed by `scrub.sh`. Its jobs never dump env: the token is mapped into the `curl` step only (`env: GH_TOKEN: ${{ github.token }}`), and only response headers and bodies are saved. One job per permission set: `actions: read`, `contents: read` and `pull-requests: write` for the successful responses (it runs while a PR from §3.1 is open and while the run is in progress, for `jobs-page-1`); `permissions: {}` for `jobs-forbidden`; `pull-requests: read` only for `comment-forbidden`. `user-forbidden` comes from any of them. The test repo is public, so GitHub may answer a `permissions: {}` job's Actions read with 200: a forbidden response that comes back as a success is hand-written from GitHub's documented 403 and marked so in the file, as `rate-limited` is (`handWritten` in the file). It did (2026-12-10), so `jobs-forbidden` is hand-written. A fake `HttpMessageHandler` in `Xping.Providers.GitHub.Tests` serves them by method and path, and fails the test on any request it has no file for.
 
 | Name | Used by |
 |---|---|
@@ -179,7 +181,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 | `repository` | §5.1 |
 | `pull` | §5.2 |
 | `commit-pulls-fork` (call 1 for `pr-fork`'s head, empty or not as GitHub answers), `pulls-open` | §6 |
-| `user-forbidden` (`GET /user` with `GITHUB_TOKEN`: 403), `issue-comments` (two pages, `Link` header), `comment-created`, `comment-updated`, `comment-forbidden` (read-only token) | Spec 035 §15's GitHub client tests, replacing hand-written responses |
+| `user-forbidden` (`GET /user` with `GITHUB_TOKEN`: 403), `issue-comments-page-1` and `-page-2` (two pages, `Link` header; recorded with `per_page=2`), `comment-created`, `comment-updated`, `comment-forbidden` (read-only token) | Spec 035 §15's GitHub client tests, replacing hand-written responses |
 | `rate-limited` (403 with `x-ratelimit-remaining: 0`) | §7. Recorded if it can be provoked cheaply; else hand-written from GitHub's documented headers and marked so in the file |
 
 Response headers are kept except `set-cookie`, `x-github-request-id` and anything carrying a token.

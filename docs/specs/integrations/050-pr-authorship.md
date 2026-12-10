@@ -161,7 +161,7 @@ Reporters render them as Spec 034 §6.1 says.
 |---|---|---|
 | `claude-code` | a public PR made with Claude Code (trailer and marker) | `agent`, `coAuthoredBy` and `generatedMarker` |
 | `claude-action` | a public PR from the Claude GitHub Action | `agent`, `commitAuthor` and `branchPrefix` |
-| `copilot-agent` | a public PR from Copilot's coding agent | `agent`, `pullRequestAuthor`, `commitAuthor`, `branchPrefix` |
+| `copilot-agent` | a public PR from Copilot's coding agent | `agent`, `coAuthoredBy`, `branchPrefix` (§7.3: the PR and its commits are by the person who assigned the issue) |
 | `devin` | a public Devin PR | `agent`, `commitAuthor`, `branchPrefix` |
 | `cursor` | a public PR from a Cursor background agent | `agent`, `coAuthoredBy`, `branchPrefix` |
 | `codex`, `jules`, `aider` | a public PR each | `agent` with their rows' kinds |
@@ -188,7 +188,7 @@ A row with no public PR to record from gets a hand-written case from the vendor'
 
 ### 7.3 Context fixture
 
-One recorded GitHub event, `samples/providers/github/pr-copilot/`, recorded with Spec 047 §3.2's recorder on a PR Copilot's coding agent opens in Spec 047's throwaway repo (needs a Copilot plan with the coding agent; hand-written from `pr-same-repo` with `user` set as GitHub documents it if none is available, marked so). Its `expected.json` has `pullRequest.author` `{ login: Copilot, isBot: true }`. The Copilot account is GitHub's, not a person's: its login and id are kept by the scrub. Spec 047 §3.1 gains the row and §3.3's scrub test allows that login and id (updated).
+One recorded GitHub event, `samples/providers/github/pr-copilot/`, recorded with Spec 047 §3.2's recorder on a PR Copilot's coding agent made in Spec 047's throwaway repo, from an issue assigned to it. Its `expected.json` has `pullRequest.author` `{ login: maintainer, isBot: false }`: GitHub makes the person who assigned the issue the author of the PR and of its commits (recorded 2026-12-10), so neither `pullRequestAuthor` nor `commitAuthor` sees Copilot there. What's left is the `copilot/` branch and the trailer ``Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>``, which §4.1's row matches by its exact address. A PR authored by a bot account is the hand-written `pr-bot`. The Copilot account is GitHub's, not a person's: its login and id are kept by the scrub, and Spec 047 §3.3's scrub test allows them.
 
 ## 8. C# API
 

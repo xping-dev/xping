@@ -1,0 +1,43 @@
+# Spec 047 §3.1: the workflow the workflow_run fixtures follow, and the callers of test.yml.
+# Copied into the throwaway test repo; never runs in this one. Maps no token.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: "true"
+
+  reusable-a:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/test.yml
+    with:
+      caller: reusable-a
+
+  reusable-b:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/test.yml
+    with:
+      caller: reusable-b
+
+  container:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/dotnet/sdk:10.0
+    steps:
+      - name: Record
+        run: |
+          env | grep -E '^(GITHUB_|RUNNER_|ImageOS=|ImageVersion=|CI=)' | grep -vE '^(GITHUB_TOKEN|ACTIONS_)' | sort > env
+          cp "$GITHUB_EVENT_PATH" event.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: container
+          path: |
+            env
+            event.json
