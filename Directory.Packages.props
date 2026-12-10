@@ -5,14 +5,14 @@
   </PropertyGroup>
 
   <ItemGroup Label="CLI">
-    <PackageVersion Include="System.CommandLine" Version="3.0.0" />
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Label="Config (Xping.Core)">
     <!-- The only maintained .NET YAML parser that keeps node positions (Spec 005 §13). -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
     <!-- In-memory glob matching for every path list in .xping.yml (Spec 005 §7). -->
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.16" />
     <!-- JSON Schema 2020-12: validates .xping.yml at run time, and the session fixtures in tests.
@@ -35,7 +35,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Tests">
-    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- Code coverage for Microsoft.Testing.Platform; CI uploads it to Codecov. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
