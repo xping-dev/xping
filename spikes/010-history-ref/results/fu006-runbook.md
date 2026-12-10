@@ -1,44 +1,66 @@
 # FU-006-0001: Spec 010 S1 and S2 again, on the new format
 
-What to run, by hand, with provider access. It reuses phase 2's repos, pipelines and scripts (`phase2-log.md`). Only two things changed:
+Phase 2's `xping-spike` orgs were deleted after Spec 010, so this uses one fresh private repo per provider, all named `xping-history-spike`. They need no branch protection: only reads and sizes are measured. Every command runs on the Mac, in one terminal.
 
-- **The history.** It was generated with the format after FU-006-0001: fold markers, the 6 h settle time, and durations to 0.1 ms / 1 ms. The bare repo is `/Users/adrian/Dev/xping/fu006-history/history.git`, and its report is `report.md` next to it. Generated 2026-12-08: tip `771336e1faf5ebbe34c26bc0a72943a660b6fcad`, 8 131 commits, 863.3 MB after the repack (the same as `TheFullSizeEstimate`'s 863.2 MB in Spec 006 §12.1).
-- **`scripts/measure.sh m4`** now does `check`'s read as Spec 026 phase 3 does it, in two requests: a blobless depth-1 fetch, then one batch with `state.json`, 20 shards and every run file without a fold marker. It no longer reads `state.json` first or pads the batch to 60 runs: with the 6 h settle time the worst point is one day's 30 runs, and the tip (a Monday) has exactly those pending. `hiddenPending` counts pending runs the markers hid (it should be 0). `split` reads the pending runs only.
+- **The history**: `/Users/adrian/Dev/xping/fu006-history/history.git`, generated 2026-12-08 with the format after FU-006-0001. Tip `771336e1faf5ebbe34c26bc0a72943a660b6fcad`, 8 131 commits, 863.3 MB after the repack. The tip is a Monday, with that day's 30 runs pending.
+- **The test repo's `main`**: `/Users/adrian/Dev/xping/fu006-history/measure-repo`, made from `pipelines/fu006/` and `scripts/measure.sh`. `measure.sh m4` does `check`'s read in two requests, as Spec 026 phase 3.
+- **One run per provider**: 20 jobs (M1–M5), then one job that reads 20 times in a row (M4 alone).
 
-The bars (Spec 010 §9.3): **S1** M4 p95 ≤ 3 s and ≤ 20 MB on each provider; **S2** M1 growth ≤ 1 GB.
+The bars (Spec 010 §9.3): **S1** M4 p95 ≤ 3 s and ≤ 20 MB on each provider; **S2** M1 growth ≤ 1 GB (`M1.full` minus `M1.base` bytes).
 
-## 1. Replace the history branch on each provider
-
-Do it as in `phase2-log.md` ("Provider changes for the push"): lift the protection, delete the old `xping-history`, push, then restore the protection exactly as it was (GitHub: rulesets 28763264 and 28763265 back to `active`, ruleset 28763264's bypass list as G1; GitLab: L1; Azure DevOps: the saved ref ACL, and classic pipeline 3 enabled again).
-
-```sh
-cd /Users/adrian/Dev/xping/fu006-history/history.git
-git push <remote-url> +xping-history:refs/heads/xping-history              # GitHub, Azure DevOps
-git push -o ci.skip <remote-url> +xping-history:refs/heads/xping-history   # GitLab
-```
-
-Check each provider has tip `771336e1faf5…` after the push. GitHub queued Actions events for ~25 min after the last big push, so wait until a test run starts normally before step 2.
-
-## 2. Update the measure branches
-
-In each test repo, copy `spikes/010-history-ref/scripts/measure.sh` (from this branch) over `scripts/measure.sh` on the `measure` branch (and on `measure-alone` on Azure DevOps). Nothing else changes.
-
-## 3. Run
-
-| Provider | 20 jobs (M1, M3, M4, M5) | M4 alone (20 in a row) |
-|---|---|---|
-| GitHub | push to `measure` (PR #4) runs `measure.yml` | `workflow_dispatch` of `measure`, action `m4` |
-| GitLab | push to `measure` (MR !4) runs `measure` | a pipeline on `measure` with `M_ALONE=1` |
-| Azure DevOps | PR 4's build validation | queue `measure-alone` (action `m4`, repeat 20) |
-
-## 4. Collect
-
-Download the job logs of each run into one folder per provider, then:
+## 0. Terminal setup
 
 ```sh
-python3 -I spikes/010-history-ref/scripts/aggregate.py github   meta-github.json results/fu006-github.json   logs/github/*
-python3 -I spikes/010-history-ref/scripts/aggregate.py gitlab   meta-gitlab.json results/fu006-gitlab.json   logs/gitlab/*
-python3 -I spikes/010-history-ref/scripts/aggregate.py azure    meta-azure.json  results/fu006-azure.json    logs/azure/*
+unset GITHUB_TOKEN GH_TOKEN      # else gh acts as adrian-xping
+MAIN=/Users/adrian/Dev/xping/fu006-history/measure-repo
+HIST=/Users/adrian/Dev/xping/fu006-history/history.git
+COLLECT=/Users/adrian/Dev/xping/xping-fu006/spikes/010-history-ref/scripts/collect.sh
 ```
 
-`meta-*.json` is the header object of `github.json` (provider, date, repository, tip, run URLs). Hand me the logs or the JSON and I record them in Spec 010 §11.5 and Spec 006 §12.1. The numbers that decide it: `M4.sequence` and `M4.sequence-alone` `ms` p95 and `bytes`, and `M1.full` `bytes` minus `M1.base` `bytes`.
+## 1. GitHub
+
+```sh
+gh repo create xping-admin/xping-history-spike --private
+U=https://github.com/xping-admin/xping-history-spike.git
+git -C $MAIN push $U main
+git -C $HIST push $U xping-history
+gh workflow run measure -R xping-admin/xping-history-spike
+gh run list -R xping-admin/xping-history-spike
+```
+
+After a big push GitHub may hold Actions events for ~25 min. If the run fails with `startup_failure` or stays queued, wait and repeat `gh workflow run`. When it has finished: `$COLLECT github <run id>`.
+
+## 2. GitLab
+
+```sh
+glab api -X POST projects -f name=xping-history-spike -f visibility=private
+U=https://gitlab.com/xping-admin/xping-history-spike.git
+gl() { git -c credential.helper= -c credential.helper='!glab auth git-credential' "$@"; }
+gl -C $MAIN push $U main
+gl -C $HIST push $U xping-history
+glab ci run -R xping-admin/xping-history-spike -b main
+```
+
+When it has finished: `$COLLECT gitlab <pipeline id>`.
+
+## 3. Azure DevOps (the existing `xping-dev` org, a new project)
+
+```sh
+A="--org https://dev.azure.com/xping-dev --project xping-history-spike"
+az devops project create --org https://dev.azure.com/xping-dev --name xping-history-spike --visibility private
+U=https://dev.azure.com/xping-dev/xping-history-spike/_git/xping-history-spike
+TOKEN=$(az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv)
+ado() { git -c http.extraHeader="Authorization: Bearer $TOKEN" "$@"; }
+ado -C $MAIN push $U main
+ado -C $HIST push $U xping-history
+az pipelines create ${=A} --name measure --repository xping-history-spike --repository-type tfsgit --branch main --yml-path azure-pipelines.yml --skip-first-run true
+az pipelines run ${=A} --name measure --branch main
+```
+
+`${=A}` is zsh's word splitting. The free tier runs one job at a time. When it has finished: `$COLLECT azure <build id>`.
+
+## 4. Results
+
+`collect.sh` should print 20 and 20 for each provider. The logs land in `/Users/adrian/Dev/xping/fu006-history/logs/<provider>/`. From them `scripts/aggregate.py` writes `fu006-<provider>.json`, and the numbers go into Spec 010 §11.5 and Spec 006 §12.1.
+
+Delete the three repos only after that.
