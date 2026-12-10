@@ -167,7 +167,7 @@
       "additionalProperties": false,
       "properties": {
         "rerunCommand": {
-          "description": "Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. 1 to 1000 characters.",
+          "description": "Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. Runs once per failed test, without a shell. Placeholders: {name}, {fqn}, {class}, {method}, {file} (at least one of these) and {results}; add :regex inside one to escape its value. 1 to 1000 characters.",
           "type": "string",
           "minLength": 1,
           "maxLength": 1000

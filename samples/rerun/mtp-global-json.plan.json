@@ -1,0 +1,42 @@
+{
+  "runner": "dotnetTestMtp",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<",
+        "--report-trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem"
+      ],
+      "cmdSafe": false
+    },
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter-method",
+        "Acme.Shop.Tests.CartTests.AddsItem",
+        "--report-xunit-junit",
+        "--results-directory",
+        "/r/2"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

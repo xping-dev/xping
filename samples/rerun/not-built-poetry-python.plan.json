@@ -1,0 +1,10 @@
+{
+  "runner": "pytest",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "notBuilt",
+    "program": "poetry run python",
+    "templateErrors": []
+  }
+}

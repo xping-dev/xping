@@ -1,0 +1,25 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem|FullyQualifiedName~Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem<",
+        "--logger",
+        "trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme(1)&|=!~%;\\Tests.CartTests.AddsItem"
+      ],
+      "cmdSafe": false
+    }
+  ],
+  "skipped": []
+}

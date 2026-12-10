@@ -1,0 +1,20 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "npm",
+        "test",
+        "--",
+        "-t",
+        "adds one item"
+      ],
+      "scope": "test",
+      "keys": [
+        "fqn:cart adds one item"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

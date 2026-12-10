@@ -264,6 +264,19 @@ public static class DiagnosticCodes
     public const string PartialCloneRefused = "XPD047";
 
     /// <summary>
+    /// <c>capture</c> can't re-run any failed test (Spec 081 §8): the command isn't a test runner it
+    /// can re-run, or <c>capture.rerunCommand</c> has an error (one per error). The exit code stays
+    /// the test command's.
+    /// </summary>
+    public const string RerunUnavailable = "XPD048";
+
+    /// <summary>
+    /// <c>capture</c> can't re-run some of the failed tests (Spec 081 §8). Gives the count by reason
+    /// and the first five keys. The exit code stays the test command's.
+    /// </summary>
+    public const string RerunTestsSkipped = "XPD049";
+
+    /// <summary>
     /// The PR comment couldn't be posted (Spec 035 §9.4). Names the step, the HTTP status and, for
     /// 401/403, the permission the token needs; never the token or a response body. The exit code
     /// doesn't change.
@@ -443,10 +456,12 @@ public static class DiagnosticCodes
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
             or ResultsPredateChanges or RunAlreadyRecorded or NothingRecorded or HistoryNotWritten
-            or OtherJobsNotRecorded or ChangeNotAnalyzed or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
+            or OtherJobsNotRecorded or ChangeNotAnalyzed or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate
+            or RerunUnavailable => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
-            or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory => DiagnosticSeverity.Info,
+            or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory
+            or RerunTestsSkipped => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

@@ -1,0 +1,10 @@
+{
+  "runner": "vitest",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "notBuilt",
+    "program": "vitest",
+    "templateErrors": []
+  }
+}

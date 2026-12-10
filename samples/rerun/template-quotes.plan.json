@@ -1,0 +1,21 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "run",
+        "say \"adds one item\" \\ {x}",
+        "a b",
+        "$cart adds one item",
+        "",
+        "xy z"
+      ],
+      "scope": "test",
+      "keys": [
+        "fqn:cart adds one item"
+      ],
+      "cmdSafe": false
+    }
+  ],
+  "skipped": []
+}

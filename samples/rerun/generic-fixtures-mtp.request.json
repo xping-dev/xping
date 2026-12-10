@@ -1,0 +1,14 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "dotnetMode": "mtp",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.GenericFixture<Int32,String>.Works",
+      "fullyQualifiedName": "Acme.Shop.Tests.GenericFixture<Int32,String>.Works"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "run",
+        "adds one item",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "test",
+      "keys": [
+        "fqn:cart adds one item"
+      ],
+      "cmdSafe": true
+    },
+    {
+      "argv": [
+        "run",
+        "loads x",
+        "/r/2"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "test",
+      "keys": [
+        "fqn:cart loads x"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": [
+    {
+      "key": "fqn:cart removes",
+      "reason": "noValue"
+    }
+  ]
+}

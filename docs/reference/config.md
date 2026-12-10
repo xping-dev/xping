@@ -356,7 +356,7 @@ Settings for xping capture. Read from the head side.
 
 ### `capture.rerunCommand`
 
-Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. 1 to 1000 characters.
+Re-run template for xping capture, such as npm test -- -t {name}. It wins over the built-in re-run builders. Runs once per failed test, without a shell. Placeholders: {name}, {fqn}, {class}, {method}, {file} (at least one of these) and {results}; add :regex inside one to escape its value. 1 to 1000 characters.
 
 - Type: string
 - Values: 1 to 1000 characters

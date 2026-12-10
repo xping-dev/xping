@@ -1,0 +1,18 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Copies",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Copies",
+      "indistinct": true
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

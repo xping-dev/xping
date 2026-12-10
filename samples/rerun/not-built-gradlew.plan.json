@@ -1,0 +1,10 @@
+{
+  "runner": "gradle",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "notBuilt",
+    "program": "gradlew",
+    "templateErrors": []
+  }
+}

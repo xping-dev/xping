@@ -1,0 +1,32 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "pytest",
+        "../../lib/test_x.py::test_y",
+        "--junitxml=/r/1/r.xml"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "test",
+      "keys": [
+        "fqn:lib.test_x.test_y"
+      ],
+      "cmdSafe": true
+    },
+    {
+      "argv": [
+        "pytest",
+        "tests/test_cart.py::test_total[2-3]",
+        "--junitxml=/r/2/r.xml"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "test",
+      "keys": [
+        "fqn:tests.test_cart.TestCart.test_total"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

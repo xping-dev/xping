@@ -1,0 +1,13 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme(1)&|=!~%;\\Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme(1)&|=!~%;\\Tests.CartTests.AddsItem"
+    }
+  ]
+}
