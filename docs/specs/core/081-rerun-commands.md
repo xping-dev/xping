@@ -150,7 +150,7 @@ Run names keep what the runner printed: `+` for nested classes (`Acme.Shop.Tests
 FullyQualifiedName=<m>
 ```
 
-It selects every case of a parameterized method in xUnit, MSTest and NUnit, and NUnit's generic methods. NUnit's adapter parses the filter itself, and crashes on an unbalanced `\(`, so there is no `~<m>\(` clause: one would lose every NUnit test of the batch.
+It selects every case of a parameterized method in xUnit, MSTest and NUnit, and NUnit's generic methods. NUnit's adapter parses the filter itself, and crashes on an unbalanced `\(`, so there is no `~<m>\(` clause: one would lose every NUnit test of the batch. Seen on NUnit3TestAdapter 6.3.1 with its defaults; adapter 3.x and `NUnit.UseNUnitFilter=false` are not tested, and may not select a parameterized method's cases (they show as not re-run).
 
 `<m>` is the run name with VSTest's filter characters escaped by a backslash: `\ ( ) & | = ! ~`. Then, unless the head runs a `.dll` or `.exe` directly (§5.2: then `dotnet test` hands the filter to vstest.console without MSBuild), because `dotnet test` hands the filter to MSBuild as a property, `%` becomes `%25`, `,` becomes `%2C`, `;` becomes `%3B` and `"` becomes `%22`: a fixture with constructor arguments (`Args(1,"a b")`) otherwise fails the whole command.
 
@@ -195,7 +195,11 @@ Results: TRX, read by Spec 021. Keys match the first run's even when it was read
 
 A Windows command line is limited, and batch files (`npx.cmd`, `mvnw.cmd`, a template's program) go through `cmd.exe`, whose limit is 8,191 characters. The budget is **8,000 characters** of the command line as `ProcessStartInfo.ArgumentList` quotes it on Windows (the `CommandLineToArgvW` rules), on every OS, so goldens don't depend on the OS.
 
-Run names are taken in ordinal order and added to the current batch while the whole argv fits. A batch that would overflow is closed and a new one opened. A run name whose own filter doesn't fit with the rest of the argv is skipped, `TooLong`. Invocation `n` (from 1) writes to `<ResultsDirectory>/<n>`.
+Run names are taken in ordinal order and added to the current batch while the whole argv fits. A batch that would overflow is closed and a new one opened. A run name whose own filter doesn't fit with the rest of the argv is skipped, `TooLong`.
+
+A run name that holds `(`, `)` or `"` (a fixture's constructor arguments) gets a batch of its own, after the others. NUnit's filter parser crashes on some of them (`Args('(')`, `Args("a\"b")`), and would lose the whole batch; this way such a test loses only itself.
+
+Invocation `n` (from 1) writes to `<ResultsDirectory>/<n>`.
 
 ### 5.5 Batch files on Windows
 
@@ -323,7 +327,7 @@ Template errors are XPD048 (`InvalidTemplate`), not XPD009: they never stop `cap
 | `<case>.plan.json` | The expected plan. |
 | `xunit-v3/` | A small xUnit v3 project for phase 2's end-to-end test: a passing test, a failing test, a theory with one failing case, a nested class's failing test. References `xunit.v3` through `Directory.Packages.props`, so restoring it needs no package the repo's own tests don't already use. Not in `Xping.slnx`. `samples/rerun/Directory.Build.props` and an empty `samples/rerun/Directory.Build.targets` are found first, so the repo's are not imported (its targets would add `xunit.v3` twice, coverage and `tests/Shared`); central package versions still apply. The props make an MTP test executable (`OutputType=Exe`, `IsTestProject`) without the repo's analyzer mode, warnings as errors or XML-doc requirement, which a deliberately failing sample doesn't meet, and set `NuGetAudit=false` so restore makes no audit call. |
 
-Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nested class; a closed generic fixture with one and with two type arguments (`%2C`); a fixture with constructor arguments (`%22`); an inherited test (`ConcreteClass`); a custom display name (skipped); an indistinct test (skipped); filter characters in a run name (escaped); a team `--filter`, `--results-directory`, TRX logger with absolute path, console logger and RunSettings tail with `RunConfiguration.ResultsDirectory`; `--no-build` already present; `-c Release bin/Tests.dll`; one key twice with different fields (merged); a template value with `&` (not `CmdSafe`); 300 tests (three batches); one run name longer than the budget; MTP with xUnit and MSTest flags to remove; each unknown and not-built program, with and without a launcher, and a launcher alone; a commented `global.json` with trailing commas; MTP with `--test-modules`; MTP with options after `--` and a project after a removed option; coverage properties and a `.exe` in an option's value; a custom display name with a dot; an indistinct test under a template; `{file}` from a subdirectory; a template with each placeholder, `:regex`, quotes, `{{`, no `{results}`, a missing value.
+Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nested class; a closed generic fixture with one and with two type arguments (`%2C`); a fixture with constructor arguments (`%22`, a batch of its own); an inherited test (`ConcreteClass`); a custom display name (skipped); an indistinct test (skipped); filter characters in a run name (escaped); a team `--filter`, `--results-directory`, TRX logger with absolute path, console logger and RunSettings tail with `RunConfiguration.ResultsDirectory`; `--no-build` already present; `-c Release bin/Tests.dll`; one key twice with different fields (merged); a template value with `&` (not `CmdSafe`); 300 tests (three batches); one run name longer than the budget; MTP with xUnit and MSTest flags to remove; each unknown and not-built program, with and without a launcher, and a launcher alone; a commented `global.json` with trailing commas; MTP with `--test-modules`; MTP with options after `--` and a project after a removed option; coverage properties and a `.exe` in an option's value; a custom display name with a dot; an indistinct test under a template; `{file}` from a subdirectory; a template with each placeholder, `:regex`, quotes, `{{`, no `{results}`, a missing value.
 
 ## 13. Tests
 
@@ -337,7 +341,7 @@ Cases (phase 1): one test; two cases of one theory (one filter, two keys); a nes
 - `TheTeamsFilterResultsDirectoryAndFileLoggersAreReplaced` / `AConsoleLoggerIsKept` / `RunSettingsArgumentsStayAfterTheSeparator`
 - `NoBuildIsAddedOnce` / `NoBuildIsNotAddedForADll`
 - `MsBuildSeparatorsAreEncodedInVSTestFilters` / `TailResultsDirectoryAndFilterAreDropped` / `DuplicateKeysMergeTheSameWayInAnyOrder` / `CmdMetacharactersMakeAnInvocationUnsafe`
-- `BatchesStayWithinTheBudget` / `ARunNameLongerThanTheBudgetIsSkipped` / `EachInvocationHasItsOwnResultsDirectory`
+- `AFixtureWithArgumentsGetsItsOwnBatch` / `BatchesStayWithinTheBudget` / `ARunNameLongerThanTheBudgetIsSkipped` / `EachInvocationHasItsOwnResultsDirectory`
 - `MtpGivesOneInvocationPerFilterSyntax` / `MtpRemovesMultiValueFilterOptions`
 - `GlobalJsonSelectsMtp` / `GlobalJsonCommentsAndTrailingCommasAreRead` / `AnUnreadableGlobalJsonIsVSTest` / `TestModulesGetNoNoBuild`
 - `TemplatesSkipIndistinctTests` / `FileIsRelativeToTheWorkingDirectory` / `ALauncherAloneIsAnEmptyCommand`

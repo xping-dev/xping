@@ -208,6 +208,17 @@ public sealed class DotnetTestPlansTests
     }
 
     [Fact]
+    public void AFixtureWithArgumentsGetsItsOwnBatch()
+    {
+        RerunTest[] tests = [Test("N.A.M"), Test("N.Args('(').M"), Test("N.Args(1).M"), Test("N.Z.M")];
+
+        Assert.Equal(
+            ["fqn:N.A.M,fqn:N.Z.M", "fqn:N.Args('(').M", "fqn:N.Args(1).M"],
+            VSTest(tests).Invocations.Select(i => string.Join(',', i.Keys)));
+        Assert.Equal(6, Mtp([], tests).Invocations.Count);
+    }
+
+    [Fact]
     public void MtpGivesOneInvocationPerFilterSyntax()
     {
         RerunPlan plan = Mtp([], Test("N.F<Int32,String>.M"), Test("N.O+I.W"));

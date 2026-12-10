@@ -42,6 +42,7 @@ The first runs had `-- RunConfiguration.TreatNoTestsAsError=true RunConfiguratio
 
 - **`FullyQualifiedName=<name>` selects every case** of a parameterized method in all three frameworks, and NUnit's generic method `Gen<T>`.
 - **`FullyQualifiedName~<name>\(` breaks NUnit.** Its adapter parses the filter itself: an unbalanced `\(` ends the run under MTP (`TestFilterParserException: Unexpected Eof`, no tests) and VSTest (`Insufficient memory to continue the execution of the program`, no tests). So the planner doesn't send it.
+- **Fixture arguments that crash NUnit's parser**: `CharArgs('(')`, `CharArgs(')')` and `QuoteArgs("a\"b")`, under VSTest and MTP (exit 7). Planned in batches of their own, they alone show as not re-run; `Args(1,"a b")` and every other test re-ran. Run after the table above, with those fixtures added to the NUnit project.
 - **MSBuild encoding**: a raw `"` is an MSBuild error (MSB4177); `%22` works. A raw `,` worked too, and so does `%2C`. Given a `.dll`, `%2C` matches nothing.
 - **Results directory**: `--results-directory` wins over a `.runsettings` file's; `-- RunConfiguration.ResultsDirectory=` wins over `--results-directory`.
 - **TRX names**: `<user>_<machine>_<second>_<target>.trx`. Projects of one solution that finished in the same second got `[1]`, `[2]` (five runs).

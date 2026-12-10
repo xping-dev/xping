@@ -8,6 +8,14 @@
     {
       "key": "fqn:Acme.Shop.Tests.Args(1,\"a b\").Works",
       "fullyQualifiedName": "Acme.Shop.Tests.Args(1,\"a b\").Works"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.AddTests.Works",
+      "fullyQualifiedName": "Acme.Shop.Tests.AddTests.Works"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.ZeroTests.Works",
+      "fullyQualifiedName": "Acme.Shop.Tests.ZeroTests.Works"
     }
   ]
 }
