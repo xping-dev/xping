@@ -3,18 +3,27 @@
 
 using Xping.Core.Diagnostics;
 using Xping.Core.Runs;
+using Xping.Evidence.Capture;
 
 namespace Xping.Evidence.Results;
 
 /// <summary>The files and stores the result patterns name, each file with its importer (Spec 023 §4.1–§4.3).</summary>
 /// <param name="Files">The files, in file order: full path, ordinal.</param>
 /// <param name="Stores">The sessions directories for store selection (Spec 022 §7), ordinal.</param>
-/// <param name="Diagnostics">XPD001, XPD002, XPD009, XPD036, XPD037 and XPD041 from listing.</param>
+/// <param name="Groups">The capture groups to read (Spec 080 §6.3): each group named or walked into, and each capture folder's selection.</param>
+/// <param name="Diagnostics">XPD001, XPD002, XPD009, XPD033, XPD036, XPD037, XPD041 and XPD070 from listing.</param>
 public sealed record ResultListing(
     IReadOnlyList<ListedFile> Files,
     IReadOnlyList<string> Stores,
+    IReadOnlyList<CaptureSelection> Groups,
     IReadOnlyList<Diagnostic> Diagnostics)
 {
+    /// <summary>
+    /// Gets whether only the newer of the groups and the store's latest run is read: locally, with no
+    /// <c>--results</c> (Spec 080 §6.3).
+    /// </summary>
+    public bool NewerOfGroupsAndStore { get; init; }
+
     /// <summary>Gets whether a listed file is JUnit or TRX, so the command builds the fingerprint lookup.</summary>
     public bool HasJUnitOrTrx => Files.Any(f => f.Importer.Format is EvidenceFormat.JUnit or EvidenceFormat.Trx);
 }
@@ -29,9 +38,9 @@ public sealed record ResultListing(
 public sealed record ListedFile(string Path, IEvidenceImporter Importer, bool FromLiteral, bool FromWalk);
 
 /// <summary>What importing a listing gave (Spec 023 §4.4).</summary>
-/// <param name="Inputs">Every session, in file order, then the store selections'.</param>
+/// <param name="Inputs">Every session, in file order, then the capture groups', then the store selections'.</param>
 /// <param name="Files">The imported and failed files, for Spec 007's <c>inputs.results[]</c>.</param>
-/// <param name="Diagnostics">The listing's diagnostics, then each file's in file order, then the stores'.</param>
+/// <param name="Diagnostics">The listing's diagnostics, then each file's in file order, then the capture groups', then the stores'.</param>
 public sealed record ResultRead(
     IReadOnlyList<RunInput> Inputs,
     IReadOnlyList<ResultFile> Files,

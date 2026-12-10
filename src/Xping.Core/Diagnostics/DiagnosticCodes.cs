@@ -171,21 +171,21 @@ public static class DiagnosticCodes
     public const string InlineSuppressionIgnored = "XPD032";
 
     /// <summary>
-    /// A file in a session store can't be read, its name has no readable time, or the sessions
-    /// directory can't be listed (Spec 022 §7). Names the file or directory and the reason. A file is
+    /// A file in a session store or a capture group can't be read (Spec 080 §6.4), a stored file's name
+    /// has no readable time, or the sessions directory can't be listed (Spec 022 §7). Names the file or directory and the reason. A file is
     /// skipped and the rest of the store is read; a directory that can't be listed gives no sessions.
     /// </summary>
     public const string StoredSessionUnreadable = "XPD033";
 
     /// <summary>
-    /// CI mode, once per store: sessions not from this run, or superseded by a newer attempt, were
-    /// not read (Spec 022 §7.1). Counts per reason; points to <c>--results</c>.
+    /// CI mode, once per store or capture folder: sessions or groups not from this run, or superseded by a newer attempt, were
+    /// not read (Spec 022 §7.1, Spec 080 §6.2). Counts per reason; points to <c>--results</c>.
     /// </summary>
     public const string StoredSessionsNotSelected = "XPD034";
 
     /// <summary>
-    /// CI mode, once per store: no session records this run, so the latest run of sessions without a
-    /// <c>run</c> was read by time (Spec 022 §7.1).
+    /// CI mode, once per store or capture folder: nothing in it records this run, so the latest
+    /// sessions or groups without a <c>run</c> were read by time (Spec 022 §7.1, Spec 080 §6.2).
     /// </summary>
     public const string StoredSessionsSelectedByTime = "XPD035";
 
@@ -376,6 +376,12 @@ public static class DiagnosticCodes
     public const string FingerprintAttributeUnavailable = "XPD063";
 
     /// <summary>
+    /// In CI with no <c>--results</c>, this run's capture groups were read and config <c>results</c>
+    /// or the session store was not (Spec 080 §6.3). Names what was not read.
+    /// </summary>
+    public const string ResultsFromCaptureOnly = "XPD070";
+
+    /// <summary>
     /// <c>stats</c> has no usable history (Spec 083 §4.2, §4.3): no local copy of the history ref
     /// (with the fetch command), a ref that isn't Xping history (no <c>meta.json</c>), or a history it
     /// can't read (after XPD042, XPD013 or XPD014). No totals are printed. Exit 2.
@@ -461,7 +467,7 @@ public static class DiagnosticCodes
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
             or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory
-            or RerunTestsSkipped => DiagnosticSeverity.Info,
+            or RerunTestsSkipped or ResultsFromCaptureOnly => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 
