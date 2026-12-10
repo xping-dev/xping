@@ -1,0 +1,46 @@
+# FU-006-0001: Spec 010's read and size measures again, in a fresh repo. Started by hand.
+# In the test repo this is .github/workflows/measure.yml.
+name: measure
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Measure
+        env:
+          HR_URL: https://github.com/${{ github.repository }}.git
+          HR_AUTH: basic
+          HR_USER: x-access-token
+          HR_SECRET: ${{ github.token }}
+          M_JOB: ${{ matrix.n }}
+        run: bash scripts/measure.sh all
+  # check's read alone, 20 times in a row, after the 20 jobs so nothing shares the server.
+  measure-alone:
+    needs: measure
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Measure alone
+        env:
+          HR_URL: https://github.com/${{ github.repository }}.git
+          HR_AUTH: basic
+          HR_USER: x-access-token
+          HR_SECRET: ${{ github.token }}
+          M_JOB: alone
+          M_REPEAT: 20
+        run: bash scripts/measure.sh m4

@@ -38,6 +38,7 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>testing;test-weakening;ci;code-review;agents</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <PublishRepositoryUrl Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</PublishRepositoryUrl>
     <EmbedUntrackedSources Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>

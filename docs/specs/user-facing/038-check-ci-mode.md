@@ -233,12 +233,12 @@ Side reporters, notes and time never change the code.
 | `git` | Range, deepening, config sides, change set (§4.3) | 3 s |
 | `analysis` | Analyzers, matcher, declared types, fingerprint prefetch, identity scan | 10 s |
 | `import` | Listing, import, assembly (§4.4) | 3 s |
-| `history` | §4.5 | 5 s |
+| `history` | §4.5 | 7 s |
 | `rules` | The engine (Spec 018) | 2 s |
 | `policy` | Spec 019's resolve | — |
 | `posting` | Comment and summary (§4.8) | 3 s |
 
-The targets sum to 27 s (Q24). `provider` and `policy` have no target: `policy` is in-memory and tiny, and `provider` calls the API only for a value the environment and event file lack (Azure DevOps PR text and default branch; on GitHub, the default branch on events whose payload has none, Spec 047). Both live in the 3 s left over, and each call has Spec 008 §6's 10 s timeout. If Spec 047's dry runs show GitHub lookups on common events, `provider` gets a target then.
+The targets sum to 29 s (Q24). `history` is 5 s for the fetch (Spec 010 S1) and 2 s for loading (Spec 006 §12); it was 5 s in all until FU-006-0001 measured the fetch on real providers. `provider` and `policy` have no target: `policy` is in-memory and tiny, and `provider` calls the API only for a value the environment and event file lack (Azure DevOps PR text and default branch; on GitHub, the default branch on events whose payload has none, Spec 047). Both live in the 1 s left over, and each call has Spec 008 §6's 10 s timeout. If Spec 047's dry runs show GitHub lookups on common events, `provider` gets a target then.
 
 - **Deepening** (Spec 011 §4.3) counts in `git`. Spec 011 §12's 3 s target assumes a checkout deep enough to need none; the benchmark uses one (§12.3). A run that deepens shows it in `git`.
 - A stage that didn't run is left out. An error result lists the stages that ran.
@@ -358,7 +358,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 ### 12.1 Unit (`Xping.Cli.Tests/Check`)
 
 - `StagesAreListedOnceInTheFixedOrder` / `TimeBetweenStagesIsAddedToItsOwnStage` / `StartedAtIsTheProcessStart` / `AnErrorAfterAnalysisStillListsGitAndAnalysis`
-- In `Xping.Core.Tests/Results`: `TheBudgetTargetsSumTo27Seconds`. In `Xping.Reporters.Tests/Text`: `TheOverBudgetLineUsesTheBudgetConstant`.
+- In `Xping.Core.Tests/Results`: `TheBudgetTargetsSumTo29Seconds`. In `Xping.Reporters.Tests/Text`: `TheOverBudgetLineUsesTheBudgetConstant`.
 - `CapabilityNotesFollowTheReason` (each row of §5.2; `NotAPullRequest`, `NotSupported` and `--no-comment` give none)
 - `InputsComeFromTheContextAndTheChangeSet` (each row of §4.7)
 
@@ -432,7 +432,7 @@ No new exit code, option or package in a shipped project.
 
 ## 14. Risks
 
-- **The budget on real runners.** The benchmark has no network. If real runs miss 30 s, the history stage is the likely cause (Spec 010 S1: p95 ≤ 3 s for the fetch). Fallbacks, in order: start the history tip fetch beside the analysis stage (it doesn't need the keys; only the blob fetch does), then a shorter `history.retainDays` (Spec 026 XPD044's hint).
+- **The budget on real runners.** The benchmark has no network. If real runs miss 30 s, the history stage is the likely cause (Spec 010 S1: p95 ≤ 5 s for the fetch, measured at up to 4.6 s on GitHub; the targets leave 1 s of the 30). Fallbacks, in order: start the history tip fetch beside the analysis stage (it doesn't need the keys; only the blob fetch does), then a shorter `history.retainDays` (Spec 026 XPD044's hint).
 - **A noisy benchmark.** Shared runners vary. Five runs and the median, with 1.5× per stage, should absorb it; if the job flakes, it moves to `push` on `main` only.
 - **Matrix legs with JUnit in a fan-in job** read as one environment (§8). Visible (XPD038) and only loses history for that run; `capture` is the fix.
 - **Integration drift.** Fakes (`FakeProviderAdapter`, the fake comment client, the history store over a bare repo) must match the real modules. The worked examples run the real `DiffPipeline`, importers, history reader, rules and reporters; only the provider is fake.

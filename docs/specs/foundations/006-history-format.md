@@ -33,7 +33,7 @@ Rules of thumb behind every choice: **history holds no text a test or a machine 
 | Encoding | UTF-8 without BOM, `\n` line ends. Plain JSON, **not gzip** (§13). |
 | Canonical form | Writers emit properties in schema order, no `null`, no empty arrays except `entries`, `tests`, `state.folded`, `state.aliases`, a change file's `findings` and `state.changeTotals.findings` (always written, possibly empty), and one array element per line for `tests`, `entries`, `window`, `folded`, `aliases` and `findings` (a `\n` before each element and before the closing `]`; an empty one is `[]`); no other whitespace; a final `\n`. Writers sort the lists themselves, so the same input gives the same bytes whatever order its lists came in; only `window` keeps the fold's order. |
 | Timestamps | ISO 8601 UTC with milliseconds (`2026-11-30T10:00:00.000Z`), except window samples, which use Unix milliseconds (§6.3) for size. |
-| Durations | Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
+| Durations | Milliseconds, rounded half away from zero. A measured duration (a test's or attempt's `durationMs`, a window sample's) keeps 0.1 ms below 10 ms and whole milliseconds from there, decided on the value rounded to 0.1 ms (9.94 → 9.9, 9.95 → 10, 236.46 → 236): the precision Spec 025 §8.4's text shows, and finer digits are noise that git can't compress away (FU-006-0001, §12.1). A declared timeout budget (`timeoutBudget.ms`) keeps 0.01 ms: it is configuration, the same in every run. At most 1e14 (about 3 170 years, the schema's `maximum`), so a reader never accepts a duration the writer can't hold as a decimal or a `TimeSpan` (§9.3). |
 | Keys | Identity keys (`identity.key`, Spec 002 §3) and environment keys (`environment.key`, Spec 001 §3.3; Spec 024) are opaque strings, compared ordinal. This spec never parses an environment key. |
 | Order | Lists are sorted ordinal unless a section says otherwise. |
 
@@ -86,14 +86,14 @@ One file per job and environment key on the default branch (Q25): `record` write
     { "from": "fqn:Acme.Shop.Tests.CartTests.AddsItem", "to": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93" }
   ],
   "tests": [
-    { "key": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", "outcome": "pass", "durationMs": 12.5 },
-    { "key": "fqn:Acme.Shop.Tests.CartTests.RemovesItem", "target": "net8.0", "outcome": "flaky", "durationMs": 40.1,
+    { "key": "fp:3f2b9c1e-8d4a-4f6b-9a0c-2e7d5b1f8a93", "outcome": "pass", "durationMs": 8.5 },
+    { "key": "fqn:Acme.Shop.Tests.CartTests.RemovesItem", "target": "net8.0", "outcome": "flaky", "durationMs": 40,
       "timeoutBudget": { "kind": "declared", "ms": 5000 },
       "attempts": [
         { "number": 1, "origin": "initial", "outcome": "fail", "durationMs": 5001,
           "signature": { "version": 1, "hash": "9c1e8d4a4f6b9a0c", "dialect": "dotnet", "quality": "full",
                          "exceptionType": "System.TimeoutException", "site": "testBody" } },
-        { "number": 2, "origin": "frameworkRetry", "outcome": "pass", "durationMs": 40.1 }
+        { "number": 2, "origin": "frameworkRetry", "outcome": "pass", "durationMs": 40 }
       ] }
   ]
 }
@@ -131,7 +131,7 @@ The projection takes one environment of the assembled run (Spec 023's `Environme
 6. Sets the test `outcome` (Q16): the last attempt is `fail` or `timeout` → `fail`; otherwise any earlier attempt failed → `flaky`; otherwise `pass`.
 7. Sets `durationMs` to the last attempt's duration when the outcome is `pass` or `flaky`, absent for `fail` (duration baselines use passing attempts only, Spec 025).
 8. Copies `timeoutBudget` from the last attempt.
-9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3). Durations are rounded to 0.01 ms (§2); a negative one, or one over the 1e14 bound, is left out as unknown.
+9. Writes `attempts` **unless** the test ran exactly once, as `initial` number 1, and passed. Each attempt keeps `number`, `origin`, `outcome`, `durationMs`, the failure `signature` (Spec 001 §3.8, as stored, never recomputed) and, if enabled, `excerpt` (§5.3). Durations are rounded as §2 says (0.1 ms below 10 ms, whole milliseconds from there); a negative one, or one over the 1e14 bound, is left out as unknown.
 
 ### 5.3 Failure message excerpt
 
@@ -433,13 +433,13 @@ Back-of-envelope for 5 000 tests × 3 environments, one target, 10 default-branc
 
 | Item | Size |
 |---|---|
-| Window sample | ~35 bytes (`[1764500000000,"pass",123.45,1]`) |
+| Window sample | ~35 bytes (`[1764500000000,"pass",123.45,1]`; ~32 with whole milliseconds since FU-006-0001) |
 | Entry | ~3.7 KB (100 samples + ~200 bytes of counters) |
 | All shards (15 000 entries) | ~55 MB plain, ~8 MB as git compresses it |
 | Run file | ~350 KB (5 000 lines of ~70 bytes) |
 | Runs per year | ~7 800 files, ~2.7 GB plain |
 
-Fetch with `--depth=1` downloads the current tree: ~8 MB of shards **plus every run file still on the branch**. At 90-day retention that is ~64 weekdays × 30 runs ≈ 1 900 files ≈ 670 MB plain, likely 100+ MB compressed. That term dominates and threatens the 30 s budget (Q24): `check` needs only the pending runs (up to about a day's worth, just before the daily compaction, with the 6 h settle time of §7.6) and a few shards. Loading all shards and the pending runs through `HistoryView` measured 8.5 s, over the 5 s history-stage target (Q24); only `compact`, `history verify` and `stats` load everything. `check` loads a few shards (§9.1) and measured 1.36 s. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
+Fetch with `--depth=1` downloads the current tree: ~8 MB of shards **plus every run file still on the branch**. At 90-day retention that is ~64 weekdays × 30 runs ≈ 1 900 files ≈ 670 MB plain, likely 100+ MB compressed. That term dominates and threatens the 30 s budget (Q24): `check` needs only the pending runs (up to about a day's worth, just before the daily compaction, with the 6 h settle time of §7.6) and a few shards. Loading all shards and the pending runs through `HistoryView` measured 8.5 s, over the 7 s history-stage target (Q24); only `compact`, `history verify` and `stats` load everything. `check` loads a few shards (§9.1) and measured 1.36 s. Shards change every compaction, and durations differ in every run file, so git deltas help less than for code.
 
 Phase 4 measures, rather than trusts, these numbers. A generator builds that history in a local bare repo (one commit per run, daily compaction) and records: fetch `--depth=1` size (shards and runs separately), the size of a blobless fetch (`--filter=blob:none`) plus the blobs `check` actually reads (`state.json`, 20 declarations' shards, pending runs), time to load all shards, time to load 20 declarations, and the `.git` size after `git repack -a -d -f --window=250 --depth=50` for one year (the import's own packs are poorly deltified). Results are in §12.1 and are compared with Spec 010 §11's numbers from real providers. `check` downloads 2.6 MB blobless (120.7 MB at plain `--depth=1`) and loads in 1.36 s; a year adds up to 2.75 GB to a full clone (an upper bound, §12.1), accepted for v1 (developer clones exclude the branch, Q15; CI reads blobless), with a follow-up to shrink it before first release. **Read path (measured; partial clone confirmed on every provider by Spec 010 §11.4):** Spec 026 reads through a blobless partial fetch (`--filter=blob:none`), so only the files `HistoryView` opens are downloaded, in one batch (`ReadManyAsync`, §11), and retained run files cost `check` nothing. Spec 010 found partial clone on every provider, so the first fallback below is not needed. Fallbacks, chosen from the measurements:
 
@@ -496,15 +496,63 @@ Run files came out 1.7× the estimate (583 KB vs 350 KB). Shards matched it.
 - **Blobless partial fetch works everywhere**, so no provider needs a lower `retainDays`; the per-provider fallback above is not used.
 - **`check`'s read misses its 3 s share on latency, not bytes.** It downloads 4.3 MB, but p95 is 7.3 s on GitHub, 5.5 s on GitLab and 5.6 s on Azure DevOps (1.1 s alone, but four of 20 jobs were slow). GitHub serves these packs at about 1 MB/s, and 3.4 MB of the 4.3 are the ~60 pending run files; GitLab costs about 0.8 s per request, three requests in all. Shrinking shards doesn't help either.
 
-So `FU-006-0001` then: measures the split between run files and shards in the repacked year; shrinks run files and, through a shorter settle time with more frequent compaction, the number of pending runs `check` reads (GitHub's lever); reads `state.json` and the shards in one request (GitLab's); and remeasures `check`'s read against the 3 s share on real providers. Until then the budgets stand and the miss is an open risk (§16).
+So `FU-006-0001` then: measures the split between run files and shards in the repacked year; shrinks run files and, through a shorter settle time with more frequent compaction, the number of pending runs `check` reads (GitHub's lever); reads `state.json` and the shards in one request (GitLab's); and remeasures `check`'s read against the 3 s share on real providers. (All done; the rest of this section.)
 
-**FU-006-0001: partly done in Spec 026 phase 3, not closed.**
+**FU-006-0001: the first steps, in Spec 026 phase 3.**
 
 - Done: fold markers (§6.4) let `check` read `state.json`, its shards and the pending runs in one batch, so a read is a tip fetch plus one blob fetch: two requests, not three (GitLab's lever). The settle time is 6 h, not 24 h (§7.6 step 2), so a daily compaction leaves about one day of pending runs, not two (GitHub's lever).
-- Not measured: the split. The generator now reports the repacked repository's bytes by run files, shards, `state.json`, trees and commits, but `TheFullSizeEstimate` (~1.5 h) wasn't rerun in this phase, so this section has no split yet and nothing was shrunk on its evidence. Run files stay 583 KB each and the default window stays 100.
-- Not verified: `check`'s p95 under 3 s. The two changes above cut one request and about half the pending-run bytes, but only a remeasure on the real providers (Spec 010 S1) can show the share is met. Until it is, the 5.5–7.3 s above stands.
+- Measured since (below): the split. Nothing was shrunk in phase 3: run files stay 583 KB each and the default window stays 100.
+- Not verified in phase 3: `check`'s p95 on the real providers. Measured since (below, "The remeasure").
 
-The follow-up stays open, with no target spec or phase, for the split, the shrink it points to, and the remeasure (a person with provider access runs Spec 010 S1 again). It must close before the history schema becomes a public contract at first release.
+**The split (FU-006-0001, 2026-12-08).** `TheFullSizeEstimate` rerun on the format of Spec 026 phase 3 (fold markers, 6 h settle time), Apple M5 Pro, git 2.50.1, .NET 10: 2 h 23 min (6 799 s generation, 6 159 s of it compaction; the machine was shared with other builds, so times are slower than on 2026-12-01). The same scenario as above.
+
+| Measure | 2026-12-08 | 2026-12-01 |
+|---|---|---|
+| Run files written | 7 830, 4 566 MB plain, 583 KB each | the same |
+| Run files on the branch at the end | 1 950 (30 pending), ~1 137 MB plain | the same |
+| Entries | 15 000, 52.2 MB plain in shards, 3.5 KB each | the same |
+| Fetch `--depth=1`: shards and `state.json` / run files (each packed alone) | 120.9 MB: 8.9 MB / 111.9 MB | 120.7 MB: 8.9 / 111.7 MB |
+| Blobs `check` reads (`state.json`, 20 declarations' shards, 30 pending runs) | 2.5 MB packed, 21.8 MB plain; 2.6 MB with the blobless fetch | the same |
+| Load 20 declarations and pending runs / all shards and pending runs | 1 585 ms / 9 773 ms | 1 360 / 8 533 ms |
+| **Repository after `git repack -a -d -f --window=250 --depth=50`, one year** | **1 001.9 MB** | ≤ 2 753 MB (fast-import's packing); 1 002 MB in Spec 010 §11.5 |
+| … **shards** | **537.6 MB** (54 %) | |
+| … **run files** | **448.9 MB** (45 %) | |
+| … `state.json` / trees / commits / other files | 0.5 / 13.3 / 1.6 / 0.0 MB | |
+
+- **Shards dominate the year, run files come close.** Shards are 8.9 MB packed at any one time, but every daily compaction rewrites nearly all 256 of them, and the year keeps all 260 versions. Both parts grow by about the same thing: every test result of the year, once as a run-file line and once as a window sample. Over 39.2 M test results (7 830 runs × 5 000 tests), that is about 13.7 bytes per sample in shards and 11.5 bytes per line in run files after delta compression.
+- **Pending runs with the 6 h settle time.** The generator compacts at 02:00 and its jobs start 07:00–16:00. At 6 h every run of a day is folded by the next night's compaction, so `check` reads at most one day of pending runs, 30 files, at its worst point (just before compaction). At 24 h a day's runs waited one more night, up to 60 files, which is what Spec 010's M4 read. The tip here is a Monday with its 30 runs pending, the same count under either settle time, so the bytes above (2.5 MB packed for 30 runs and 20 shards) are also the worst point at 6 h. Spec 010 S1 measured 3.4 MB packed for 60 runs on GitHub.
+- The loading times are slower than on 2026-12-01 because the machine was busy. The format `HistoryView` loads didn't change in phase 3, beyond one batch instead of two.
+
+**The shrink (FU-006-0001, 2026-12-08): coarser duration rounding.** The candidates were coarser duration rounding, leaner run lines, a per-shard run table and a smaller default window (§12). The maintainer chose rounding alone. It is the one candidate that shrinks both halves of the year and the bytes `check` downloads, since every test result is stored twice. Leaner run lines mostly cut bytes git already deltas away. A run table cuts only shards and touches every fold rule that uses `t`. A smaller window barely changes the year, since each compaction adds the same new samples whatever the window. Measured durations now keep 0.1 ms below 10 ms and whole milliseconds from there (§2). That is the precision Spec 025's text shows. Declared timeout budgets keep 0.01 ms.
+
+`TheFullSizeEstimate` rerun with it, the same machine and scenario: 1 h 54 min (5 496 s generation, 5 027 s of it compaction).
+
+| Measure | 0.01 ms | 0.1 ms / 1 ms | Change |
+|---|---|---|---|
+| Run file | 583.2 KB | 571.4 KB | −2 % |
+| Shards, plain (15 000 entries) | 52.2 MB | 48.7 MB | −7 % |
+| Fetch `--depth=1`: shards and `state.json` / run files | 8.9 / 111.9 MB | 7.6 / 94.4 MB | −15 % / −16 % |
+| **Blobs `check` reads** (`state.json`, 20 shards, 30 pending runs) | 2.5 MB packed, 21.8 MB plain | **2.1 MB** packed, 21.1 MB plain | **−16 %** |
+| Blobless total for `check` | 2.6 MB | 2.2 MB | −15 % |
+| Load 20 declarations and pending runs / all shards and pending runs | 1 585 / 9 773 ms | 1 447 / 8 554 ms | (busy machine both times) |
+| **Repository after the repack, one year** | 1 001.9 MB | **863.2 MB** | **−14 %** |
+| … shards / run files | 537.6 / 448.9 MB | 468.7 / 378.9 MB | −13 % / −16 % |
+| … `state.json` / trees / commits | 0.5 / 13.3 / 1.6 MB | 0.5 / 13.5 / 1.6 MB | |
+
+- **The year is under the 1 GB budget**, by 137 MB. The branch still grows by that much every year (git keeps every commit; retention bounds only the tip).
+- Durations are the generator's: a log-uniform base from 1 ms to ~3 s with ±15 % noise per run. Real suites have their own spread, so the saving on a real history may differ.
+- `check` downloads 16 % fewer bytes. What that does to its read time is measured below.
+
+**The remeasure (FU-006-0001, 2026-12-10): done.** Spec 010 S1 and S2 run again with this year on the three providers (Spec 010 §11.5 has every number):
+
+| | GitHub | GitLab | Azure DevOps |
+|---|---|---|---|
+| `check`'s read, p95: 20 jobs / alone | 4.2 / 4.6 s | 3.4 / 2.4 s | 4.3 / 0.9 s |
+| … in Spec 010 (2026-12-07) | 7.3 / 7.2 s | 5.5 / 5.8 s | 5.6 / 1.1 s |
+| Downloaded | 2.2 MB | 2.2 MB | 2.4 MB |
+| A full clone's growth | 863 MB | 863 MB | 865 MB |
+
+The clone is inside the 1 GB budget. The read is faster everywhere but still over the 3 s share, so the maintainer raised the share to **5 s** and Spec 038's history stage from 5 s to **7 s** (5 s to fetch, 2 s to load), rather than shrink more: compacting more often would cut the pending runs `check` reads, but rewrites the shards more often and so risks the 1 GB. FU-006-0001 is closed.
 
 ## 13. Decisions
 
@@ -540,6 +588,7 @@ The follow-up stays open, with no target spec or phase, for the split, the shrin
 - Schema and JSON (phase 1):
   - `TheSampleHistoryValidates` (`samples/history/`) / `EveryFileKindHasSchemaVersionAndKind`
   - `WritingIsCanonical` (same model → same bytes; round-trip equal) / `NoNullIsWrittenOutsideWindowSamples`
+  - `DurationsKeepATenthOfAMillisecondBelowTenAndWholeMillisecondsAbove` (theory, 9.94 → 9.9, 9.95 → 10, 12.5 → 13) / `ADeclaredTimeoutBudgetKeepsAHundredthOfAMillisecond`
   - `ANewerMajorMakesHistoryUnavailable` (`XPD014`, `check` goes on) / `ANewerMinorWithUnknownPropertiesReads`
   - `OversizedFilesAreInvalid` / `WritersRefuseFilesReadersWouldReject` / `AnEntryBreakingAnInvariantInvalidatesItsShard` (theory over the §9.3 invariants) / `AnInvalidRunFileIsSkippedWithXPD013`
 - Projection (phase 2):
@@ -598,7 +647,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 16. Open questions and risks
 
-- **Size** (§12): measured. A repacked year adds 1 002 MB to a full clone, on the 1 GB budget (Spec 010 §11.5); accepted for v1. `check`'s history read takes 5.5–7.3 s at p95 on real providers, over its 3 s share, on latency rather than bytes. `FU-006-0001` (still open, §12.1): fold markers cut the read to two requests and a 6 h settle time halves the pending runs, but neither is remeasured on real providers; the split between run files and shards is unmeasured, and run files aren't shrunk yet.
+- **Size** (§12): measured. A repacked year adds 863 MB to a full clone, inside the 1 GB budget (Spec 010 §11.5); accepted for v1. `check`'s history read takes at most 4.6 s at p95 on real providers, inside its 5 s share (it was 3 s; raised by `FU-006-0001`, which also shrank the year, §12.1). The branch still grows by that much every year, with no ceiling.
 - **Settle time** of 6 h, measured from the job start, means compacted stats lag up to a day with a daily compaction; readers fold pending runs, so `check` doesn't. A job running longer than 6 h (a self-hosted runner, a raised GitLab timeout), or a `record` job that starts more than 6 h after the job it records, folds late, with §7.3's lower bound. On GitHub and Azure DevOps the job start needs one provider API call per `record`; without a token that allows it, the run start is the fallback and job retries inside one run can tie.
 - **Backfill into compacted history** gives late runs (§7.3). Spec 052 §9 backfills before the first `compact` where it can, and says so (XPD082) when it can't.
 - **Redaction** can miss a secret format. Opt-in, documented, and the pattern list can grow in a minor.

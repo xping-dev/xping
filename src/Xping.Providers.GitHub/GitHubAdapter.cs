@@ -9,8 +9,11 @@ using Xping.Session.Models.Runs;
 namespace Xping.Providers.GitHub;
 
 /// <summary>The GitHub Actions adapter (Spec 008 §8).</summary>
-public sealed class GitHubAdapter : ICiProviderAdapter
+/// <param name="time">The clock the API lookups' waits and time limit use; the system's when <see langword="null"/>.</param>
+public sealed class GitHubAdapter(TimeProvider? time = null) : ICiProviderAdapter
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
     /// <inheritdoc />
     public CiProvider Provider => CiProvider.GitHub;
 
@@ -36,8 +39,13 @@ public sealed class GitHubAdapter : ICiProviderAdapter
     }
 
     /// <inheritdoc />
-    /// <remarks>TODO(spec 047): the GitHub lookups.</remarks>
-    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(secrets);
+        ArgumentNullException.ThrowIfNull(http);
+        return new GitHubProviderApi(context, secrets.Api, http, _time);
+    }
 
     /// <inheritdoc />
     public Comments.IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time)
