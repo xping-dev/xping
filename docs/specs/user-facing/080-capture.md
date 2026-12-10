@@ -1,12 +1,10 @@
 ---
 spec: "080"
-status: on-hold
+status: in-progress
 depends_on: ["001", "002", "005", "008", "020", "021", "022", "023", "024", "081"]
 ---
 
 # Spec 080: `xping capture`
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phase 2 checks signal forwarding on a cancelled GitHub run; phase 3 runs `capture -- dotnet test` end to end on a real sample and times it. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-080-xping-capture) (Q3, Q29, Q30). This file says exactly what to build.
 > Contract: the command and its exit codes (§3, §9), the capture folder and `summary.json` (§5, new `schema/capture.schema.json`), and how `check` and `record` read capture groups beside `--results`, config `results` and the store (§6). Code: `CaptureCommand` and `CapturePipeline` in `Xping.Cli/Capture`; pure selection and evidence in `Xping.Core/Capture`; group reading in `Xping.Evidence/Capture`.
