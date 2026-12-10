@@ -16,7 +16,8 @@ from collections import defaultdict
 
 NUMERIC = ("ms", "bytes", "bloblessMs", "bloblessBytes", "treeMs", "stateMs", "stateBytes",
            "batchMs", "batchBytes", "packBytes", "gitKb", "gitKbBefore", "gitKbAfter", "dropMs",
-           "shardBytes", "runBytes", "fetches", "objects", "blobs", "trees", "commits", "tries")
+           "shardBytes", "runBytes", "fetches", "objects", "blobs", "trees", "commits", "tries",
+           "hiddenPending")
 
 
 def rank(values, p):

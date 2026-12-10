@@ -273,7 +273,7 @@ internal static class HistoryWriter
             if (budget.Kind == TimeoutBudgetKind.Declared && budget.Budget is { } ms)
             {
                 w.Name("ms");
-                w.Duration((decimal)ms.Ticks / TimeSpan.TicksPerMillisecond);
+                w.Budget((decimal)ms.Ticks / TimeSpan.TicksPerMillisecond);
             }
 
             w.EndObject();

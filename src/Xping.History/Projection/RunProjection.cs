@@ -180,7 +180,7 @@ public static class RunProjection
         if (duration is not { } value || value < TimeSpan.Zero)
             return null;
 
-        decimal ms = Math.Round((decimal)value.Ticks / TimeSpan.TicksPerMillisecond, 2, MidpointRounding.AwayFromZero);
+        decimal ms = HistoryDuration.Round((decimal)value.Ticks / TimeSpan.TicksPerMillisecond);
         return ms > MaxDurationMs ? null : (double)ms;
     }
 

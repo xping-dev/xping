@@ -68,16 +68,16 @@ internal static class HistoryModels
                 Key = RemovesItem,
                 Target = "net8.0",
                 Outcome = RunOutcome.Flaky,
-                DurationMs = 40.1,
+                DurationMs = 40,
                 TimeoutBudget = TimeoutBudget.Declared(TimeSpan.FromSeconds(5)),
                 Attempts =
                 [
-                    new RunAttempt { Number = 2, Origin = AttemptOrigin.FrameworkRetry, Outcome = AttemptOutcome.Pass, DurationMs = 40.1 },
+                    new RunAttempt { Number = 2, Origin = AttemptOrigin.FrameworkRetry, Outcome = AttemptOutcome.Pass, DurationMs = 40 },
                     new RunAttempt { Number = 1, Origin = AttemptOrigin.Initial, Outcome = AttemptOutcome.Timeout, DurationMs = 5001, Signature = Signature, Excerpt = "expected <n> but was <n>" },
                 ],
             },
             new RunTest { Key = RemovesItem, Outcome = RunOutcome.Fail, TimeoutBudget = TimeoutBudget.Infinite },
-            new RunTest { Key = Fingerprinted, Outcome = RunOutcome.Pass, DurationMs = 12.5 },
+            new RunTest { Key = Fingerprinted, Outcome = RunOutcome.Pass, DurationMs = 8.5 },
         ],
     };
 
@@ -124,8 +124,8 @@ internal static class HistoryModels
                 LastFailure = T0.AddDays(3),
                 Window =
                 [
-                    new WindowSample(T0.AddDays(1), RunOutcome.Pass, 38.75, 1),
-                    new WindowSample(T0.AddDays(2), RunOutcome.Flaky, 40.1, 2, Signature),
+                    new WindowSample(T0.AddDays(1), RunOutcome.Pass, 39, 1),
+                    new WindowSample(T0.AddDays(2), RunOutcome.Flaky, 40, 2, Signature),
                     new WindowSample(T0.AddDays(3), RunOutcome.Fail, null, 1, Signature),
                     new WindowSample(T0.AddDays(4), RunOutcome.Pass, null, 1),
                 ],

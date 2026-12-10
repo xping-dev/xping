@@ -96,7 +96,7 @@ public sealed class RunProjectionTests
             Jobs.Execution(TestOutcome.Passed, 3, AttemptOrigin.FrameworkRetry, ms: 40.1)).Tests.Single();
 
         Assert.Equal(RunOutcome.Flaky, test.Outcome);
-        Assert.Equal(40.1, test.DurationMs);
+        Assert.Equal(40, test.DurationMs);
         Assert.Equal([AttemptOutcome.Fail, AttemptOutcome.Fail, AttemptOutcome.Pass], test.Attempts.Select(a => a.Outcome));
         Assert.Equal(HistoryModels.Signature, test.Attempts[0].Signature);
         Assert.Null(test.Attempts[2].Signature);
@@ -187,7 +187,7 @@ public sealed class RunProjectionTests
         RunTest rerun = Jobs.ProjectOne(Jobs.Execution(TestOutcome.Passed, 1, AttemptOrigin.XpingRerun)).Tests.Single();
 
         Assert.Empty(test.Attempts);
-        Assert.Equal(12.35, test.DurationMs);
+        Assert.Equal(12, test.DurationMs);
         Assert.Equal(TimeoutBudget.Declared(TimeSpan.FromSeconds(5)), test.TimeoutBudget);
         Assert.Single(rerun.Attempts);
     }
