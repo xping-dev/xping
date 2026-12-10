@@ -75,6 +75,19 @@ public sealed class CaptureReadingTests : IDisposable
     private static string[] Executions(ResultRead read) =>
         [.. read.Inputs.SelectMany(i => i.Session.Executions).Select(e => e.Identity.Key).Distinct().Order(StringComparer.Ordinal)];
 
+    private async Task<(DateTime First, DateTime Last)> StoreStartsAsync()
+    {
+        StoreSelection store = await new SessionStoreReader(SessionSamples.Importer).SelectAsync(StoreSessions, Context(null), Ct);
+        return (store.Sessions.Min(s => s.StartedAt!.Value), store.Sessions.Max(s => s.StartedAt!.Value));
+    }
+
+    private static void Spans(JsonObject summary, DateTime from, DateTime to)
+    {
+        summary.Remove("headCommit");
+        summary["startedAt"] = Utc(from);
+        summary["endedAt"] = Utc(to);
+    }
+
     private static string Utc(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     [Fact]
@@ -255,27 +268,17 @@ public sealed class CaptureReadingTests : IDisposable
     }
 
     [Fact]
-    public async Task AStoreReadInsteadOfTheGroupsIsReadWhole()
+    public async Task AStoreRunInsideAnyGroupsSpanIsNotNewer()
     {
-        // Two captures overlapped: the store's run is inside the older one's span, and after the
-        // newer one's end.
+        // Two captures overlapped: the older one wrapped the store's run, the newer one ended before it.
         StoreCases.Write("solution-run", StoreSessions);
-        StoreSelection store = await new SessionStoreReader(SessionSamples.Importer).SelectAsync(StoreSessions, Context(null), Ct);
-        DateTime floor = store.RunStart!.Value;
-        void Span(JsonObject summary, double from, double to)
-        {
-            summary.Remove("headCommit");
-            summary["startedAt"] = Utc(floor.AddMinutes(from));
-            summary["endedAt"] = Utc(floor.AddMinutes(to));
-        }
+        (DateTime first, _) = await StoreStartsAsync();
 
-        Place("complete", "older", summary: s => Span(s, -20, 20));
-        Place("complete", "newer", summary: s => Span(s, -15, -14));
+        Place("complete", "older", summary: s => Spans(s, first.AddMinutes(-20), first.AddMinutes(20)));
+        Place("complete", "newer", summary: s => Spans(s, first.AddMinutes(-15), first.AddMinutes(-14)));
 
-        ResultRead read = await ReadDefaultAsync(null);
-
-        Assert.Equal(["sessions"], Folders(read));
-        Assert.Equal(store.Sessions.Count, read.Inputs.Count);
+        // The newer group ran the older one's tests again, so only it is left of the two.
+        Assert.Equal(["newer"], Folders(await ReadDefaultAsync(null)));
     }
 
     [Fact]
@@ -355,23 +358,46 @@ public sealed class CaptureReadingTests : IDisposable
     public async Task LocallyTheNewerOfGroupAndStoreIsRead()
     {
         StoreCases.Write("solution-run", StoreSessions);
-        StoreSelection store = await new SessionStoreReader(SessionSamples.Importer).SelectAsync(StoreSessions, Context(null), Ct);
-        DateTime floor = store.RunStart!.Value;
-        void Ends(JsonObject summary, DateTime end)
-        {
-            summary.Remove("headCommit");
-            summary["startedAt"] = Utc(end.AddMinutes(-1));
-            summary["endedAt"] = Utc(end);
-        }
+        (_, DateTime last) = await StoreStartsAsync();
 
-        Place("complete", "a", summary: s => Ends(s, floor));
+        Place("complete", "a", summary: s => Spans(s, last.AddMinutes(1), last.AddMinutes(2)));
         Assert.Equal(["a"], Folders(await ReadDefaultAsync(null)));
 
-        Place("complete", "a", summary: s => Ends(s, floor.AddSeconds(-1)));
+        Place("complete", "a", summary: s => Spans(s, last.AddHours(-1), last.AddSeconds(-1)));
         Assert.Equal(["sessions"], Folders(await ReadDefaultAsync(null)));
 
         Directory.Delete(StoreSessions, recursive: true);
         Assert.Equal(["a"], Folders(await ReadDefaultAsync(null)));
+    }
+
+    [Fact]
+    public async Task ARunRightAfterACaptureIsNewerThanIt()
+    {
+        // The capture wrote the store's first session; the last started once it was over, close
+        // enough to chain with it.
+        StoreCases.Write("solution-run", StoreSessions);
+        (DateTime first, DateTime last) = await StoreStartsAsync();
+        Assert.True(first < last);
+
+        Place("complete", "a", summary: s => Spans(s, first, last.AddSeconds(-1)));
+        ResultRead read = await ReadDefaultAsync(null);
+
+        Assert.Equal(["sessions"], Folders(read));
+        Assert.Equal(last, Assert.Single(read.Inputs).Session.StartedAt);
+    }
+
+    [Fact]
+    public async Task OneNameInTwoProjectsIsTwoTests()
+    {
+        void Local(JsonObject s) => s.Remove("headCommit");
+        Place("rerunning", "1-cart", "2026-12-02T10:15:00Z", Local);
+        Place("rerunning", "2-price", "2026-12-02T10:16:00Z", Local, s => s["executions"]![0]!["identity"]!["assembly"] = "Price.Tests");
+        Place("rerunning", "3-leg", "2026-12-02T10:17:00Z", Local, s => s["environment"]!["key"] = "linux-x64/job:ci.yml:test/leg:b");
+        Assert.Equal(["1-cart", "2-price", "3-leg"], Folders(await ReadDefaultAsync(null)));
+
+        // Without an assembly, nothing says it is another test.
+        Place("rerunning", "4-bare", "2026-12-02T10:18:00Z", Local, s => s["executions"]![0]!["identity"]!.AsObject().Remove("assembly"));
+        Assert.Equal(["3-leg", "4-bare"], Folders(await ReadDefaultAsync(null)));
     }
 
     [Fact]

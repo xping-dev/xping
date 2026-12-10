@@ -198,18 +198,16 @@ public sealed class ResultReader
         foreach (string store in listing.Stores)
         {
             StoreSelection selection = await _stores.SelectAsync(store, context, ct).ConfigureAwait(false);
-
-            // Where only one of the two is read, nothing can be read twice.
-            stores.Add((store, listing.NewerOfGroupsAndStore ? selection : WithoutCaptured(store, selection, listing.Groups)));
+            stores.Add((store, WithoutCaptured(store, selection, listing)));
         }
 
         IReadOnlyList<CaptureSelection> groups = listing.Groups;
         if (listing.NewerOfGroupsAndStore)
         {
-            // Spec 080 §6.3, one and never both: the groups when the newest ended at or after the
-            // store's latest run started, so it wrapped that run or came later.
+            // Spec 080 §6.3, one and never both: the store when it holds a run that started after the
+            // newest group ended, else the groups.
             DateTime? ended = CaptureGroups.Newest(groups.SelectMany(g => g.Groups))?.Summary.EndedAt;
-            if (stores.Exists(s => s.Selection.RunStart > ended))
+            if (stores.Exists(s => s.Selection.Sessions.Any(session => StartOf(session) > ended)))
                 groups = [];
             else
                 stores = [];
@@ -249,26 +247,29 @@ public sealed class ResultReader
         return new ResultRead(inputs, files, diagnostics);
     }
 
-    // Spec 080 §6.3: with `.xping` named, a store session that started while a selected group was
-    // captured is the first run's again (same id), or one a re-run wrote, which would read as a
-    // second run of the job.
-    private static StoreSelection WithoutCaptured(string store, StoreSelection selection, IReadOnlyList<CaptureSelection> groups)
+    private static DateTime? StartOf(TestSession session) => session.StartedAt ?? session.EndedAt;
+
+    // Spec 080 §6.3: a store session that started while a selected group was captured is the first
+    // run's again (same id), or one a re-run wrote, which would read as a second run of the job. With
+    // `.xping` named, only its own groups count; locally, the groups the store is weighed against.
+    private static StoreSelection WithoutCaptured(string store, StoreSelection selection, ResultListing listing)
     {
         string? home = Path.GetDirectoryName(store);
         CaptureSummaryHead[] captured =
         [
-            .. groups
+            .. listing.Groups
                 .SelectMany(g => g.Groups)
-                .Where(g => Path.GetDirectoryName(g.Directory) is { } folder
-                    && CaptureGroups.IsCaptureFolder(new DirectoryInfo(folder))
-                    && string.Equals(Path.GetDirectoryName(folder), home, StringComparison.Ordinal))
+                .Where(g => listing.NewerOfGroupsAndStore
+                    || (Path.GetDirectoryName(g.Directory) is { } folder
+                        && CaptureGroups.IsCaptureFolder(new DirectoryInfo(folder))
+                        && string.Equals(Path.GetDirectoryName(folder), home, StringComparison.Ordinal)))
                 .Select(g => g.Summary),
         ];
         if (captured.Length == 0)
             return selection;
 
         bool Captured(TestSession session) =>
-            (session.StartedAt ?? session.EndedAt) is { } start && captured.Any(g => start >= g.StartedAt && start <= g.EndedAt);
+            StartOf(session) is { } start && captured.Any(g => start >= g.StartedAt && start <= g.EndedAt);
 
         int[] kept = [.. Enumerable.Range(0, selection.Sessions.Count).Where(i => !Captured(selection.Sessions[i]))];
         HashSet<string> dropped = new(selection.Files.Except(kept.Select(i => selection.Files[i])), StringComparer.Ordinal);

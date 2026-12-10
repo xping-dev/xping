@@ -84,7 +84,6 @@ public sealed class SessionStoreReader
         }
 
         IReadOnlyList<Candidate> selected;
-        DateTime? floor = null;
         if (context.Run is { } run)
         {
             List<Candidate> read = [];
@@ -98,10 +97,10 @@ public sealed class SessionStoreReader
         }
         else
         {
-            (selected, floor) = await SelectLatestRunAsync(walk, ReadAsync).ConfigureAwait(false);
+            selected = await SelectLatestRunAsync(walk, ReadAsync).ConfigureAwait(false);
         }
 
-        return Stamp(selected, floor, context, diagnostics);
+        return Stamp(selected, context, diagnostics);
     }
 
     // Lists the session files in walk order: newest name time first, ties by name. A name without a
@@ -170,7 +169,7 @@ public sealed class SessionStoreReader
         else if (runless.Count > 0)
         {
             Dictionary<StoredFile, Candidate> byFile = runless.ToDictionary(c => c.File);
-            (selected, _) = await SelectLatestRunAsync(
+            selected = await SelectLatestRunAsync(
                 [.. runless.Select(c => c.File)],
                 file => Task.FromResult<Candidate?>(byFile[file])).ConfigureAwait(false);
         }
@@ -227,8 +226,8 @@ public sealed class SessionStoreReader
         return selected;
     }
 
-    // §7.2: the newest run by time, newest session per project; and the run's start.
-    private static async Task<(IReadOnlyList<Candidate> Selected, DateTime? Floor)> SelectLatestRunAsync(
+    // §7.2: the newest run by time, newest session per project.
+    private static async Task<IReadOnlyList<Candidate>> SelectLatestRunAsync(
         IReadOnlyList<StoredFile> walk, Func<StoredFile, Task<Candidate?>> read)
     {
         int next = 0;
@@ -237,7 +236,7 @@ public sealed class SessionStoreReader
             anchor = await read(walk[next++]).ConfigureAwait(false);
 
         if (anchor is null)
-            return ([], null);
+            return [];
 
         DateTime floor = anchor.Start;
         List<Candidate> run = [anchor];
@@ -273,7 +272,7 @@ public sealed class SessionStoreReader
                 selected.Add(candidate.With(kept));
         }
 
-        return ([.. selected.OrderByDescending(c => c.File.NameTime).ThenBy(c => c.File.Name, StringComparer.Ordinal)], floor);
+        return [.. selected.OrderByDescending(c => c.File.NameTime).ThenBy(c => c.File.Name, StringComparer.Ordinal)];
     }
 
     // Moves every waiting session whose end reaches the floor into the run, lowering the floor as
@@ -301,8 +300,7 @@ public sealed class SessionStoreReader
         return floor;
     }
 
-    private static StoreSelection Stamp(
-        IReadOnlyList<Candidate> selected, DateTime? floor, ImportContext context, List<Diagnostic> diagnostics)
+    private static StoreSelection Stamp(IReadOnlyList<Candidate> selected, ImportContext context, List<Diagnostic> diagnostics)
     {
         List<TestSession> sessions = [];
         List<string> files = [];
@@ -320,7 +318,7 @@ public sealed class SessionStoreReader
         // Unreadable files first, then each selected file's own, then the store's verdict.
         int verdicts = diagnostics.Count(d => d.Code is DiagnosticCodes.StoredSessionsNotSelected or DiagnosticCodes.StoredSessionsSelectedByTime);
         diagnostics.InsertRange(diagnostics.Count - verdicts, perFile);
-        return new StoreSelection(sessions, files, diagnostics) { RunStart = floor };
+        return new StoreSelection(sessions, files, diagnostics);
     }
 
     private static (string Assembly, string? Target) Project(TestExecution execution) =>
@@ -359,11 +357,4 @@ public sealed class SessionStoreReader
 public sealed record StoreSelection(
     IReadOnlyList<TestSession> Sessions,
     IReadOnlyList<string> Files,
-    IReadOnlyList<Diagnostic> Diagnostics)
-{
-    /// <summary>
-    /// Gets when the latest run started (§7.2's floor); null in CI mode and when there is no run.
-    /// Spec 080 §6.3 compares it with the capture groups.
-    /// </summary>
-    public DateTime? RunStart { get; init; }
-}
+    IReadOnlyList<Diagnostic> Diagnostics);

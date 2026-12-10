@@ -97,33 +97,48 @@ internal static class CaptureReader
     }
 
     // §6.2, local: a test a newer group ran first gives way in every older group, its re-runs with
-    // it. By key, not assembly: JUnit outside .NET has none.
+    // it. Two assemblies or environments that are both known and differ are two tests; JUnit outside
+    // .NET has no assembly, so an absent one matches any.
     private static List<GroupSession> DropOlderRuns(List<GroupSession> sessions)
     {
-        HashSet<(string Key, string? Target)> newer = [];
-        HashSet<string> gone = new(StringComparer.Ordinal);
+        Dictionary<(string Key, string? Target), HashSet<(string? Assembly, string? Environment)>> newer = [];
+        bool Replaced(TestExecution execution, string? environment) =>
+            newer.TryGetValue((execution.Identity.Key, execution.Target), out var places)
+            && places.Any(p => MaySame(p.Assembly, execution.Identity.Assembly, StringComparison.OrdinalIgnoreCase)
+                && MaySame(p.Environment, environment, StringComparison.Ordinal));
+
         Dictionary<string, TestExecution[]> executions = new(StringComparer.Ordinal);
         foreach (IGrouping<CaptureGroup, GroupSession> group in sessions
             .GroupBy(s => s.Group)
             .OrderByDescending(g => g.Key.Summary.StartedAt)
             .ThenByDescending(g => g.Key.Directory, StringComparer.Ordinal))
         {
-            List<(string, string?)> own = [];
+            foreach (GroupSession item in group)
+                executions[item.File] = [.. item.Session.Executions.Where(e => !Replaced(e, item.Session.Environment?.Key))];
+
+            // After the whole group: its own sessions never replace each other.
             foreach (GroupSession item in group)
             {
-                executions[item.File] = [.. item.Session.Executions.Where(e => !newer.Contains((e.Identity.Key, e.Target)))];
-                if (executions[item.File].Length == 0 && item.Session.Executions.Count > 0)
-                    gone.Add(item.File);
-                own.AddRange(item.Session.Executions
-                    .Where(e => e.Attempt.Origin != AttemptOrigin.XpingRerun)
-                    .Select(e => (e.Identity.Key, e.Target)));
+                foreach (TestExecution execution in item.Session.Executions.Where(e => e.Attempt.Origin != AttemptOrigin.XpingRerun))
+                {
+                    if (!newer.TryGetValue((execution.Identity.Key, execution.Target), out var places))
+                        newer[(execution.Identity.Key, execution.Target)] = places = [];
+                    places.Add((execution.Identity.Assembly, item.Session.Environment?.Key));
+                }
             }
-
-            newer.UnionWith(own);
         }
 
-        return [.. sessions.Where(s => !gone.Contains(s.File)).Select(s => s.With(executions[s.File]))];
+        // An empty session stays: it can be the partial one (Spec 023 §5.7).
+        return
+        [
+            .. sessions
+                .Where(s => executions[s.File].Length > 0 || s.Session.Executions.Count == 0)
+                .Select(s => s.With(executions[s.File])),
+        ];
     }
+
+    private static bool MaySame(string? a, string? b, StringComparison comparison) =>
+        a is null || b is null || string.Equals(a, b, comparison);
 
     private sealed record GroupSession(
         CaptureGroup Group, string File, TestSession Session, IReadOnlyList<Diagnostic> Diagnostics)
