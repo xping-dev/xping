@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "failureAllowed",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 7,
+    "message": "Test step `dotnet test` may now fail without failing the build: `allow_failure: true`."
+  }
+]

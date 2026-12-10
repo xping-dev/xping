@@ -1,0 +1,11 @@
+jobs:
+  - steps:
+      - displayName: Test
+        script: |
+
+          npm ci
+
+          npm test
+    job: Test
+pr:
+  - main

@@ -115,7 +115,7 @@ A side is unreadable when its text is omitted (`Binary`, `TooLarge`, Spec 011 §
 
 ### 5.3 Test commands
 
-A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion.
+A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion. A `${{ … }}` expression groups like quotes, so `${{ a || b }}` is one word and splits nothing.
 
 A segment is a **test command** when, after leading `NAME=value` words and the prefixes `time`, `sudo`, `env`, `exec`, `npx`, its words start with a row below. A program word matches by its last path segment (`./tools/dotnet`, `C:/x/vstest.console.exe`).
 
@@ -166,7 +166,7 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 |---|---|
 | `orTrue` | A `\|\|` anywhere after the test segment in the same `&&`/`\|\|` list on its logical line, followed by a segment that is `true`, `:`, `exit 0`, `return 0`, or starts with `echo` (`dotnet test && echo ok \|\| true` counts). |
 | `thenSucceed` | The test segment followed by `;` and `true` or `exit 0` on the same logical line, when errexit is off (below). |
-| `errexitOff` | `set +e` or `set +o errexit` on a logical line before the test line, in the same step, unless a later logical line exits with a saved status (`exit $code`, `exit "$rc"`, `exit $?`): capturing and re-raising the test's code keeps the gate. |
+| `errexitOff` | `set +e` or `set +o errexit` on a logical line before the test line, in the same step, unless `set -e` (or `set -o errexit`) turns it back on before the test line, or a later logical line exits with a saved status (`exit $code`, `exit "$rc"`, `exit $?`): capturing and re-raising the test's code keeps the gate. |
 | `exitZero` | `exit 0` or `$LASTEXITCODE = 0` on a logical line after the test line, in the same step, when errexit is off (below). |
 **Errexit is off** in a step when its shell doesn't stop at a failing command: Azure `bash` and `script`, PowerShell steps (`pwsh`, `powershell`, GitHub `shell: pwsh`; a native command's failure doesn't stop them), or any shell step after `set +e`. It is on for GitHub `bash`, `sh` and the default `bash -e {0}`, and for GitLab, whose script lines stop at the first failure. A GitHub step whose shell is unknown (an expression `runs-on`) gets none of `thenSucceed`, `exitZero` and `piped`.
 
@@ -196,7 +196,7 @@ A workflow that stops running on pull requests removes every gate step from them
 - GitHub workflow: base `on` names `pull_request`, `pull_request_target` or `merge_group` (as a scalar, a sequence item or a mapping key) and head's doesn't;
 - Azure Pipelines: head `pr` is `none` or literal false and base's isn't.
 
-Anchor: head's `on` or `pr` key (base's when head lacks the key). Narrower event filters (`paths-ignore`, `branches`) and GitLab `workflow: rules` aren't read (§15).
+Anchor: head's `on` or `pr` key (base's when head lacks the key). The event is the GitHub event's name, or `pr` for Azure. Narrower event filters (`paths-ignore`, `branches`) and GitLab `workflow: rules` aren't read (§15).
 
 ## 6. Test config
 
@@ -306,7 +306,7 @@ Every item has `side` (`head`/`base`), `line` (absent without one) and `text` (t
 
 ### 9.3 Messages
 
-One message per finding (Spec 004 §4.3), from the **first** item, then ` (and N more)` when it has others. `FindingText.Sentence` cuts it. Commands, values, paths, globs and reasons go through `FindingText.Quote` (untrusted); rule IDs and levels are the rule's own text.
+One message per finding (Spec 004 §4.3), from the **first** item, then ` (and N more)` when it has others. `FindingText.Sentence` cuts it. Commands, values, paths, globs and reasons go through `FindingText.Quote` (untrusted); rule IDs and levels are the rule's own text. The command shown is **base's**, the one that gated: the step's, or for a kind compared per test command (§5.5) the paired test command's. An Azure `VSTest` task shows as `VSTest`.
 
 | Kind | Message |
 |---|---|

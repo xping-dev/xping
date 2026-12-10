@@ -1,0 +1,4 @@
+lint:
+  script: ruff check
+test:
+  script: pytest

@@ -1,0 +1,6 @@
+trigger: [main]
+
+steps:
+  - script: dotnet test
+    displayName: Test
+    continueOnError: true

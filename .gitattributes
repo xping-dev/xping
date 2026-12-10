@@ -33,6 +33,9 @@ samples/fingerprint-add/encodings/** binary
 samples/history/** text eol=lf
 samples/compact/** text eol=lf
 
+# Pipeline fixtures pin lines into their sources.
+samples/pipelines/** text eol=lf
+
 # Check result goldens are compared byte for byte with the writer's LF output.
 samples/check-results/** text eol=lf
 

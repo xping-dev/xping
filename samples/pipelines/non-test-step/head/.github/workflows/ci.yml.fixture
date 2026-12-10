@@ -1,0 +1,10 @@
+on: pull_request
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet format --verify-no-changes
+        continue-on-error: true
+      - run: dotnet test
+      - run: ./deploy.sh || true
+        continue-on-error: true

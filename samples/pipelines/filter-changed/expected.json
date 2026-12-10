@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testFilterChanged",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Test filter on `dotnet test --filter Category=Fast` changed from `Category=Fast` to `Category=Smoke`."
+  },
+  {
+    "kind": "testFilterChanged",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Test filter on `mvn test -Dtest=CartTest` changed from `CartTest` to `FeeTest`."
+  },
+  {
+    "kind": "testFilterChanged",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Test filter on `go test ./... -skip TestSlow` changed from `TestSlow` to `Test`."
+  }
+]

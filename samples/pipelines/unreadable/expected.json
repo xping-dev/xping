@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "pipelineUnreadable",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Pipeline file no longer reads as YAML, so its test steps can't be checked."
+  },
+  {
+    "kind": "pipelineUnreadable",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Pipeline file no longer reads as YAML, so its test steps can't be checked."
+  },
+  {
+    "kind": "pipelineUnreadable",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Pipeline file no longer reads as YAML, so its test steps can't be checked."
+  }
+]

@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testStepRemoved",
+    "path": ".github/workflows/ci.yml",
+    "side": "base",
+    "line": 7,
+    "message": "Test step `dotnet test` removed."
+  },
+  {
+    "kind": "testStepRemoved",
+    "path": ".gitlab-ci.yml",
+    "side": "base",
+    "line": 4,
+    "message": "Test step `pytest` removed."
+  },
+  {
+    "kind": "testStepRemoved",
+    "path": "azure-pipelines.yml",
+    "side": "base",
+    "line": 6,
+    "message": "Test step `npm test` removed."
+  }
+]
