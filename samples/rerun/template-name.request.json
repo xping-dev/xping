@@ -1,0 +1,16 @@
+{
+  "command": [
+    "npm",
+    "test"
+  ],
+  "template": "npm test -- -t {name}",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:cart adds one item",
+      "fullyQualifiedName": "cart adds one item",
+      "displayName": "adds one item",
+      "sourceFile": "web/src/cart.test.ts"
+    }
+  ]
+}

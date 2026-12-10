@@ -1,0 +1,16 @@
+{
+  "command": [
+    "npm",
+    "test"
+  ],
+  "template": "node jest.js {file} -t \"^{name:regex}$\"",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:cart totals (a|b)",
+      "fullyQualifiedName": "cart totals (a|b)",
+      "displayName": "totals (a|b) at 1.5",
+      "sourceFile": "web/src/cart.test.ts"
+    }
+  ]
+}

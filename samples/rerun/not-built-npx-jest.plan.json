@@ -1,0 +1,10 @@
+{
+  "runner": "jest",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "notBuilt",
+    "program": "npx jest",
+    "templateErrors": []
+  }
+}

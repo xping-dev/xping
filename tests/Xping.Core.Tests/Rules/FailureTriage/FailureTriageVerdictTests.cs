@@ -29,7 +29,7 @@ public sealed class FailureTriageVerdictTests
     [Fact]
     public void Row5APassAloneIsOrderDependent()
     {
-        Finding finding = One(Initial(Fail()), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
+        Finding finding = One(Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
 
         Assert.Equal("orderDependent/passedAlone/capture", Verdict(finding));
         Assert.Equal("Verdict: order-dependent, from `xping capture`.", Item(finding, "triageVerdict").Text);
@@ -87,7 +87,7 @@ public sealed class FailureTriageVerdictTests
     {
         TestSession[] sessions = source switch
         {
-            "capture" => [Initial(Fail()), Rerun(5, Fail(AttemptOrigin.XpingRerun, 2))],
+            "capture" => [Initial(Fail()), CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2))],
             "ciRerun" => [Job(Trx, 1, 0, Fail()), Job(Trx, 2, 10, Fail())],
             "jobRerun" => [Job(Trx, 1, 0, Fail()), Job(Trx, 1, 5, Fail())],
             "frameworkRetry" => [Job(Trx, 1, 0, Fail(), Fail(AttemptOrigin.FrameworkRetry, 2))],
@@ -110,7 +110,7 @@ public sealed class FailureTriageVerdictTests
     {
         TestSession[] sessions = source switch
         {
-            "capture" => [Initial(Fail()), Rerun(5, Fail(AttemptOrigin.XpingRerun, 2)), Rerun(6, Pass(AttemptOrigin.XpingRerun, 3))],
+            "capture" => [Initial(Fail()), CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2)), CaptureRerun(6, Pass(AttemptOrigin.XpingRerun, 3))],
             "ciRerun" => [Job(Trx, 1, 0, Pass()), Job(Trx, 2, 10, Fail())],
             "jobRerun" => [Job(Trx, 1, 0, Pass()), Job(Trx, 1, 5, Fail())],
             "frameworkRetry" => [Job(Trx, 1, 0, Fail(), Pass(AttemptOrigin.FrameworkRetry, 2)), Job(Trx, 1, 5, Fail())],

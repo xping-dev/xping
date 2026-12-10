@@ -1,0 +1,19 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.PriceTests.Rounds#2",
+      "fullyQualifiedName": "Acme.Shop.Tests.PriceTests.Rounds",
+      "displayName": "Acme.Shop.Tests.PriceTests.Rounds(qty: 2)"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.PriceTests.Rounds#1",
+      "fullyQualifiedName": "Acme.Shop.Tests.PriceTests.Rounds",
+      "displayName": "Acme.Shop.Tests.PriceTests.Rounds(qty: 1)"
+    }
+  ]
+}

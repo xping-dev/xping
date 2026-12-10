@@ -1119,7 +1119,7 @@ Turn a list of failed tests into the command that re-runs only those tests, for 
 - In: a template from `.xping.yml` for any other runner, e.g. `capture.rerunCommand: "npm test -- -t {name}"`; its placeholders and validation.
 - In: pytest, Maven, Gradle, jest and vitest are detected, and the planned filter per runner is recorded; their builders come with their language's run-name rule (Specs 072–074).
 - Out: running processes (Spec 080).
-- Detailed spec: [`core/081-rerun-commands.md`](core/081-rerun-commands.md). A pure `RerunPlanner.Plan` in `Xping.Core/Rerun`. Over-selecting is allowed, under-selecting is visible: capture keeps only selected keys, and a selected test that didn't run shows. Re-run exit codes mean nothing; evidence comes from result files only. VSTest: one `FullyQualifiedName` filter per method (equals, or contains `M(` / `M<` for NUnit cases and generic methods), the team's filter, results directory and file loggers replaced, a TRX logger added, RunSettings after `--` kept. MTP: two invocations per batch, `--filter` (MSTest, NUnit) and `--filter-method` (xUnit v3); each project rejects the other's option, so no framework detection. Custom display names and indistinct tests are skipped. A template wins over a built-in builder, runs once per test, has no shell (operators and `$VAR` are rejected), and without `{results}` is read in place. Template errors are checked by `capture` and warned (XPD048), never a config error, so `capture`'s exit code stays the test command's. New codes XPD048 `RerunUnavailable`, XPD049 `RerunTestsSkipped`.
+- Detailed spec: [`core/081-rerun-commands.md`](core/081-rerun-commands.md). A pure `RerunPlanner.Plan` in `Xping.Core/Rerun`. Over-selecting is allowed, under-selecting is visible: capture keeps only selected keys, and a selected test that didn't run shows. Re-run exit codes mean nothing; evidence comes from result files only. VSTest: one `FullyQualifiedName` filter per method (equals, which also selects every parameterized case), the team's filter, results directory and file loggers replaced, a TRX logger added, RunSettings after `--` kept. MTP: two invocations per batch, `--filter` (MSTest, NUnit) and `--filter-method` (xUnit v3); each project accepts at least one, so no framework detection. Custom display names and indistinct tests are skipped. A template wins over a built-in builder, runs once per test, has no shell (operators and `$VAR` are rejected), and without `{results}` is read in place. Template errors are checked by `capture` and warned (XPD048), never a config error, so `capture`'s exit code stays the test command's. New codes XPD048 `RerunUnavailable`, XPD049 `RerunTestsSkipped`.
 
 ### Dependencies
 001, 002, 005, 020, 021.
@@ -1137,7 +1137,7 @@ M
 - An end-to-end test re-runs one failing test in a sample xUnit project.
 
 ### Risks
-- VSTest and MTP filter syntax differ, and MTP filters differ per test framework. Handled by two invocations; to confirm on real runs.
+- VSTest and MTP filter syntax differ, and MTP filters differ per test framework. Handled by two invocations; confirmed on real runs (`samples/rerun/README.md`).
 - Runner versions change their flags. A wrong flag shows as "not re-run", never as wrong evidence.
 
 ### Why separate

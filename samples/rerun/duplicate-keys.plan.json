@@ -1,0 +1,24 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "run",
+        "net8",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "test",
+      "keys": [
+        "fp:cart-adds"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": [
+    {
+      "key": "fp:cart-copies",
+      "reason": "indistinct"
+    }
+  ]
+}

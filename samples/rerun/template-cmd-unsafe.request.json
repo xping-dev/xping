@@ -1,0 +1,25 @@
+{
+  "command": [
+    "npm",
+    "test"
+  ],
+  "template": "npx jest -t {name} {results}",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:cart x & calc",
+      "fullyQualifiedName": "cart x & calc",
+      "displayName": "x & calc"
+    },
+    {
+      "key": "fqn:cart y",
+      "fullyQualifiedName": "cart y",
+      "displayName": "line\nbreak"
+    },
+    {
+      "key": "fqn:cart z",
+      "fullyQualifiedName": "cart z",
+      "displayName": "plain name"
+    }
+  ]
+}

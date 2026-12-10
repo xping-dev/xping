@@ -113,7 +113,7 @@ internal static class Xp005
     public static TestSession Initial(params TestExecution[] executions) => Job(Capture, 1, 0, executions);
 
     /// <summary>A <c>capture</c> re-run session of run attempt 1.</summary>
-    public static TestSession Rerun(int minute, params TestExecution[] executions) => Job(Capture, 1, minute, executions);
+    public static TestSession CaptureRerun(int minute, params TestExecution[] executions) => Job(Capture, 1, minute, executions);
 
     public static RuleInputs Inputs(
         IEnumerable<TestSession> sessions,

@@ -49,7 +49,7 @@ public sealed class FailureTriageHistoryTests
     [Fact]
     public void Row4APassAloneOnAFlakyTestIsARerun()
     {
-        Finding finding = With(FlakyHistory(), Initial(Fail()), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
+        Finding finding = With(FlakyHistory(), Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
 
         Assert.Equal("rerun/passedAloneFlakyOnMain/capture", Verdict(finding));
         Assert.Equal("Passed when re-run alone and flaky on `main` (6.1 %): re-run.", finding.Message);
@@ -136,8 +136,8 @@ public sealed class FailureTriageHistoryTests
     public void ThisCommitBeatsHistory()
     {
         Assert.Equal("rerun/passedOnRerun/frameworkRetry", Verdict(With(BrokenHistory(), Initial(Fail(), Pass(AttemptOrigin.FrameworkRetry, 2)), Job(Capture, 1, 5, Fail()))));
-        Assert.Equal("orderDependent/passedAlone/capture", Verdict(With(CleanHistory(), Initial(Fail()), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2)))));
-        Assert.Equal("investigate/failedEveryRerun/capture", Verdict(With(FlakyHistory(), Initial(Fail()), Rerun(5, Fail(AttemptOrigin.XpingRerun, 2)))));
+        Assert.Equal("orderDependent/passedAlone/capture", Verdict(With(CleanHistory(), Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2)))));
+        Assert.Equal("investigate/failedEveryRerun/capture", Verdict(With(FlakyHistory(), Initial(Fail()), CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2)))));
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class FailureTriageHistoryTests
     [Fact]
     public void HistoryIsCitedEvenWhenThisCommitDecides()
     {
-        Finding finding = With(FlakyHistory(), Initial(Fail()), Rerun(5, Fail(AttemptOrigin.XpingRerun, 2)));
+        Finding finding = With(FlakyHistory(), Initial(Fail()), CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2)));
 
         Assert.Equal("investigate/failedEveryRerun/capture", Verdict(finding));
         Assert.Single(Items(finding, "failureHistory"));

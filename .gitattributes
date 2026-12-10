@@ -54,6 +54,9 @@ samples/results/junit/** -text
 samples/results/trx/** -text
 samples/triage/** -text
 
+# Re-run goldens are compared as text (Spec 081).
+samples/rerun/** text eol=lf
+
 # Generated reference pages and their inputs are compared byte for byte with the generator's LF
 # output (Spec 046 §7.2), and SARIF ships the guides as help.markdown.
 docs/reference/rules/** text eol=lf

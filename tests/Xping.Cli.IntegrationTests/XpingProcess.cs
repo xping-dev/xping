@@ -24,6 +24,11 @@ internal static class XpingProcess
             throw new InvalidOperationException($"git {string.Join(' ', args)} failed: {error}");
     }
 
+    /// <summary>Runs any command line, without the CI variables.</summary>
+    public static Task<(int ExitCode, string Output, string Error)> CommandAsync(
+        string workingDirectory, IReadOnlyDictionary<string, string> environment, IReadOnlyList<string> argv) =>
+        StartAsync(argv[0], workingDirectory, [.. argv.Skip(1)], environment);
+
     private static async Task<(int ExitCode, string Output, string Error)> StartAsync(
         string fileName, string workingDirectory, IReadOnlyList<string> args, IReadOnlyDictionary<string, string>? environment)
     {
