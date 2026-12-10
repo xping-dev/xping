@@ -139,20 +139,23 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
             if (failure is not null && failure.Status is not (404 or 422))
                 return new ApiLookup<PullRequestRef>(null, ApiLookupStatus.Failed, [Gap(field, failure, PullRequestsRead + " and contents: read")]);
 
+            bool complete = true;
             if (found is not { Count: > 0 })
             {
-                (found, failure) = await OpenPullsAsync(pull => Match(pull, headSha, headRepository, run), ct).ConfigureAwait(false);
+                (found, complete, failure) = await OpenPullsAsync(pull => Match(pull, headSha, headRepository, run), ct).ConfigureAwait(false);
                 if (failure is not null)
                     return new ApiLookup<PullRequestRef>(null, ApiLookupStatus.Failed, [Gap(field, failure, PullRequestsRead)]);
             }
 
-            // The list is sorted by update time, so a pull request can move between two pages and be read twice.
+            // One match in a cut-off list is taken (§6.2): a second one is only another pull request from
+            // the same commit. The list is sorted by update time, so a pull request can move between two pages and be read twice.
             PullRequestRef[] matches = [.. found!.DistinctBy(pull => pull.Number)];
             if (matches.Length == 1)
                 _pullRequest = matches[0].Number;
             return matches.Length switch
             {
                 1 => new ApiLookup<PullRequestRef>(matches[0], ApiLookupStatus.Found, []),
+                0 when !complete => NotFound("no pull request with this head in the 300 most recently updated open ones"),
                 0 => NotFound("no open pull request has this head"),
                 _ => NotFound("several pull requests have this head"),
             };
@@ -202,7 +205,7 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
         };
     }
 
-    private async Task<(List<PullRequestRef>? Found, Failure? Failure)> OpenPullsAsync(Func<JsonElement, PullRequestRef?> match, CancellationToken ct)
+    private async Task<(List<PullRequestRef>? Found, bool Complete, Failure? Failure)> OpenPullsAsync(Func<JsonElement, PullRequestRef?> match, CancellationToken ct)
     {
         List<PullRequestRef> found = [];
         for (int page = 1; page <= MaxPullPages; page++)
@@ -212,14 +215,14 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
                 json => Pulls(json, match),
                 ct).ConfigureAwait(false);
             if (failure is not null)
-                return (null, failure);
+                return (null, false, failure);
 
             found.AddRange(pulls!.Matches);
             if (pulls.Count < PageSize)
-                break;
+                return (found, true, null);
         }
 
-        return (found, null);
+        return (found, false, null);
     }
 
     // ---- The responses ----

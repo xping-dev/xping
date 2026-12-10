@@ -153,6 +153,8 @@ Exactly one match → `PullRequestRef(Number, BaseBranch: base.ref, HeadBranch: 
 |---|---|---|
 | One match | the PR | — |
 | None (the PR was closed, or got a new push after this run: its head moved on) | `null` | "no open pull request has this head" |
+| None in call 2's 3 pages, all full (more than 300 open PRs may exist) | `null` | "no pull request with this head in the 300 most recently updated open ones" |
+| One match, with call 2's 3 pages all full | the PR: an exception to "unsure returns nothing". A second one could only be another PR from the same commit, and without it a repo with that many open PRs would never get a fork comment | — |
 | Several (two open PRs from one fork commit) | `null` | "several pull requests have this head" |
 | Call 2 fails, or call 1 fails with anything but 404 or 422 | `null` | the status; for 401/403 "`pull-requests: read`", and on call 1 also "`contents: read`" |
 
@@ -233,7 +235,7 @@ public sealed record RunTimes(DateTimeOffset? RunStartedAt, DateTimeOffset? JobS
 
 - Run times: `TheRunStartIsThisAttempts` / `TheJobIsTheRunningOneOnThisRunner` / `JobsArePagedUntilTheJobIsFound` / `PagingStopsAtTenPages` / `NoRunningJobOnThisRunnerLeavesTheJobStartNull` / `TwoRunningJobsOnOneRunnerAreAmbiguous` (also across pages) / `AForbiddenJobsCallNamesActionsRead` / `AFailedJobsCallKeepsTheRunStart` / `AFailedRunCallStillReadsTheJobStart` / `AnUnparseableTimestampReadsAsNull`
 - Default branch and text: `TheDefaultBranchComesFromTheRepository` / `ARefsHeadsDefaultBranchIsStripped` / `PullRequestTextComesFromThePull`
-- PR of run: `AForkWorkflowRunFindsItsPullRequest` / `TheOpenListIsTriedWhenTheCommitEndpointFindsNothing` / `TheOpenListIsTriedWhenTheCommitIsUnknown` (422 and 404) / `AForbiddenCommitCallFailsTheLookup` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}`, digits and hex)
+- PR of run: `AForkWorkflowRunFindsItsPullRequest` / `TheOpenListIsTriedWhenTheCommitEndpointFindsNothing` / `TheOpenListIsTriedWhenTheCommitIsUnknown` (422 and 404) / `AForbiddenCommitCallFailsTheLookup` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `TheOpenListStopsAtThreePages` / `OneMatchInACutOffListIsTaken` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}`, digits and hex)
 - Requests: `EveryRequestCarriesTheGitHubHeaders` (incl. `User-Agent`) / `OnlyTheApiUrlIsCalled` (GHES `https://ghes.example/api/v3` keeps `/api/v3`) / `ARedirectIsAFailure` / `OneRetryOn5xxAndRateLimits` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `LookupsStopAtTheDeadline` (a handler that never answers: after 30 s on the fake clock each requested field has a "lookup time limit" gap; a later lookup makes no call) / `TheCallersCancellationPropagates` / `TheTokenIsNeverInADiagnostic`
 
 `Xping.Providers.GitHub.Tests/Context`: §3.3.

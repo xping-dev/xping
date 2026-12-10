@@ -401,7 +401,19 @@ public sealed partial class GitHubProviderApiTests : IDisposable
         ApiLookup<PullRequestRef> lookup = await Api(ForkRelay).GetPullRequestOfRunAsync(Ct);
 
         Assert.Equal(ApiLookupStatus.NotFound, lookup.Status);
+        Assert.Equal(
+            "no pull request with this head in the 300 most recently updated open ones", Assert.Single(lookup.Gaps).Reason);
         Assert.Equal(4, _api.Requests.Count);
+    }
+
+    [Fact]
+    public async Task OneMatchInACutOffListIsTaken()
+    {
+        JsonArray pulls = [ForkPull(RecordedApi.Body("pulls-open").AsArray()).DeepClone(), .. Enumerable.Range(0, 99).Select(_ => new JsonObject())];
+        string full = "[" + string.Join(',', Enumerable.Repeat("{}", 100)) + "]";
+        _api.Serve("commit-pulls-fork").On(OpenPulls + "1", 200, full).On(OpenPulls + "2", 200, pulls.ToJsonString()).On(OpenPulls + "3", 200, full);
+
+        Assert.Equal(3, (await Api(ForkRelay).GetPullRequestOfRunAsync(Ct)).Value!.Number);
     }
 
     [Fact]
