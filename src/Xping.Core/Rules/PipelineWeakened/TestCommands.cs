@@ -250,6 +250,13 @@ internal static partial class TestCommands
                 {
                     quote = '\0';
                 }
+                else if (quote == '"' && c == '\\' && at + 1 < text.Length && text[at + 1] == '\\')
+                {
+                    // An escaped backslash, as outside quotes: the quote after it still closes
+                    // (`"C:\\out\\"`). Both stay, as a Windows path has them.
+                    word.Append(@"\\");
+                    at++;
+                }
                 else if (quote == '"' && c == '\\' && at + 1 < text.Length && text[at + 1] == '"')
                 {
                     word.Append('"');

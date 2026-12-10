@@ -71,6 +71,15 @@ public sealed class TestCommandsTests
     public void AQuoteAfterAnEscapedBackslashStillGroups() =>
         Assert.Equal([@"C:\\a || b", "-c"], Assert.Single(Read("dotnet test C:\\\\\"a || b\" -c")).Arguments);
 
+    [Fact]
+    public void AQuoteAfterAnEscapedBackslashInsideQuotesCloses()
+    {
+        TestCommand command = Assert.Single(Read("dotnet test -o \"C:\\\\out\\\\\" || true"));
+
+        Assert.Equal("dotnet test -o \"C:\\\\out\\\\\"", command.Text);
+        Assert.Equal(["-o", @"C:\\out\\"], command.Arguments);
+    }
+
     [Theory]
     [InlineData("CI=true DOTNET_NOLOGO=1 dotnet test")]
     [InlineData("time dotnet test")]
