@@ -181,7 +181,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 | `repository` | §5.1 |
 | `pull` | §5.2 |
 | `commit-pulls-fork` (call 1 for `pr-fork`'s head, empty or not as GitHub answers), `pulls-open` | §6 |
-| `user-forbidden` (`GET /user` with `GITHUB_TOKEN`: 403), `issue-comments-page-1` and `-page-2` (two pages, `Link` header; recorded with `per_page=2`), `comment-created`, `comment-updated`, `comment-forbidden` (read-only token) | Spec 035 §15's GitHub client tests, replacing hand-written responses |
+| `user-forbidden` (`GET /user` with `GITHUB_TOKEN`: 403), `issue-comments-page-1` and `-page-2` (two pages, `Link` header; recorded with `per_page=2`), `comment-created`, `comment-updated`, `comment-forbidden` (read-only token) | `RecordedCommentTests`, beside Spec 035 §15's GitHub client tests, whose other cases stay hand-written |
 | `rate-limited` (403 with `x-ratelimit-remaining: 0`) | §7. Recorded if it can be provoked cheaply; else hand-written from GitHub's documented headers and marked so in the file |
 
 Response headers are kept except `set-cookie`, `x-github-request-id` and anything carrying a token.
@@ -209,7 +209,7 @@ Spec 026's history fetch and push are checked by Spec 010 and Spec 026, not here
 // Xping.Providers.GitHub
 internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? token, HttpClient http, TimeProvider time) : IProviderApi;
 
-public sealed class GitHubAdapter : ICiProviderAdapter
+public sealed class GitHubAdapter(TimeProvider? time = null) : ICiProviderAdapter
 {
     public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http);   // GitHubProviderApi; no more TODO(spec 047)
 }
@@ -254,7 +254,7 @@ No test touches the network; recorded files only (AGENTS.md).
 |---|---|
 | `Xping.Providers.GitHub` | `GitHubProviderApi`; `GitHubAdapter.CreateApi` returns it; `GitHubApi.Request` adds `User-Agent`. |
 | `Xping.Providers.Abstractions` | Nothing left: Spec 008 phase 1 built the §10 shapes and `CompleteAsync` with these rules (PR text filled by a title, §5.3; XPD021 per gap, §4.2; `PullRequestOfRun` skipped unless `TriggeringRun.IsPullRequest`, §6), with their `Xping.Providers.Abstractions.Tests`. |
-| `Xping.Cli/Hosting` | The API `HttpClient` (Spec 008 §6, Spec 035 §9.3) gets a `SocketsHttpHandler` with `AllowAutoRedirect = false` (§7). |
+| `Xping.Cli/Hosting` | The API `HttpClient` (Spec 008 §6, Spec 035 §9.3) gets a `SocketsHttpHandler` with `AllowAutoRedirect = false`, under the handler that logs one line per call (§7). |
 | `samples/providers/github/` | §3's fixtures and recorder, §8's responses; a row in `samples/README.md`. |
 | `tests/Xping.Providers.GitHub.Tests` | §11; the fake handler. |
 

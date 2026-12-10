@@ -94,11 +94,14 @@ public sealed class GitHubAdapterTests
     }
 
     [Fact]
-    public void ItHasNoLookupsYet()
+    public async Task ItsApiLooksThingsUpOnlyWithAToken()
     {
-        ProviderContext context = _adapter.ReadContext(new FakeEnvironment()).Context;
+        ProviderContext context = _adapter.ReadContext(FakeEnvironment.Fixture("github", "push-default")).Context;
         using var http = new HttpClient();
 
-        Assert.Same(NoProviderApi.Instance, _adapter.CreateApi(context, ProviderSecrets.None, http));
+        IProviderApi api = _adapter.CreateApi(context, ProviderSecrets.None, http);
+
+        Assert.True(api.IsSupported);
+        Assert.Equal(ApiLookupStatus.NoToken, (await api.GetRunTimesAsync(TestContext.Current.CancellationToken)).Status);
     }
 }
