@@ -35,7 +35,7 @@ internal static class BuildPatterns
             .. Disabled(file, old, @new),
             .. Threshold(file, Last(old, PipelinePatterns.Threshold), Last(@new, PipelinePatterns.Threshold)),
             .. SettingsSignals.Filter(file, VsTestFilter, Last(old, VsTestFilter), Last(@new, VsTestFilter)),
-            .. Arguments(file, Last(old, PlatformArguments), Last(@new, PlatformArguments)),
+            .. Arguments(file, All(old, PlatformArguments), All(@new, PlatformArguments)),
         ];
     }
 
@@ -66,19 +66,28 @@ internal static class BuildPatterns
             yield return file.Signal("coverageThresholdLowered", file.Head!, @new.Line, message, [.. data, ("newValue", EvidenceValue.Of(@new.Text))]);
     }
 
-    // The property's words are flags of the command `dotnet test` runs.
-    private static IEnumerable<WeakeningSignal> Arguments(SettingsFile file, SettingValue? old, SettingValue? @new)
+    // The words of every definition are flags of the command `dotnet test` runs: a definition
+    // usually appends to the earlier ones (`$(TestingPlatformCommandLineArguments) --coverage`).
+    private static IEnumerable<WeakeningSignal> Arguments(SettingsFile file, List<SettingValue> old, List<SettingValue> @new)
     {
-        if (@new is null)
-            return [];
         return FlagChange.Between(Command(old), Command(@new), PlatformArguments).Select(c => file.Signal(
-            c.Kind, file.Head!, @new.Line, c.Message,
+            c.Kind, file.Head!, LineOf(c), c.Message,
             [("setting", EvidenceValue.Of(PlatformArguments)), .. c.Data.Select(d => (d.Key, EvidenceValue.Of(d.Value)))]));
 
-        static TestCommand Command(SettingValue? value)
+        static TestCommand Command(IEnumerable<SettingValue> values) =>
+            new("dotnet", string.Empty, [.. values.SelectMany(v => TestCommands.WordsOf(v.Text))], 1);
+
+        // The definition that sets the flag: one base doesn't have, when there is one.
+        int LineOf(FlagChange change)
         {
-            string text = value?.Text ?? string.Empty;
-            return new TestCommand("dotnet", text, TestCommands.WordsOf(text), value?.Line ?? 1);
+            string flag = change.Data.First(d => string.Equals(d.Key, "flag", StringComparison.Ordinal)).Value;
+            List<SettingValue> setters = @new.FindAll(v => Enum.GetValues<FlagEffect>()
+                .SelectMany(e => PipelinePatterns.FlagsOf(Command([v]), e))
+                .SelectMany(f => f.Uses)
+                .Any(u => string.Equals(u.Flag, flag, StringComparison.Ordinal) || string.Equals(u.Written, flag, StringComparison.Ordinal)));
+            return (setters.Find(v => !old.Exists(o => string.Equals(o.Text, v.Text, StringComparison.Ordinal)))
+                ?? setters.FirstOrDefault()
+                ?? @new[^1]).Line;
         }
     }
 
@@ -105,4 +114,7 @@ internal static class BuildPatterns
     // As MSBuild evaluates: the last one wins, and an empty one is none.
     private static SettingValue? Last(Dictionary<string, List<SettingValue>> properties, string name) =>
         properties.GetValueOrDefault(name)?[^1] is { Text.Length: > 0 } value ? value : null;
+
+    private static List<SettingValue> All(Dictionary<string, List<SettingValue>> properties, string name) =>
+        properties.GetValueOrDefault(name) ?? [];
 }

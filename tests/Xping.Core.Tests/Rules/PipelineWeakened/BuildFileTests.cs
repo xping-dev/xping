@@ -89,6 +89,24 @@ public sealed class BuildFileTests
     }
 
     [Fact]
+    public void AFlagAddedToAnEarlierPlatformArgumentsDefinitionFires()
+    {
+        string appended = "\n" + Arguments("$(TestingPlatformCommandLineArguments) --coverage");
+        Finding finding = Assert.Single(MSBuild(
+            Arguments("--report-trx") + appended,
+            Arguments("--report-trx --ignore-exit-code 2") + appended));
+
+        Assert.Equal("failuresIgnored", finding.Evidence[0].Kind);
+        Assert.Equal(3, finding.PrimaryLocation!.Span!.Line);
+    }
+
+    [Fact]
+    public void AFlagMovedBetweenPlatformArgumentsDefinitionsIsSilent() =>
+        Assert.Empty(MSBuild(
+            Arguments("--ignore-exit-code 2") + Arguments("$(TestingPlatformCommandLineArguments) --coverage"),
+            Arguments("--coverage") + Arguments("$(TestingPlatformCommandLineArguments) --ignore-exit-code 2")));
+
+    [Fact]
     public void APropertyOutsideAPropertyGroupIsNotRead() =>
         Assert.Empty(Xp010.Run(Xp010.Modified(Props, "<Project/>", "<Project><ItemGroup><IsTestProject>false</IsTestProject></ItemGroup></Project>")));
 
@@ -181,6 +199,8 @@ public sealed class BuildFileTests
         Xp010.Run(Xp010.Modified(path, Project(old), Project(@new)));
 
     private static string Project(string properties) => $"<Project>\n  <PropertyGroup Condition=\"'$(CI)' != ''\">\n    {properties}\n  </PropertyGroup>\n</Project>\n";
+
+    private static string Arguments(string value) => $"<TestingPlatformCommandLineArguments>{value}</TestingPlatformCommandLineArguments>";
 
     private static string Threshold(string value) => $"<Threshold>{value}</Threshold>";
 

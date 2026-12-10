@@ -235,7 +235,7 @@ Properties are read from every `PropertyGroup`, whatever its `Condition`, as a l
 | `testProjectDisabled` | `IsTestProject` | head has a value `false` (case-insensitive) that base doesn't |
 | `coverageThresholdLowered` | `Threshold` (coverlet.msbuild) | per comma-separated component, as numbers, by position: any component lower on head, or the property gone where base had one. Raised or equal: silent. Not a number: not compared. |
 | `testFilterAdded` / `testFilterChanged` | `VSTestTestCaseFilter` | as §5.5 |
-| as §5.5 | `TestingPlatformCommandLineArguments` | its words read as `dotnet` flags (§5.5): filter, skip and ignore flags. Messages show the property's name as the command. |
+| as §5.5 | `TestingPlatformCommandLineArguments` | the words of every definition, in document order, read together as `dotnet` flags (§5.5): filter, skip and ignore flags. Not the last definition alone: it usually appends to the earlier ones (`$(TestingPlatformCommandLineArguments) --coverage`). Messages show the property's name as the command. Anchor: the first head definition with the flag, preferring one whose value base lacks. |
 
 ### 7.2 Solutions
 
