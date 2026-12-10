@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="CLI">
-    <PackageVersion Include="System.CommandLine" Version="3.0.0" />
+    <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
   </ItemGroup>
