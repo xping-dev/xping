@@ -1,12 +1,10 @@
 ---
 spec: "081"
-status: on-hold
+status: in-progress
 depends_on: ["001", "002", "005", "020", "021"]
 ---
 
 # Spec 081: Re-run Command Builders
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phase 2 records real test runs, including MSTest and VSTest runs done by hand on a copy of the samples. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-081-re-run-command-builders) (Q3). This file says exactly what to build.
 > Contract: `RerunPlanner.Plan` and `RerunTemplate.Validate` in `Xping.Core/Rerun`; the placeholders of `capture.rerunCommand` (Spec 005 §6.6). Pure functions: no processes, no IO, no clock, no environment. Two new diagnostic codes (XPD048, XPD049). No new package, no new exit code; only the `rerunCommand` description in `schema/config.schema.json` changes.
