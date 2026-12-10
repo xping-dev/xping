@@ -115,7 +115,7 @@ A side is unreadable when its text is omitted (`Binary`, `TooLarge`, Spec 011 §
 
 ### 5.3 Test commands
 
-A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion. A `${{ … }}` expression groups like quotes, so `${{ a || b }}` is one word and splits nothing.
+A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion; a `\"` is a quote character and groups nothing (`/p:Threshold=\"80,70\"`). A `${{ … }}` expression groups like quotes, so `${{ a || b }}` is one word and splits nothing.
 
 A segment is a **test command** when, after leading `NAME=value` words and the prefixes `time`, `sudo`, `env`, `exec`, `npx`, its words start with a row below. A program word matches by its last path segment (`./tools/dotnet`, `C:/x/vstest.console.exe`).
 
@@ -158,7 +158,7 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 | `testFilterChanged` | A filter flag both have, with another value (collapsed, all occurrences in order). `medium`, ceiling `info` (§3). A removed filter runs more tests: silent. | the command |
 | `testsSkipped` | A skip flag (below). | the command |
 | `failuresIgnored` | An ignore flag (below). | the command |
-| `coverageThresholdLowered` | `Threshold` as an MSBuild property on a `dotnet` command (any of `-p:`, `/p:`, `-property:`, `--property:`, `/property:`; name case-insensitive) lowered or removed, compared as §7.1 compares `Threshold`. | the command |
+| `coverageThresholdLowered` | `Threshold` as an MSBuild property on a `dotnet` command (any of `-p:`, `/p:`, `-property:`, `--property:`, `/property:`; name case-insensitive; quotes around the value dropped) lowered or removed, compared as §7.1 compares `Threshold`. | the command |
 
 **Masking constructs** (shell and PowerShell alike; a false match costs a warning, a miss costs a weakening):
 

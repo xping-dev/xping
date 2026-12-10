@@ -368,6 +368,7 @@ public sealed class PipelineSignalTests
     [InlineData("-p:Threshold=80", "-p:Threshold=60", "Coverage threshold lowered from `80` to `60`.")]
     [InlineData("-p:Threshold=80", "", "Coverage threshold `80` removed.")]
     [InlineData("/p:Threshold=80%2c90", "/p:Threshold=80%2c85", "Coverage threshold lowered from `80%2c90` to `80%2c85`.")]
+    [InlineData("/p:Threshold=\\\"80,70\\\"", "/p:Threshold=\\\"10,70\\\"", "Coverage threshold lowered from `80,70` to `10,70`.")]
     [InlineData("--property:Threshold=80 -p:Threshold=90", "--property:Threshold=80 -p:Threshold=70", "Coverage threshold lowered from `90` to `70`.")]
     [InlineData("-p:Threshold=80", "-p:Threshold=80 -p:A=1", null)]
     [InlineData("-p:Threshold=80", "-p:Threshold=90", null)]
@@ -377,6 +378,14 @@ public sealed class PipelineSignalTests
         Assert.Equal(
             message is null ? [] : [message],
             Xp010.GitHub(Xp010.Job($"dotnet test {old}"), Xp010.Job($"dotnet test {@new}")).Select(f => f.Message));
+
+    [Fact]
+    public void AnEscapedQuoteHidesNothingAfterIt() =>
+        Assert.Equal(
+            ["coverageThresholdLowered", "exitCodeMasked", "testsSkipped"],
+            Xp010.GitHubScript(
+                "dotnet test /p:Threshold=\\\"80,70\\\"",
+                "dotnet test /p:Threshold=\\\"10,70\\\" --list-tests || true").Order(StringComparer.Ordinal));
 
     [Fact]
     public void MsBuildPropertiesIgnoreCase() =>

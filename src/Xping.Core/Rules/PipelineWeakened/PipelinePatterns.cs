@@ -269,6 +269,7 @@ internal static class PipelinePatterns
             }
         }
 
-        return value;
+        // `-p:Threshold=\"80,70\"`: the quotes are MSBuild's, not the value's.
+        return value is ['"', .. var quoted, '"'] ? quoted : value;
     }
 }

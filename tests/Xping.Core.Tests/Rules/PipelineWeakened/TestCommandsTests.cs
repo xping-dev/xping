@@ -39,6 +39,19 @@ public sealed class TestCommandsTests
     public void QuotedOperatorsDontSplit(string script, string filter) =>
         Assert.Equal(["--filter", filter, "-c", "Release"], Assert.Single(Read(script)).Arguments);
 
+    [Fact]
+    public void AnEscapedQuoteOpensNothing()
+    {
+        TestCommand command = Assert.Single(Read("dotnet test /p:Threshold=\\\"80,70\\\" --filter A || true"));
+
+        Assert.Equal("dotnet test /p:Threshold=\\\"80,70\\\" --filter A", command.Text);
+        Assert.Equal(["/p:Threshold=\"80,70\"", "--filter", "A"], command.Arguments);
+    }
+
+    [Fact]
+    public void AQuoteAfterAnEscapedBackslashStillGroups() =>
+        Assert.Equal([@"C:\\a || b", "-c"], Assert.Single(Read("dotnet test C:\\\\\"a || b\" -c")).Arguments);
+
     [Theory]
     [InlineData("CI=true DOTNET_NOLOGO=1 dotnet test")]
     [InlineData("time dotnet test")]

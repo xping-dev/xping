@@ -262,6 +262,17 @@ internal static partial class TestCommands
                 continue;
             }
 
+            // `\"` is a quote character, not an opening quote (`/p:Threshold=\"80,70\"`). An escaped
+            // backslash leaves the quote after it alone; both stay, as a Windows path has them.
+            if (c == '\\' && at + 1 < text.Length && text[at + 1] is '"' or '\\')
+            {
+                if (wordStart < 0)
+                    wordStart = at;
+                word.Append(text[at + 1] == '"' ? "\"" : @"\\");
+                at += 2;
+                continue;
+            }
+
             if (c is '"' or '\'')
             {
                 quote = c;
