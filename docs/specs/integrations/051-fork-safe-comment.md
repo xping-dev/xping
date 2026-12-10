@@ -158,7 +158,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read          # download the artifact of the triggering run
-      contents: read         # commits/{sha}/pulls (Spec 047 §6)
       pull-requests: write   # the comment
     steps:
       - id: result
@@ -282,7 +281,7 @@ No new package. No change to `Xping.Providers.GitHub`: the lookup and the commen
 - **O3. `init` writes the relay by default** on GitHub. Recommended: yes; it runs only for fork PRs and does nothing on private repos without forks. Alternative: opt-in flag.
 - **Security review before release** (breakdown): §3 and §7.2 are its input. Not a code step.
 - **`workflow_run` matches by name.** A fork can add a workflow named `Xping`; its artifact is as untrusted as the real one, so nothing changes.
-- **`commits/{sha}/pulls` and forks** (Spec 047 §14): if GitHub never lists fork PRs there, busy repos (over 300 open PRs) get no relayed comment, with XPD021.
+- **Busy repos** (Spec 047 §14): GitHub lists no fork PRs under a commit, so the lookup reads the 300 most recently updated open PRs. A fork PR beyond them gets no relayed comment, with XPD021.
 - **Approval for fork workflows.** When the repository requires approval for outside contributors, stage 1 waits for it, and stage 2 follows. Nothing to do.
 - **A missing artifact leaves an old report.** When stage 1 fails before `check` writes its file (a broken build step), nothing is relayed and an earlier relayed comment stays; its notice names the older PR head. Accepted: the red stage-1 run is on the PR.
 - **A slow relay.** Stage 2 starts after the whole stage-1 workflow, a queue wait and a runner start later; the comment lags `check` by about a minute.

@@ -7,9 +7,6 @@ on:
       pr:
         description: An open same-repo pull request
         required: true
-      fork-sha:
-        description: The head commit of an open fork pull request
-        required: true
 
 permissions: {}
 
@@ -29,7 +26,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
-          FORK_SHA: ${{ inputs.fork-sha }}
         run: |
           . .github/record-api.sh
           repo=/repos/$GITHUB_REPOSITORY
@@ -39,7 +35,6 @@ jobs:
             rec jobs-page-1 GET "$attempt/jobs?per_page=100&page=1"
             rec repository GET "$repo"
             rec pull GET "$repo/pulls/$PR"
-            rec commit-pulls-fork GET "$repo/commits/$FORK_SHA/pulls?per_page=100"
             rec pulls-open GET "$repo/pulls?state=open&sort=updated&direction=desc&per_page=100&page=1"
             rec user-forbidden GET /user
             rec comment-created POST "$repo/issues/$PR/comments" '{"body":"<!-- xping:check -->\nfirst"}'

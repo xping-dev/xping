@@ -128,14 +128,15 @@ A GitHub PR may have no description: the event's `body` is `null`. Spec 008 §6 
 
 ## 6. The PR of a fork `workflow_run` (`GetPullRequestOfRunAsync`)
 
-GitHub leaves `workflow_run.pull_requests` empty when the PR comes from a fork, which is the case Spec 051's relay exists for (Spec 008 §3.2). Runs only when `PullRequest` is still `null` and `TriggeringRun.IsPullRequest` is `true` (`workflow_run.event` is `pull_request`; a field added to Spec 008 §3). Not `pull_request_target`: that run's `head_sha` and `head_repository` are the base branch's, so nothing could match. A push-triggered run has no PR to find, so it makes no call and no XPD021. A same-repo PR is usually in the payload already; when `pull_requests` lists several (one branch with PRs into `main` and `release`), the reader leaves `PullRequest` `null`, the lookup runs and finds them ambiguous, and XPD021 says so. Needs `TriggeringRun.HeadSha` and `TriggeringRun.HeadRepository`. Permission: `pull-requests: read` (and `contents: read` for call 1, which every Xping job has).
+GitHub leaves `workflow_run.pull_requests` empty when the PR comes from a fork, which is the case Spec 051's relay exists for (Spec 008 §3.2). Runs only when `PullRequest` is still `null` and `TriggeringRun.IsPullRequest` is `true` (`workflow_run.event` is `pull_request`; a field added to Spec 008 §3). Not `pull_request_target`: that run's `head_sha` and `head_repository` are the base branch's, so nothing could match. A push-triggered run has no PR to find, so it makes no call and no XPD021. A same-repo PR is usually in the payload already; when `pull_requests` lists several (one branch with PRs into `main` and `release`), the reader leaves `PullRequest` `null`, the lookup runs and finds them ambiguous, and XPD021 says so. Needs `TriggeringRun.HeadSha` and `TriggeringRun.HeadRepository`. Permission: `pull-requests: read`.
 
 ### 6.1 Calls
 
-1. `GET /repos/{repo}/commits/{headSha}/pulls?per_page=100`.
-2. When call 1 matches nothing, or fails with 404 or 422 (GitHub answers "No commit found for SHA" for a commit it doesn't index in the base repository): `GET /repos/{repo}/pulls?state=open&sort=updated&direction=desc&per_page=100&page=n`, n = 1 to 3.
+`GET /repos/{repo}/pulls?state=open&sort=updated&direction=desc&per_page=100&page=n`, n = 1 to 3.
 
-Only `{repo}` and the hex SHA enter a URL. The head branch and the head repository's name come from the fork author and are never sent (Spec 008 §4.4); they are only compared.
+Not `GET /repos/{repo}/commits/{headSha}/pulls`, which an earlier version called first: GitHub lists no fork's pull request there (§15, check 6), so it only cost a call and a permission.
+
+Only `{repo}` enters a URL. The head SHA is only compared; the head branch and the head repository's name come from the fork author and are never sent (Spec 008 §4.4); they are only compared.
 
 ### 6.2 Match
 
@@ -153,10 +154,10 @@ Exactly one match → `PullRequestRef(Number, BaseBranch: base.ref, HeadBranch: 
 |---|---|---|
 | One match | the PR | — |
 | None (the PR was closed, or got a new push after this run: its head moved on) | `null` | "no open pull request has this head" |
-| None in call 2's 3 pages, all full (more than 300 open PRs may exist) | `null` | "no pull request with this head in the 300 most recently updated open ones" |
-| One match, with call 2's 3 pages all full | the PR: an exception to "unsure returns nothing". A second one could only be another PR from the same commit, and without it a repo with that many open PRs would never get a fork comment | — |
+| None in the 3 pages, all full (more than 300 open PRs may exist) | `null` | "no pull request with this head in the 300 most recently updated open ones" |
+| One match, with the 3 pages all full | the PR: an exception to "unsure returns nothing". A second one could only be another PR from the same commit, and without it a repo with that many open PRs would never get a fork comment | — |
 | Several (two open PRs from one fork commit) | `null` | "several pull requests have this head" |
-| Call 2 fails, or call 1 fails with anything but 404 or 422 | `null` | the status; for 401/403 "`pull-requests: read`", and on call 1 also "`contents: read`" |
+| The call fails | `null` | the status; for 401/403 "`pull-requests: read`" |
 
 A stale head finds nothing on purpose: the run for the newer head comments instead.
 
@@ -182,7 +183,7 @@ A stale head finds nothing on purpose: the run for the newer head comments inste
 | `jobs-page-1`, `jobs-attempt-2`, `jobs-forbidden` (403 without `actions: read`) | §4 |
 | `repository` | §5.1 |
 | `pull` | §5.2 |
-| `commit-pulls-fork` (call 1 for `pr-fork`'s head, empty or not as GitHub answers), `pulls-open` | §6 |
+| `pulls-open` | §6 |
 | `user-forbidden` (`GET /user` with `GITHUB_TOKEN`: 403), `issue-comments-page-1` and `-page-2` (two pages, `Link` header; recorded with `per_page=2`), `comment-created`, `comment-updated`, `comment-forbidden` (read-only token) | `RecordedCommentTests`, beside Spec 035 §15's GitHub client tests, whose other cases stay hand-written |
 | `rate-limited` (403 with `x-ratelimit-remaining: 0`) | §7. Recorded if it can be provoked cheaply; else hand-written from GitHub's documented headers and marked so in the file |
 
@@ -235,7 +236,7 @@ public sealed record RunTimes(DateTimeOffset? RunStartedAt, DateTimeOffset? JobS
 
 - Run times: `TheRunStartIsThisAttempts` / `TheJobIsTheRunningOneOnThisRunner` / `JobsArePagedUntilTheJobIsFound` / `PagingStopsAtTenPages` / `NoRunningJobOnThisRunnerLeavesTheJobStartNull` / `TwoRunningJobsOnOneRunnerAreAmbiguous` (also across pages) / `AForbiddenJobsCallNamesActionsRead` / `AFailedJobsCallKeepsTheRunStart` / `AFailedRunCallStillReadsTheJobStart` / `AnUnparseableTimestampReadsAsNull`
 - Default branch and text: `TheDefaultBranchComesFromTheRepository` / `ARefsHeadsDefaultBranchIsStripped` / `PullRequestTextComesFromThePull`
-- PR of run: `AForkWorkflowRunFindsItsPullRequest` / `TheOpenListIsTriedWhenTheCommitEndpointFindsNothing` / `TheOpenListIsTriedWhenTheCommitIsUnknown` (422 and 404) / `AForbiddenCommitCallFailsTheLookup` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `TheOpenListStopsAtThreePages` / `OneMatchInACutOffListIsTaken` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}`, digits and hex)
+- PR of run: `AForkWorkflowRunFindsItsPullRequest` / `AForbiddenPullListNamesPullRequestsRead` / `APullRequestFromAnotherRepositoryWithTheSameShaIsNotTaken` / `ADeletedForkNeverMatches` / `AClosedPullRequestIsNotTaken` / `AStaleHeadFindsNothing` / `TwoMatchingPullRequestsAreAmbiguous` / `TheOpenListStopsAtThreePages` / `OneMatchInACutOffListIsTaken` / `HeadShaAndForkComeFromThePayload` / `NoPayloadStringEntersAUrl` (a fork whose name and branch hold `/`, `?`, `#` and `..`: every request URI is `{repo}` and the fixed query)
 - Requests: `EveryRequestCarriesTheGitHubHeaders` (incl. `User-Agent`) / `OnlyTheApiUrlIsCalled` (GHES `https://ghes.example/api/v3` keeps `/api/v3`) / `ARedirectIsAFailure` / `OneRetryOn5xxAndRateLimits` / `ALongRetryAfterIsNotWaited` / `WithoutATokenNothingIsCalled` / `AnOddRepositoryNameCallsNothing` / `AnOversizedResponseIsAFailure` / `LookupsStopAtTheDeadline` (a handler that never answers: after 30 s on the fake clock each requested field has a "lookup time limit" gap; a later lookup makes no call) / `TheCallersCancellationPropagates` / `TheTokenIsNeverInADiagnostic`
 
 `Xping.Providers.GitHub.Tests/Context`: §3.3.
@@ -289,16 +290,27 @@ No new package: `jq` and `sed` run only on a maintainer's machine, not in tests 
 
 ## 14. Risks
 
-- **Runner names on hosted runners** are assumed unique among a run's running jobs. Check 4 (§9) tests a matrix; if two hosted jobs ever share a name, the job start is `null` and Spec 006 §5.1's fallback applies.
-- **`commits/{sha}/pulls` and forks.** GitHub may not list fork PRs there; then call 2 covers repos with up to 300 open PRs, and a busier repo's fork relay finds no PR (no comment, XPD021). Check 6 decides.
-- **Dependabot PRs** get a read-only token unless the workflow's `permissions` raise it. Spec 043's `check` job grants `pull-requests: write` explicitly, which GitHub honours for Dependabot runs; if check 8 shows otherwise, the comment fails with XPD050 on every Dependabot PR (a warning, exit code unchanged) and Spec 043 documents it.
+- **Runner names on hosted runners** are assumed unique among a run's running jobs. Check 4 (§9) found them unique in a matrix; if two hosted jobs ever share a name, the job start is `null` and Spec 006 §5.1's fallback applies.
+- **`commits/{sha}/pulls` and forks.** GitHub lists no fork PRs there (§15, check 6). The open list covers the 300 most recently updated PRs; in a busier repo, a fork relay whose PR isn't among them finds none (no comment, XPD021).
+- **Dependabot PRs** get a read-only token unless the workflow's `permissions` raise it. Spec 043's `check` job grants `pull-requests: write` explicitly, which GitHub honours for Dependabot runs; check 8 confirmed it (§15).
 - **Recorded payloads go stale.** GitHub adds fields (ignored) and rarely removes them. A removed field the reader needs reads as `null` with XPD020, the safe failure; re-recording is one workflow run.
 - **Fixtures in a public repo.** The scrubber replaces names, emails, account ids and node ids; `scrub.sh --check` and `TheFixturesAreScrubbed` guard it. The repo and fork are deleted after recording, so SHAs and repo-scoped ids lead nowhere. The org and the maintainer's account outlive them, which is why their names and ids are scrubbed.
 - **GitHub Enterprise Server** is not recorded. Its API is the same under `/api/v3`; older GHES versions may lack the attempts endpoints, which then fail with XPD021 and the fallbacks apply.
 
 ## 15. Results
 
-Filled in by phase 3 (§9). Until then every check is open.
+Run on 2026-12-10 on GitHub-hosted `ubuntu-latest` runners, with an `xping` built from phase 2. Runs are named by ID: the test repo's name is kept out of this repo (§3.2).
+
+| # | Result | Run |
+|---|---|---|
+| 1 | Open. | 48575747285 |
+| 2 | Pass. Posted in Xping's own escaping, no mention, issue reference, URL, `www.` name, email or emoji shortcode linked or notified; the same text without it did. The backslash is needed too: `www.` with the joiner alone still links. | PR comment |
+| 3 | Pass. `GET /user` gives 403 to `GITHUB_TOKEN`, and the comment's author is `github-actions[bot]`, `type: "Bot"`. | 48575747285 |
+| 4 | Pass. The recorded `startedAt` is each job's own `started_at` for all 4 legs, and for the failed leg's re-run, whose attempt lists the other 3 legs as completed. | 48575720505, attempts 1 and 2 |
+| 5 | Pass: `check` on a same-repo PR makes 0 lookups, `record` on a default-branch push makes 2 (both `actions: read`). Every recorded event has `repository.default_branch`; `schedule` didn't fire, and needs no lookup (§5.1). | 48575747285, 48575720505 |
+| 6 | Call 1 never finds a fork PR: `[]` for the test repo's, and for 19 open fork PRs in four public repos. Dropped (§6.1). | `record-api` |
+| 7 | `reusable`: both callers see the inner job ID and the caller's workflow file, so they share a key; `--env` separates them. `container`: no `ImageOS` or `ImageVersion`, so the key has no image. | the §3 recordings |
+| 8 | Pass. With `permissions` as Spec 043 §7.2's `check`, Dependabot's token has `pull-requests: write`, and the comment is posted. Its secrets are Dependabot's own, so `XPING_HISTORY_TOKEN` would be absent; `check` doesn't use it. | 48579882993 |
 
 ## 16. Conflicts found while writing this spec
 
