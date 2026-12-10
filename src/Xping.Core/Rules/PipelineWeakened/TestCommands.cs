@@ -221,15 +221,17 @@ internal static partial class TestCommands
     private static partial Regex Assignment();
 
     // Splits at unquoted operators, and into words at unquoted whitespace. `${{ ... }}` groups too:
-    // an expression's `||` is the provider's, not the shell's.
-    private static List<RawSegment> Split(string text, bool operators)
+    // an expression's `||` is the provider's, not the shell's. With operators, a `#` that starts a
+    // word is a comment: the last segment ends there.
+    private static List<RawSegment> Split(string text, bool operators, int from = 0)
     {
         List<RawSegment> segments = [];
-        RawSegment current = new(SegmentOperator.None, 0, 0, 0, []);
+        RawSegment current = new(SegmentOperator.None, from, from, from, []);
         StringBuilder word = new();
         int wordStart = -1;
         char quote = '\0';
-        int at = 0;
+        int at = from;
+        int end = text.Length;
 
         void EndWord()
         {
@@ -305,6 +307,12 @@ internal static partial class TestCommands
                 continue;
             }
 
+            if (operators && c == '#' && wordStart < 0)
+            {
+                end = at;
+                break;
+            }
+
             if (char.IsWhiteSpace(c))
             {
                 EndWord();
@@ -320,7 +328,7 @@ internal static partial class TestCommands
         }
 
         EndWord();
-        segments.Add(current with { End = text.Length });
+        segments.Add(current with { End = end });
         return segments;
     }
 
@@ -356,8 +364,20 @@ internal static partial class TestCommands
         public void Flush(List<LogicalLine> lines)
         {
             string text = _text.ToString();
-            if (!string.IsNullOrWhiteSpace(text))
-                lines.Add(new LogicalLine(Collapse(text), [.. Split(text, operators: true).Select(s => Segment(text, s))]));
+            int start = 0;
+            while (start < text.Length)
+            {
+                List<RawSegment> segments = Split(text, operators: true, start);
+                int end = segments[^1].End;
+                string line = text[start..end];
+                if (!string.IsNullOrWhiteSpace(line))
+                    lines.Add(new LogicalLine(Collapse(line), [.. segments.Select(s => Segment(text, s))]));
+
+                // A ` \` that ends a comment joins nothing: the part after it is a line of its own.
+                int next = end < text.Length ? YamlScalar.Floor(_parts, end) + 1 : _parts.Count;
+                start = next < _parts.Count ? _parts[next].At : text.Length;
+            }
+
             _text.Clear();
             _parts.Clear();
         }

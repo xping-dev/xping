@@ -115,7 +115,7 @@ A side is unreadable when its text is omitted (`Binary`, `TooLarge`, Spec 011 §
 
 ### 5.3 Test commands
 
-A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion; a `\"` is a quote character and groups nothing (`/p:Threshold=\"80,70\"`). A `${{ … }}` expression groups like quotes, so `${{ a || b }}` is one word and splits nothing.
+A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. A `#` that starts a word, outside quotes and `${{ … }}`, ends its line: the rest is a comment, and a line-joining character at its end joins nothing. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion; a `\"` is a quote character and groups nothing (`/p:Threshold=\"80,70\"`). A `${{ … }}` expression groups like quotes, so `${{ a || b }}` is one word and splits nothing.
 
 A segment is a **test command** when, after leading `NAME=value` words and the prefixes `time`, `sudo`, `env`, `exec`, `npx`, its words start with a row below. A program word matches by its last path segment (`./tools/dotnet`, `C:/x/vstest.console.exe`).
 

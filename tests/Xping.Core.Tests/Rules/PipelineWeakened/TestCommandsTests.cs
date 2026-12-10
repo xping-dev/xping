@@ -26,6 +26,25 @@ public sealed class TestCommandsTests
     [Fact]
     public void CommentLinesAreSkipped() => Assert.Equal(["pytest"], Read("# dotnet test\n  # npm test\npytest").Select(c => c.Text));
 
+    [Theory]
+    [InlineData("dotnet test  # add --filter Category!=Slow if this gets slow")]
+    [InlineData("dotnet test # was: dotnet test || true")]
+    [InlineData("dotnet test;# npm test")]
+    public void ATrailingCommentIsSkipped(string script) => Assert.Equal("dotnet test", Assert.Single(Read(script)).Text);
+
+    [Theory]
+    [InlineData("dotnet test a#b", "a#b")]
+    [InlineData("dotnet test '# a'", "# a")]
+    [InlineData("dotnet test ${{ '# a' }}", "${{ '# a' }}")]
+    public void AHashInsideAWordIsNotAComment(string script, string argument) =>
+        Assert.Equal([argument], Assert.Single(Read(script)).Arguments);
+
+    [Fact]
+    public void ACommentJoinsNothing() =>
+        Assert.Equal(
+            [("dotnet test -c Release", 2), ("npm test", 4), ("pytest", 5)],
+            Read("dotnet test \\\n  -c Release # a \\\nnpm test # b \\\npytest").Select(c => (c.Text, c.Line)));
+
     [Fact]
     public void SegmentsSplitOnOperators() =>
         Assert.Equal(
