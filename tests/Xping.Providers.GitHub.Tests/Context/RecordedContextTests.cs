@@ -105,7 +105,8 @@ public sealed partial class RecordedContextTests
     {
         Assert.DoesNotMatch(TokenShape(), text);
         Assert.All(Email().Matches(text), email => Assert.True(
-            email.Value.EndsWith("@example.com", StringComparison.Ordinal) || email.Value.StartsWith("git@github.com", StringComparison.Ordinal),
+            email.Value is "maintainer@example.com" or "contributor@example.com" or "GitHub@example.com"
+                || email.Value.StartsWith("git@github.com", StringComparison.Ordinal),
             $"An email is left: {email.Value}"));
     }
 

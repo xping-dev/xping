@@ -5,8 +5,8 @@
 #   scrub.sh --check <dir> <names-file>  fails when a real name or id is left
 #
 # The names file stays outside the repo. One line per name: <kind> <name> <id>, where <kind> is
-# maintainer, contributor, org, repo or fork, and <id> is the numeric id or "-". An account may have
-# several lines (its login, its display name).
+# maintainer, contributor, org, repo or fork, <name> may hold spaces, and <id> is the numeric id or
+# "-". An account may have several lines (its login, its display name).
 set -euo pipefail
 
 check=false
@@ -15,22 +15,39 @@ if [ "${1:-}" = --check ]; then check=true; shift; fi
 dir=$1
 names_file=$2
 
+[ -d "$dir" ] || { echo "$dir is not a directory" >&2; exit 66; }
+
+# Longest name first, so that a name inside another one doesn't break it up. A line that doesn't parse
+# fails here: a name skipped in silence would be a name left in the fixtures.
+names=$(jq -Rn '[inputs | sub("\r$"; "") | select(test("\\S"))
+  | capture("^(?<kind>maintainer|contributor|org|repo|fork) +(?<name>\\S(.*\\S)?) +(?<id>[0-9]+|-)$")
+    // error("not a \"<kind> <name> <id>\" line: " + .)]
+  | if length == 0 then error("the names file is empty") else sort_by(-(.name | length)) end' "$names_file")
+
 if $check; then
   failed=0
-  while read -r kind name id; do
-    [ -n "$kind" ] || continue
-    if grep -rliF -- "$name" "$dir" >&2; then echo "a $kind name is left in the files above" >&2; failed=1; fi
-    if find "$dir" | grep -iF -- "$name" >&2; then echo "a $kind name is left in the paths above" >&2; failed=1; fi
-    if [ "$id" != - ] && grep -rlE -- "(^|[^0-9])$id([^0-9]|\$)" "$dir" >&2; then
-      echo "a $kind id is left in the files above" >&2; failed=1
-    fi
-  done < "$names_file"
-  if grep -rlE -- '(gh[pousr]_|github_pat_)[A-Za-z0-9]' "$dir" >&2; then echo "a token is left in the files above" >&2; failed=1; fi
+
+  # left <what> <grep arguments>: a match fails the check, and so does a grep that can't read a file.
+  left() {
+    local what=$1 status=0
+    shift
+    grep "$@" >&2 || status=$?
+    case $status in
+      0) echo "$what is left in the files or paths above" >&2; failed=1 ;;
+      1) ;;
+      *) echo "grep failed ($status)" >&2; exit 66 ;;
+    esac
+  }
+
+  paths=$(find "$dir")
+  while IFS=$'\t' read -r kind name id; do
+    left "a $kind name" -rliF -- "$name" "$dir"
+    left "a $kind name" -iF -- "$name" <<< "$paths"
+    if [ "$id" != - ]; then left "a $kind id" -rlE -- "(^|[^0-9])$id([^0-9]|\$)" "$dir"; fi
+  done < <(jq -r '.[] | [.kind, .name, .id] | join("\t")' <<< "$names")
+  left "a token" -rlE -- '(gh[pousr]_|github_pat_)[A-Za-z0-9]' "$dir"
   exit $failed
 fi
-
-# Longest name first, so that a name inside another one doesn't break it up.
-names=$(jq -Rn '[inputs | select(length > 0) | capture("^(?<kind>\\S+) (?<name>\\S+) (?<id>\\S+)$")] | sort_by(-(.name | length))' "$names_file")
 
 # shellcheck disable=SC2016
 common='
