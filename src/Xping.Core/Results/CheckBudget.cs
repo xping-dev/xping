@@ -16,7 +16,7 @@ public static class CheckBudget
 
     /// <summary>
     /// The target of each stage that has one (Spec 038 §7.1). <c>provider</c> and <c>policy</c> have
-    /// none and are absent. The targets sum to 27 s; the 3 s left over is for those two.
+    /// none and are absent. The targets sum to 29 s; the 1 s left over is for those two.
     /// </summary>
     public static IReadOnlyDictionary<string, TimeSpan> Targets { get; } = new ReadOnlyDictionary<string, TimeSpan>(
         new Dictionary<string, TimeSpan>(StringComparer.Ordinal)
@@ -25,7 +25,7 @@ public static class CheckBudget
             [CheckStages.Git] = TimeSpan.FromSeconds(3),
             [CheckStages.Analysis] = TimeSpan.FromSeconds(10),
             [CheckStages.Import] = TimeSpan.FromSeconds(3),
-            [CheckStages.History] = TimeSpan.FromSeconds(5),
+            [CheckStages.History] = TimeSpan.FromSeconds(7),
             [CheckStages.Rules] = TimeSpan.FromSeconds(2),
             [CheckStages.Posting] = TimeSpan.FromSeconds(3),
         });

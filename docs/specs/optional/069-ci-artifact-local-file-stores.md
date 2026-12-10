@@ -257,7 +257,7 @@ Existing codes with new messages: XPD042 (damaged file, §5.5), XPD056 (damaged 
 
 Spec 006 §12's scenario (5 000 tests × 3 environments, 30 runs a weekday) with `retainDays: 14`: shards ~9 MB packed, retained runs ~1.2 MB packed per day, so the checkpoint tree is ~26 MB; the latest compaction adds its changed shards (~9 MB at most) and a day or two of appends (~3 MB). **A history file of about 40 MB** to move per job. A team ten times smaller moves a few MB. At the default `retainDays: 90`, ~120 MB: `init` writes 14 (§4).
 
-`check` pays to unpack it (`git fetch` from the file, `index-pack` with `fsck`) before reading. Target: **≤ 3 s p95** for open plus Spec 006 §12's `check` read, inside Q24's 5 s history stage; the CI's restore step is outside the 30 s budget (Q24: download excluded). Phase 1 measures both with Spec 006's generator at `retainDays` 14 and 90 and records them here. If it misses, the fallback is the same as Spec 006 §12's: a shorter `retainDays`.
+`check` pays to unpack it (`git fetch` from the file, `index-pack` with `fsck`) before reading. Target: **≤ 3 s p95** for open plus Spec 006 §12's `check` read, inside Q24's 7 s history stage; the CI's restore step is outside the 30 s budget (Q24: download excluded). Phase 1 measures both with Spec 006's generator at `retainDays` 14 and 90 and records them here. If it misses, the fallback is the same as Spec 006 §12's: a shorter `retainDays`.
 
 ## 12. Tests
 

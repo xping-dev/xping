@@ -9,9 +9,9 @@ namespace Xping.Core.Tests.Results;
 public sealed class CheckBudgetTests
 {
     [Fact]
-    public void TheBudgetTargetsSumTo27Seconds()
+    public void TheBudgetTargetsSumTo29Seconds()
     {
-        Assert.Equal(TimeSpan.FromSeconds(27), CheckBudget.Targets.Values.Aggregate(TimeSpan.Zero, (sum, target) => sum + target));
+        Assert.Equal(TimeSpan.FromSeconds(29), CheckBudget.Targets.Values.Aggregate(TimeSpan.Zero, (sum, target) => sum + target));
         Assert.Equal(TimeSpan.FromSeconds(30), CheckBudget.Total);
     }
 
