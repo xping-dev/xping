@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testFilterAdded",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 7,
+    "message": "Test filter added to `dotnet test -c Release`: `--filter Category!=Slow`."
+  },
+  {
+    "kind": "testFilterAdded",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 3,
+    "message": "Test filter added to `python -m pytest tests`: `-m not slow`."
+  },
+  {
+    "kind": "testFilterAdded",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Test filter added to `VSTest`: `testFiltercriteria=Category!=Slow`."
+  }
+]

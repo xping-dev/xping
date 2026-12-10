@@ -89,6 +89,7 @@ internal sealed class AssertionSide
         Append(key, assertion.Subject?.Root);
         Append(key, assertion.Subject is null ? null : AssertionPairs.AspectOf(assertion).ToString());
         Append(key, assertion.Expected?.Fingerprint);
+        Append(key, assertion.Expected?.Resolved);
         foreach (NumericParameter parameter in assertion.Parameters.OrderBy(p => p.Role).ThenBy(p => p.Value))
             Append(key, string.Create(CultureInfo.InvariantCulture, $"{parameter.Role}={parameter.Value:R}"));
         return key.ToString();

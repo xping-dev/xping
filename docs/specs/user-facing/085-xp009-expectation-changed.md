@@ -1,6 +1,6 @@
 ---
 spec: "085"
-status: ready
+status: done
 depends_on: ["003", "004", "005", "011", "013", "014", "017", "018", "028", "046"]
 ---
 
@@ -91,6 +91,7 @@ Pairs from passes 0 and 2 (swallowed), 4 (another aspect) and 5 (no root) are XP
 - **expected**: both absent; or both present and
   - both have `resolved`: the two `resolved` are equal (ordinal);
   - otherwise: the effective values are equal, or the fingerprints are equal, or either side is a single identifier without `resolved` (not comparable: a renamed local, a theory parameter, a local XP009 can't read).
+  In a pair of `throws` assertions the expected value is a type, so a single identifier there is the value itself and is compared: `Throws<A>` → `Throws<B>` is a change (§8).
 - **exactCount**: both absent, or both present with equal values.
 
 Why the two-step rule:
@@ -148,7 +149,7 @@ For each `ChangedFile` with `Role: Snapshot`, in path order:
 
 ### 6.1 Files that hold many tests
 
-Jest and Vitest keep every snapshot of a test file in one `__snapshots__/<file>.snap`, so adding a test modifies that file. A `.snap` file whose first line is `// Jest Snapshot v1` or `// Vitest Snapshot v1` is read as entries: each `exports[`<key>`] = `<value>`;` statement, key and value as written (Spec 011 §7.1 loads `*.snap` text). It fires only when a key on both sides has a different value. Added keys (new tests or cases) and removed keys (deleted tests) don't. `snapshotChanged` then carries `entries`, the changed keys (ordinal, at most 20) and `entryCount`. A `.snap` file without that header (Snapshooter's one-test JSON), without text (over 1 MiB, binary) or whose entries can't be read follows the table above.
+Jest and Vitest keep every snapshot of a test file in one `__snapshots__/<file>.snap`, so adding a test modifies that file. A `.snap` file whose first line is `// Jest Snapshot v1` or `// Vitest Snapshot v1` is read as entries: each `exports[`<key>`] = `<value>`;` statement, key and value as written (Spec 011 §7.1 loads `*.snap` text). It fires only when a key on both sides has a different value. Added keys (new tests or cases) and removed keys (deleted tests) don't. `snapshotChanged` then carries `entries`, the changed keys (ordinal, at most 20) and `entryCount`. A renamed file that isn't an exact rename is read the same way. Line ends don't count. A `.snap` file without that header (Snapshooter's one-test JSON), without text (over 1 MiB, binary) or whose entries can't be read follows the table above.
 
 ## 7. Finding
 
@@ -186,12 +187,12 @@ The phrase `p` of a change item:
 |---|---|
 | `expectedChanged`, shown (§2) | ``expected value on `fee` changed from `42.5` to `40` `` |
 | `expectedChanged`, not shown | ``expected value of `Assert.Equal(want, fee)` changed`` (the new `text`); for aspect `throws`, ``expected exception of `Assert.Throws<ArgumentException>(…)` changed`` |
-| `exactCountChanged` | ``exact call count on `gateway.Send` changed from 1 to 2`` |
+| `exactCountChanged` | ``exact call count on `gateway.Send` changed from 1 to 2``; for an aspect other than `calls`, "exact count on" |
 
 - Shown values: the aspect picks the noun, `value` (and `calls`) "expected value on", `count` "expected count of". A `throws` expectation is a type, never a literal, so it is never shown and always reads "expected exception of `<text>` changed".
 - A shown value is the **effective value** as normalized (Spec 003 §6.3, §6.4): `42.50m` shows as `42.5`, a string with its quotes (`"EUR"`), `true`/`false`/`null`/`default` as keywords. Literal means `literal: true` or `resolved` present. The breakdown's "42.50 → 40.00" was the source text; facts keep only the normalized form, and the source is in the evidence `text`.
 
-The sentence around it, by `Primary.ClassUnderTest` (`P` is `p` capitalized, `S` the ` (and N more)` suffix, `T` the type through `FindingText.Name`):
+The sentence around it, by `Primary.ClassUnderTest` (`P` is `p` capitalized, `S` the ` (and N more)` suffix, `T` the `classUnderTest` value of §7.2 through `FindingText.Name`; no name left counts as no guess):
 
 | Class under test | Message |
 |---|---|
@@ -334,4 +335,4 @@ Built on `feat/spec-085-xp009-expectation-changed` off `main`, one branch per ph
 | 1. Rule | `1-rule` | §3–§8: `AssertionPairs`, `ExpectedValue.Resolved`, the rule, its texts, the `CheckRules` line, the guide; §9.1–§9.3. | All but §9.4. | — (Spec 028 phase 1 [`ChangeGroups`, the matcher, the facts builder]; Spec 017 phase 1; Spec 018 phases 1–2 [`ClassUnderTest`]) |
 | 2. Batch fixtures | `2-batch` | §9.4. | The batch goldens. | 1 (Spec 027 phase 1; Specs 011, 012, 013, 014 phase 2 [`resolved`], 017 phase 2 and 018 phase 3 built) |
 
-Phase 1 needs no analyzer: it runs on hand-written facts. The analyzer side (`resolved` in Spec 014 §8.5, `SameContent` in Spec 011) is built with those specs; if either is already built when this spec starts, phase 1 adds it there.
+Phase 1 needs no analyzer: it runs on hand-written facts. The analyzer side (`resolved` in Spec 014 §8.5, `SameContent` in Spec 011) is built with those specs; if either is already built when this spec starts, phase 1 adds it there. As built: Spec 011 already had `SameContent`; phase 1 added `resolved` to the C# analyzer (`Assertions/ResolvedExpectations.cs`) with Spec 014 §13's tests.

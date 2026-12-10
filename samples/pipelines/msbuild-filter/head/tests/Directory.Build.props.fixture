@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <VSTestTestCaseFilter>Category=Smoke</VSTestTestCaseFilter>
+  </PropertyGroup>
+</Project>

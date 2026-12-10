@@ -1,0 +1,6 @@
+steps:
+  - task: VSTest@3
+    displayName: Run tests
+    inputs:
+      platform: x64
+      testFiltercriteria: Category!=Slow

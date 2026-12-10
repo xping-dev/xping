@@ -1,6 +1,6 @@
 ---
 spec: "086"
-status: ready
+status: done
 depends_on: ["004", "005", "011", "018", "019", "046"]
 ---
 
@@ -115,7 +115,7 @@ A side is unreadable when its text is omitted (`Binary`, `TooLarge`, Spec 011 §
 
 ### 5.3 Test commands
 
-A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion.
+A step's script is split into **logical lines**: a line ending in ` \` (shell), `` ` `` (PowerShell) or ` ^` (cmd) is joined with the next; lines whose first non-blank character is `#` are skipped. A `#` that starts a word, outside quotes and `${{ … }}`, ends its line: the rest is a comment, and a line-joining character at its end joins nothing. Each logical line is split into **segments** at unquoted `&&`, `||`, `;` and `|`. Words split on whitespace, with single and double quotes grouping and no expansion; a `\"` is a quote character and groups nothing (`/p:Threshold=\"80,70\"`), and a `\\` is a backslash, inside double quotes too, so the quote after it still opens or closes (`"C:\\out\\" || true` splits at `||`). A PowerShell step, where a backslash escapes nothing, reads the same: the script's text doesn't say which shell runs it. A `${{ … }}` expression groups like quotes, so `${{ a || b }}` is one word and splits nothing.
 
 A segment is a **test command** when, after leading `NAME=value` words and the prefixes `time`, `sudo`, `env`, `exec`, `npx`, its words start with a row below. A program word matches by its last path segment (`./tools/dotnet`, `C:/x/vstest.console.exe`).
 
@@ -158,7 +158,7 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 | `testFilterChanged` | A filter flag both have, with another value (collapsed, all occurrences in order). `medium`, ceiling `info` (§3). A removed filter runs more tests: silent. | the command |
 | `testsSkipped` | A skip flag (below). | the command |
 | `failuresIgnored` | An ignore flag (below). | the command |
-| `coverageThresholdLowered` | `Threshold` as an MSBuild property on a `dotnet` command (any of `-p:`, `/p:`, `-property:`, `--property:`, `/property:`; name case-insensitive) lowered or removed, compared as §7.1 compares `Threshold`. | the command |
+| `coverageThresholdLowered` | `Threshold` as an MSBuild property on a `dotnet` command (any of `-p:`, `/p:`, `-property:`, `--property:`, `/property:`; name case-insensitive; quotes around the value dropped) lowered or removed, compared as §7.1 compares `Threshold`. | the command |
 
 **Masking constructs** (shell and PowerShell alike; a false match costs a warning, a miss costs a weakening):
 
@@ -166,7 +166,7 @@ Each fires when the head step has it and the paired base step doesn't. Flags, th
 |---|---|
 | `orTrue` | A `\|\|` anywhere after the test segment in the same `&&`/`\|\|` list on its logical line, followed by a segment that is `true`, `:`, `exit 0`, `return 0`, or starts with `echo` (`dotnet test && echo ok \|\| true` counts). |
 | `thenSucceed` | The test segment followed by `;` and `true` or `exit 0` on the same logical line, when errexit is off (below). |
-| `errexitOff` | `set +e` or `set +o errexit` on a logical line before the test line, in the same step, unless a later logical line exits with a saved status (`exit $code`, `exit "$rc"`, `exit $?`): capturing and re-raising the test's code keeps the gate. |
+| `errexitOff` | `set +e` or `set +o errexit` on a logical line before the test line, in the same step, unless `set -e` (or `set -o errexit`) turns it back on before the test line, or a later logical line exits with a saved status (`exit $code`, `exit "$rc"`, `exit $?`): capturing and re-raising the test's code keeps the gate. |
 | `exitZero` | `exit 0` or `$LASTEXITCODE = 0` on a logical line after the test line, in the same step, when errexit is off (below). |
 **Errexit is off** in a step when its shell doesn't stop at a failing command: Azure `bash` and `script`, PowerShell steps (`pwsh`, `powershell`, GitHub `shell: pwsh`; a native command's failure doesn't stop them), or any shell step after `set +e`. It is on for GitHub `bash`, `sh` and the default `bash -e {0}`, and for GitLab, whose script lines stop at the first failure. A GitHub step whose shell is unknown (an expression `runs-on`) gets none of `thenSucceed`, `exitZero` and `piped`.
 
@@ -196,11 +196,11 @@ A workflow that stops running on pull requests removes every gate step from them
 - GitHub workflow: base `on` names `pull_request`, `pull_request_target` or `merge_group` (as a scalar, a sequence item or a mapping key) and head's doesn't;
 - Azure Pipelines: head `pr` is `none` or literal false and base's isn't.
 
-Anchor: head's `on` or `pr` key (base's when head lacks the key). Narrower event filters (`paths-ignore`, `branches`) and GitLab `workflow: rules` aren't read (§15).
+Anchor: head's `on` or `pr` key (base's when head lacks the key). The event is the GitHub event's name, or `pr` for Azure. Narrower event filters (`paths-ignore`, `branches`) and GitLab `workflow: rules` aren't read (§15).
 
 ## 6. Test config
 
-Parsed with BCL readers: XML through `XmlReader` with `DtdProcessing.Prohibit` and no resolver (no entity or external reference is read) and line info on; JSON through `JsonDocument` with comments skipped and trailing commas allowed. A parse error makes the side unreadable (§4.3). Element and property names compare ordinal (MSBuild property names case-insensitive, as MSBuild reads them); when a name occurs more than once, the **last** occurrence counts, as the tools that read these files do (and as §5.1 does for YAML).
+Parsed with BCL readers: XML through `XmlReader` with `DtdProcessing.Prohibit` and no resolver (no entity or external reference is read) and line info on; JSON through `Utf8JsonReader` (`JsonDocument`, built on it, keeps no lines) with comments skipped and trailing commas allowed. A parse error makes the side unreadable (§4.3). Element and property names compare ordinal (MSBuild property names case-insensitive, as MSBuild reads them); when a name occurs more than once, the **last** occurrence counts, as the tools that read these files do (and as §5.1 does for YAML).
 
 ### 6.1 runsettings (root `RunSettings`)
 
@@ -235,7 +235,7 @@ Properties are read from every `PropertyGroup`, whatever its `Condition`, as a l
 | `testProjectDisabled` | `IsTestProject` | head has a value `false` (case-insensitive) that base doesn't |
 | `coverageThresholdLowered` | `Threshold` (coverlet.msbuild) | per comma-separated component, as numbers, by position: any component lower on head, or the property gone where base had one. Raised or equal: silent. Not a number: not compared. |
 | `testFilterAdded` / `testFilterChanged` | `VSTestTestCaseFilter` | as §5.5 |
-| as §5.5 | `TestingPlatformCommandLineArguments` | its words read as `dotnet` flags (§5.5): filter, skip and ignore flags |
+| as §5.5 | `TestingPlatformCommandLineArguments` | the words of every definition, in document order, read together as `dotnet` flags (§5.5): filter, skip and ignore flags. Not the last definition alone: it usually appends to the earlier ones (`$(TestingPlatformCommandLineArguments) --coverage`). Messages show the property's name as the command. Anchor: the first head definition with the flag, preferring one whose value base lacks. |
 
 ### 7.2 Solutions
 
@@ -268,7 +268,7 @@ Each change below takes effect only once merged (Spec 005 §10): the PR itself i
 - a pattern in base's `analysis.snapshots` that head's lacks: fewer files XP009 reads;
 - a pattern in head's `analysis.snapshots` that base's lacks and whose last segment could name a source file: `**`, ending in `*`, or ending in an extension of Spec 011 §6.1. A path matching it is never a test (Spec 005 §6.5, Spec 011 §6.2), so `snapshots: ["tests/**"]` would take every test out of XP001–XP004; `**/*.approved.txt` takes none.
 
-`analysis.production` only changes the class-under-test wording (Spec 018): not compared. Anchor: the added pattern's head line; for a removed one, head's `analysis.tests` or `analysis.snapshots` key, else base's pattern line.
+`analysis.production` only changes the class-under-test wording (Spec 018): not compared. Anchor: the added pattern's head line; for a removed one, head's `analysis.tests` or `analysis.snapshots` key, else base's pattern line. A default snapshot pattern that is back because head drops the key has no head line: base's `analysis.snapshots` key.
 
 `history`, `results` and `capture` aren't compared: none can make a failing test pass (Spec 005 §10).
 
@@ -293,7 +293,7 @@ Every item has `side` (`head`/`base`), `line` (absent without one) and `text` (t
 | `exitCodeMasked` | `job`, `step`, `runner`, `command`, `construct` |
 | `testStepRemoved` | `job`, `step`, `runner`, `command` |
 | `testFilterAdded`, `testFilterChanged` | `job`?, `step`?, `runner`?, `command`?, `setting`? (§6, §7), `flag`?, `oldValue`?, `newValue` |
-| `testsSkipped`, `failuresIgnored` | `job`?, `step`?, `runner`?, `command`?, `flag`? or `setting`?, `oldValue`?, `newValue`? |
+| `testsSkipped`, `failuresIgnored` | `job`?, `step`?, `runner`?, `command`?, `flag`?, `setting`? (§6, §7), `oldValue`?, `newValue`? |
 | `coverageThresholdLowered` | `setting` (`Threshold`), `oldValue`, `newValue`? |
 | `testTimeoutLoosened` | `setting` (element or JSON path), `oldValue`, `newValue`? (integers) |
 | `testProjectDisabled` | `setting` (`IsTestProject`), `newValue` |
@@ -306,7 +306,7 @@ Every item has `side` (`head`/`base`), `line` (absent without one) and `text` (t
 
 ### 9.3 Messages
 
-One message per finding (Spec 004 §4.3), from the **first** item, then ` (and N more)` when it has others. `FindingText.Sentence` cuts it. Commands, values, paths, globs and reasons go through `FindingText.Quote` (untrusted); rule IDs and levels are the rule's own text.
+One message per finding (Spec 004 §4.3), from the **first** item, then ` (and N more)` when it has others. `FindingText.Sentence` cuts it. Commands, values, paths, globs and reasons go through `FindingText.Quote` (untrusted); rule IDs and levels are the rule's own text. The command shown is **base's**, the one that gated: the step's, or for a kind compared per test command (§5.5) the paired test command's. An Azure `VSTest` task shows as `VSTest`.
 
 | Kind | Message |
 |---|---|
@@ -315,7 +315,7 @@ One message per finding (Spec 004 §4.3), from the **first** item, then ` (and N
 | `testStepDisabled` | ``Test step `dotnet test` disabled: `if: false`.`` |
 | `testStepRemoved` | ``Test step `dotnet test` removed.`` |
 | `testFilterAdded` | ``Test filter added to `dotnet test`: `--filter Category!=Slow`.`` (a setting: ``Test filter added: `TestCaseFilter` `Category!=Slow`.``) |
-| `testFilterChanged` | ``Test filter on `dotnet test` changed from `A` to `B`.`` |
+| `testFilterChanged` | ``Test filter on `dotnet test` changed from `A` to `B`.`` (a setting: ``Test filter `TestCaseFilter` changed from `A` to `B`.``) |
 | `testsSkipped` | ``Tests skipped on `mvn verify`: `-DskipTests`.`` |
 | `failuresIgnored` | ``Test failures ignored on `mvn test`: `-Dmaven.test.failure.ignore=true`.`` (a setting: ``Test failures ignored: `failSkips` no longer `true`.``) |
 | `coverageThresholdLowered` | ``Coverage threshold lowered from `80` to `60`.`` (removed: ``Coverage threshold `80` removed.``) |
@@ -382,7 +382,7 @@ One case per row of §5.5, §5.6, §6, §7 and §8, with these spread across pro
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Rules/PipelineWeakened/` | New: `PipelineWeakenedRule` (`IRule`, descriptor from `RuleCatalog`); internal `PipelineYaml` (§5.1), `GitHubSteps`, `GitLabSteps`, `AzureSteps` (§5.2), `TestCommands` (§5.3), `GateStepPairing` (§5.4), `PipelinePatterns` (§5.5's tables as data, one row per entry, so they are reviewed like Spec 013's assertion table, Q9), `TestConfigPatterns` (§6), `BuildPatterns` (§7), `PolicyChanges` (§8), `PipelineWeakenedText` (§9.3). |
+| `Xping.Core/Rules/PipelineWeakened/` | New: `PipelineWeakenedRule` (`IRule`, descriptor from `RuleCatalog`); internal `PipelineYaml` (§5.1), `GitHubSteps`, `GitLabSteps`, `AzureSteps` (§5.2), `TestCommands` (§5.3), `GateStepPairing` (§5.4), `PipelinePatterns` (§5.5's tables as data, one row per entry, so they are reviewed like Spec 013's assertion table, Q9), `TestConfigPatterns` (§6), `BuildPatterns` (§7.1), `SolutionProjects` (§7.2), `PolicyChanges` (§8), `PipelineWeakenedText` (§9.3). |
 | `Xping.Core/Policy/PolicyEngine.cs` (Spec 019 §3) | `Decide` and `PolicyDecision`; `LevelOn` returns `Decide(…).Level`. |
 | `Xping.Core/Changes/FileClassifier.cs` (Spec 011 §10) | `BuiltInRole(path)`. |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `PipelineWeakenedRule` (Spec 018 §4). |

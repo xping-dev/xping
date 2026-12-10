@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "failuresIgnored",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Test failures ignored on `jest`: `--passWithNoTests`."
+  },
+  {
+    "kind": "failuresIgnored",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Test failures ignored on `mvn test`: `-Dmaven.test.failure.ignore=true`."
+  },
+  {
+    "kind": "failuresIgnored",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 5,
+    "message": "Test failures ignored on `dotnet test -c Release`: `--ignore-exit-code`."
+  }
+]

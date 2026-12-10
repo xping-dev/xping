@@ -1,0 +1,4 @@
+test:
+  script:
+    - set +e
+    - dotnet test

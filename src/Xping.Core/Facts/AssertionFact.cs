@@ -122,6 +122,12 @@ public sealed record ExpectedValue
 
     /// <summary>Whether the expression is a single literal.</summary>
     public bool Literal { get; init; }
+
+    /// <summary>
+    /// When the expression is a name the language's constant lookup folds to one literal (§3.3), that
+    /// literal, normalized. Absent otherwise, and always on a setup's return.
+    /// </summary>
+    public string? Resolved { get; init; }
 }
 
 /// <summary>Where an assertion's subject gets its value, inside the test (Q10, §3.3).</summary>

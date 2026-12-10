@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testFilterAdded",
+    "path": "ci/new.runsettings",
+    "side": "head",
+    "line": 3,
+    "message": "Test filter added: `TestCaseFilter` `Category=Smoke`."
+  },
+  {
+    "kind": "testFilterAdded",
+    "path": "unit.runsettings",
+    "side": "head",
+    "line": 5,
+    "message": "Test filter added: `TestCaseFilter` `Category!=Slow`."
+  },
+  {
+    "kind": "testFilterChanged",
+    "path": "unit.runsettings",
+    "side": "head",
+    "line": 8,
+    "message": "Test filter `Where` changed from `cat != Slow` to `cat != Slow and cat != Flaky`."
+  }
+]

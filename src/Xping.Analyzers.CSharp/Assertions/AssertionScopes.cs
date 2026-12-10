@@ -21,6 +21,7 @@ internal sealed class AssertionScopes
     private const string FromCallerKind = "xping.assertions.caller";
     private const string UnmappedKind = "xping.assertions.unmapped";
     private const string OriginalSpanKind = "xping.assertions.span";
+    private const string NameSpanKind = "xping.assertions.name";
 
     private readonly LocalScope _own;
     private readonly LocalScope? _caller;
@@ -62,7 +63,25 @@ internal sealed class AssertionScopes
     public static TextSpan? OriginalSpan(SyntaxNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        if (node.GetAnnotations(OriginalSpanKind).FirstOrDefault()?.Data is not { } data)
+        return SpanOf(node, OriginalSpanKind);
+    }
+
+    /// <summary>
+    /// The span a name (<c>N</c>, <c>T.N</c>) had in the tree before substitution detached it, so it
+    /// can still be looked up where it was written (Spec 014 §8.5). An argument's name gives its
+    /// span in the caller.
+    /// </summary>
+    /// <param name="node">The name.</param>
+    /// <returns>Its original span; null for syntax substitution didn't touch, or can't vouch for.</returns>
+    public static TextSpan? OriginalNameSpan(SyntaxNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        return SpanOf(node, NameSpanKind);
+    }
+
+    private static TextSpan? SpanOf(SyntaxNode node, string kind)
+    {
+        if (node.GetAnnotations(kind).FirstOrDefault()?.Data is not { } data)
             return null;
 
         int colon = data.IndexOf(':', StringComparison.Ordinal);
@@ -103,7 +122,13 @@ internal sealed class AssertionScopes
         if (names.Count == 0)
             return expression;
 
-        return expression.ReplaceNodes(names, (original, _) => Replacement(original));
+        // The result is detached, so the names left in it carry where they were written.
+        HashSet<SyntaxNode> parameters = [.. names];
+        return expression.ReplaceNodes(
+            expression.DescendantNodesAndSelf().Where(IsName),
+            (original, rewritten) => parameters.Contains(original)
+                ? Replacement((IdentifierNameSyntax)original)
+                : rewritten.WithAdditionalAnnotations(Written(NameSpanKind, original)));
     }
 
     private ExpressionSyntax Replacement(IdentifierNameSyntax name)
@@ -112,11 +137,12 @@ internal sealed class AssertionScopes
             return SyntaxFactory.IdentifierName(name.Identifier.ValueText).WithAdditionalAnnotations(new SyntaxAnnotation(UnmappedKind));
 
         // The copy is detached from the caller's tree, so a creation or call in it can't be matched
-        // to its construction by span: each carries the span it has in the caller.
+        // to its construction by span: each carries the span it has in the caller. Names do too,
+        // unless the helper writes the parameter again: it no longer holds the argument.
+        bool names = !_own.IsWritten(name.Identifier.ValueText);
         ExpressionSyntax replaced = argument.ReplaceNodes(
-            argument.DescendantNodesAndSelf().Where(n => n is BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax),
-            (original, rewritten) => rewritten.WithAdditionalAnnotations(
-                new SyntaxAnnotation(OriginalSpanKind, string.Create(CultureInfo.InvariantCulture, $"{original.SpanStart}:{original.Span.Length}"))));
+            argument.DescendantNodesAndSelf().Where(n => n is BaseObjectCreationExpressionSyntax or InvocationExpressionSyntax || (names && IsName(n))),
+            (original, rewritten) => rewritten.WithAdditionalAnnotations(Written(IsName(original) ? NameSpanKind : OriginalSpanKind, original)));
         replaced = replaced.WithoutTrivia();
 
         // Each name is marked, not only the argument: a rewrite of the syntax around a name (a
@@ -131,6 +157,11 @@ internal sealed class AssertionScopes
 
         return replaced.WithAdditionalAnnotations(new SyntaxAnnotation(FromCallerKind));
     }
+
+    private static bool IsName(SyntaxNode node) => node is IdentifierNameSyntax or MemberAccessExpressionSyntax;
+
+    private static SyntaxAnnotation Written(string kind, SyntaxNode original) =>
+        new(kind, string.Create(CultureInfo.InvariantCulture, $"{original.SpanStart}:{original.Span.Length}"));
 
     // Spec 012 §8.2's rule: not after `.` (a member), not a named-argument label, not an
     // initializer's member.

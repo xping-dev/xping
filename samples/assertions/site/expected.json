@@ -323,7 +323,8 @@
             "aspect": "value"
           },
           "expected": {
-            "fingerprint": "EUR"
+            "fingerprint": "EUR",
+            "resolved": "\u0022EUR\u0022"
           },
           "span": {
             "line": 57,
@@ -702,7 +703,8 @@
             "aspect": "value"
           },
           "expected": {
-            "fingerprint": "EUR"
+            "fingerprint": "EUR",
+            "resolved": "\u0022EUR\u0022"
           },
           "span": {
             "line": 111,

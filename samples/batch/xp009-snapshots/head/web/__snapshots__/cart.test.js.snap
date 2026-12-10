@@ -1,0 +1,5 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Cart renders a discount 1`] = `"10% off"`;
+
+exports[`Cart renders an empty cart 1`] = `"Your cart is empty."`;

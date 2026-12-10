@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "failuresIgnored",
+    "path": "qa/Directory.Build.props",
+    "side": "head",
+    "line": 3,
+    "message": "Test failures ignored on `TestingPlatformCommandLineArguments`: `--ignore-exit-code`."
+  },
+  {
+    "kind": "testsSkipped",
+    "path": "smoke/Directory.Build.props",
+    "side": "head",
+    "line": 3,
+    "message": "Tests skipped on `TestingPlatformCommandLineArguments`: `--list-tests`."
+  },
+  {
+    "kind": "testFilterAdded",
+    "path": "tests/Directory.Build.props",
+    "side": "head",
+    "line": 3,
+    "message": "Test filter added to `TestingPlatformCommandLineArguments`: `--filter-class Shop.SmokeTests`."
+  }
+]

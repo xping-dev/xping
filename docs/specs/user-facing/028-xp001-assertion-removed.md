@@ -279,7 +279,7 @@ Spec 027 §12's `samples/batch/` gets `xp001-problem2`, `xp001-q9` (the four Q9 
 | Where | Change |
 |---|---|
 | `Xping.Core/Rules/ChangeGroups.cs` | New: `ChangeGroup`, `ChangeGroups.Of` (§4). |
-| `Xping.Core/Rules/AssertionPairs.cs` | New: §6.1's matching with its rounds, internal, shared with XP009 (Spec 085 §4). Pairs carry both indices and unmatched lists are indices, so a rule can find each assertion's version. `SameExpectation` compares fingerprints until Spec 085 adds `expected.resolved` (`TODO(spec)`). |
+| `Xping.Core/Rules/AssertionPairs.cs` | New: §6.1's matching with its rounds, internal, shared with XP009 (Spec 085 §4). Pairs carry both indices and unmatched lists are indices, so a rule can find each assertion's version. `SameExpectation` reads `expected.resolved` where both sides have one (Spec 085 §5.1). |
 | `Xping.Core/Rules/AssertionRemoved/` | New: `AssertionRemovedRule` (`IRule`, descriptor from `RuleCatalog`), `LooserRatio`; internal `AssertionSide` (§5), `LevelComparison` (§7), `ParameterLoosening` (§8; not `ParameterComparison`, which `Xping.Core.Facts` already has for `NumericParameters.Compare`), `AssertionRemovedText` (§9.3 phrases and messages). |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `AssertionRemovedRule` (Spec 018 §4). |
 | `tests/Xping.Core.Tests/Rules/AssertionRemoved/` | §12, with the facts builder. |

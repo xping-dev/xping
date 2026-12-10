@@ -1,0 +1,8 @@
+<RunSettings>
+  <RunConfiguration>
+    <TreatNoTestsAsError>false</TreatNoTestsAsError>
+  </RunConfiguration>
+  <MSTest>
+    <MapNotRunnableToFailed>false</MapNotRunnableToFailed>
+  </MSTest>
+</RunSettings>

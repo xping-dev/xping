@@ -78,6 +78,7 @@ public sealed class AssertionRemovedFixtureTests
     [InlineData("equal-strength-rewrite")]
     [InlineData("q17-expected-changed")]
     [InlineData("expectation-unchanged")]
+    [InlineData("expected-local-changed")]
     [InlineData("renamed-reformatted")]
     [InlineData("disabled")]
     [InlineData("suppressed")]
