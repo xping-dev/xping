@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <Threshold>60</Threshold>
+  </PropertyGroup>
+</Project>

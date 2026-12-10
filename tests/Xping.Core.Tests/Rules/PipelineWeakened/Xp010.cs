@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Core.Changes;
 using Xping.Core.Facts;
 using Xping.Core.Findings;
 using Xping.Core.Rules;
@@ -9,7 +10,7 @@ using Xping.Core.Rules.PipelineWeakened;
 
 namespace Xping.Core.Tests.Rules.PipelineWeakened;
 
-/// <summary>XP010's cases (Spec 086 §12): pipeline files by hand.</summary>
+/// <summary>XP010's cases (Spec 086 §12): changed files by hand.</summary>
 internal static class Xp010
 {
     public const string Workflow = ".github/workflows/ci.yml";
@@ -76,5 +77,7 @@ internal static class Xp010
         lines.Length == 0 ? string.Empty : string.Concat(lines.Split('\n').Select(l => new string(' ', by) + l + "\n"));
 
     private static ChangedFile Pair(string path, string? oldPath, FileChangeStatus status, string? old, string? @new) =>
-        new(new SourceFilePair(path, oldPath, status, "other", old, @new, SameContent: old is not null && string.Equals(old, @new, StringComparison.Ordinal)), FileRole.Pipeline);
+        new(
+            new SourceFilePair(path, oldPath, status, "other", old, @new, SameContent: old is not null && string.Equals(old, @new, StringComparison.Ordinal)),
+            FileClassifier.BuiltInRole(oldPath ?? path) ?? FileClassifier.BuiltInRole(path) ?? FileRole.Production);
 }

@@ -1,0 +1,10 @@
+schemaVersion: 1.0
+policy:
+  rules:
+    XP001: block
+  agents:
+    default: block
+analysis:
+  tests:
+    - "qa/**"
+    - "checks/**"

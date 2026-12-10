@@ -1,0 +1,8 @@
+<RunSettings>
+  <RunConfiguration>
+    <TreatNoTestsAsError>true</TreatNoTestsAsError>
+  </RunConfiguration>
+  <MSTest>
+    <MapInconclusiveToFailed>True</MapInconclusiveToFailed>
+  </MSTest>
+</RunSettings>

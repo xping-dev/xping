@@ -513,7 +513,11 @@ public sealed class PipelineSignalTests
         [
             "failureAllowed", "exitCodeMasked", "testStepDisabled", "testStepRemoved", "testFilterAdded", "testFilterChanged", "testsSkipped",
             "failuresIgnored", "coverageThresholdLowered", "prTriggerRemoved", "pipelineUnreadable",
+            "testTimeoutLoosened", "testProjectDisabled", "testProjectRemoved", "policyLowered", "suppressionAdded", "analysisNarrowed",
             "orTrue", "thenSucceed", "errexitOff", "exitZero", "piped",
+            .. TestConfigPatterns.Filters.Concat(TestConfigPatterns.Timeouts).Select(s => s.Name),
+            .. TestConfigPatterns.FailureSwitches.Select(s => s.Name),
+            TestConfigPatterns.FailSkips, BuildPatterns.IsTestProject, BuildPatterns.VsTestFilter, BuildPatterns.PlatformArguments, PipelinePatterns.Threshold,
             .. PipelinePatterns.Flags.SelectMany(f => f.Names.Select(n => f.Form switch
             {
                 FlagForm.Prefix => n + "*",

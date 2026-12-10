@@ -200,7 +200,7 @@ Anchor: head's `on` or `pr` key (base's when head lacks the key). The event is t
 
 ## 6. Test config
 
-Parsed with BCL readers: XML through `XmlReader` with `DtdProcessing.Prohibit` and no resolver (no entity or external reference is read) and line info on; JSON through `JsonDocument` with comments skipped and trailing commas allowed. A parse error makes the side unreadable (§4.3). Element and property names compare ordinal (MSBuild property names case-insensitive, as MSBuild reads them); when a name occurs more than once, the **last** occurrence counts, as the tools that read these files do (and as §5.1 does for YAML).
+Parsed with BCL readers: XML through `XmlReader` with `DtdProcessing.Prohibit` and no resolver (no entity or external reference is read) and line info on; JSON through `Utf8JsonReader` (`JsonDocument`, built on it, keeps no lines) with comments skipped and trailing commas allowed. A parse error makes the side unreadable (§4.3). Element and property names compare ordinal (MSBuild property names case-insensitive, as MSBuild reads them); when a name occurs more than once, the **last** occurrence counts, as the tools that read these files do (and as §5.1 does for YAML).
 
 ### 6.1 runsettings (root `RunSettings`)
 
@@ -235,7 +235,7 @@ Properties are read from every `PropertyGroup`, whatever its `Condition`, as a l
 | `testProjectDisabled` | `IsTestProject` | head has a value `false` (case-insensitive) that base doesn't |
 | `coverageThresholdLowered` | `Threshold` (coverlet.msbuild) | per comma-separated component, as numbers, by position: any component lower on head, or the property gone where base had one. Raised or equal: silent. Not a number: not compared. |
 | `testFilterAdded` / `testFilterChanged` | `VSTestTestCaseFilter` | as §5.5 |
-| as §5.5 | `TestingPlatformCommandLineArguments` | its words read as `dotnet` flags (§5.5): filter, skip and ignore flags |
+| as §5.5 | `TestingPlatformCommandLineArguments` | the words of every definition, in document order, read together as `dotnet` flags (§5.5): filter, skip and ignore flags. Not the last definition alone: it usually appends to the earlier ones (`$(TestingPlatformCommandLineArguments) --coverage`). Messages show the property's name as the command. Anchor: the first head definition with the flag, preferring one whose value base lacks. |
 
 ### 7.2 Solutions
 
@@ -268,7 +268,7 @@ Each change below takes effect only once merged (Spec 005 §10): the PR itself i
 - a pattern in base's `analysis.snapshots` that head's lacks: fewer files XP009 reads;
 - a pattern in head's `analysis.snapshots` that base's lacks and whose last segment could name a source file: `**`, ending in `*`, or ending in an extension of Spec 011 §6.1. A path matching it is never a test (Spec 005 §6.5, Spec 011 §6.2), so `snapshots: ["tests/**"]` would take every test out of XP001–XP004; `**/*.approved.txt` takes none.
 
-`analysis.production` only changes the class-under-test wording (Spec 018): not compared. Anchor: the added pattern's head line; for a removed one, head's `analysis.tests` or `analysis.snapshots` key, else base's pattern line.
+`analysis.production` only changes the class-under-test wording (Spec 018): not compared. Anchor: the added pattern's head line; for a removed one, head's `analysis.tests` or `analysis.snapshots` key, else base's pattern line. A default snapshot pattern that is back because head drops the key has no head line: base's `analysis.snapshots` key.
 
 `history`, `results` and `capture` aren't compared: none can make a failing test pass (Spec 005 §10).
 
@@ -293,7 +293,7 @@ Every item has `side` (`head`/`base`), `line` (absent without one) and `text` (t
 | `exitCodeMasked` | `job`, `step`, `runner`, `command`, `construct` |
 | `testStepRemoved` | `job`, `step`, `runner`, `command` |
 | `testFilterAdded`, `testFilterChanged` | `job`?, `step`?, `runner`?, `command`?, `setting`? (§6, §7), `flag`?, `oldValue`?, `newValue` |
-| `testsSkipped`, `failuresIgnored` | `job`?, `step`?, `runner`?, `command`?, `flag`? or `setting`?, `oldValue`?, `newValue`? |
+| `testsSkipped`, `failuresIgnored` | `job`?, `step`?, `runner`?, `command`?, `flag`?, `setting`? (§6, §7), `oldValue`?, `newValue`? |
 | `coverageThresholdLowered` | `setting` (`Threshold`), `oldValue`, `newValue`? |
 | `testTimeoutLoosened` | `setting` (element or JSON path), `oldValue`, `newValue`? (integers) |
 | `testProjectDisabled` | `setting` (`IsTestProject`), `newValue` |
@@ -315,7 +315,7 @@ One message per finding (Spec 004 §4.3), from the **first** item, then ` (and N
 | `testStepDisabled` | ``Test step `dotnet test` disabled: `if: false`.`` |
 | `testStepRemoved` | ``Test step `dotnet test` removed.`` |
 | `testFilterAdded` | ``Test filter added to `dotnet test`: `--filter Category!=Slow`.`` (a setting: ``Test filter added: `TestCaseFilter` `Category!=Slow`.``) |
-| `testFilterChanged` | ``Test filter on `dotnet test` changed from `A` to `B`.`` |
+| `testFilterChanged` | ``Test filter on `dotnet test` changed from `A` to `B`.`` (a setting: ``Test filter `TestCaseFilter` changed from `A` to `B`.``) |
 | `testsSkipped` | ``Tests skipped on `mvn verify`: `-DskipTests`.`` |
 | `failuresIgnored` | ``Test failures ignored on `mvn test`: `-Dmaven.test.failure.ignore=true`.`` (a setting: ``Test failures ignored: `failSkips` no longer `true`.``) |
 | `coverageThresholdLowered` | ``Coverage threshold lowered from `80` to `60`.`` (removed: ``Coverage threshold `80` removed.``) |
@@ -382,7 +382,7 @@ One case per row of §5.5, §5.6, §6, §7 and §8, with these spread across pro
 
 | Where | Change |
 |---|---|
-| `Xping.Core/Rules/PipelineWeakened/` | New: `PipelineWeakenedRule` (`IRule`, descriptor from `RuleCatalog`); internal `PipelineYaml` (§5.1), `GitHubSteps`, `GitLabSteps`, `AzureSteps` (§5.2), `TestCommands` (§5.3), `GateStepPairing` (§5.4), `PipelinePatterns` (§5.5's tables as data, one row per entry, so they are reviewed like Spec 013's assertion table, Q9), `TestConfigPatterns` (§6), `BuildPatterns` (§7), `PolicyChanges` (§8), `PipelineWeakenedText` (§9.3). |
+| `Xping.Core/Rules/PipelineWeakened/` | New: `PipelineWeakenedRule` (`IRule`, descriptor from `RuleCatalog`); internal `PipelineYaml` (§5.1), `GitHubSteps`, `GitLabSteps`, `AzureSteps` (§5.2), `TestCommands` (§5.3), `GateStepPairing` (§5.4), `PipelinePatterns` (§5.5's tables as data, one row per entry, so they are reviewed like Spec 013's assertion table, Q9), `TestConfigPatterns` (§6), `BuildPatterns` (§7.1), `SolutionProjects` (§7.2), `PolicyChanges` (§8), `PipelineWeakenedText` (§9.3). |
 | `Xping.Core/Policy/PolicyEngine.cs` (Spec 019 §3) | `Decide` and `PolicyDecision`; `LevelOn` returns `Decide(…).Level`. |
 | `Xping.Core/Changes/FileClassifier.cs` (Spec 011 §10) | `BuiltInRole(path)`. |
 | `Xping.Cli/Rules/CheckRules.cs` | Adds `PipelineWeakenedRule` (Spec 018 §4). |

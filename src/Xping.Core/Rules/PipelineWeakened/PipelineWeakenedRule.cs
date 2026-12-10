@@ -4,13 +4,14 @@
 using System.Globalization;
 using Xping.Core.Facts;
 using Xping.Core.Findings;
+using Xping.Core.Rules.Inputs;
 
 namespace Xping.Core.Rules.PipelineWeakened;
 
 /// <summary>
 /// XP010 (Spec 086): an edit outside test code that makes failing tests stop failing the build. It
-/// compares both versions of each changed pipeline file as trees, so reformatting fires nothing.
-/// TODO(spec): test config, build files and <c>.xping.yml</c> (Spec 086 §6–§8, phase 2).
+/// compares both versions of each changed pipeline, test config and build file as trees, so
+/// reformatting fires nothing.
 /// </summary>
 public sealed class PipelineWeakenedRule : IRule
 {
@@ -26,10 +27,13 @@ public sealed class PipelineWeakenedRule : IRule
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
+        IReadOnlyList<ChangedFile> changed = context.ChangedFiles ?? [];
+
         // §9.1: one finding per kind and anchor line in a file; the line's number isn't part of it.
         return
         [
-            .. PipelineSignals.Find(context.ChangedFiles ?? [])
+            .. PipelineSignals.Find(changed)
+                .Concat(SettingsSignals.Find(changed))
                 .GroupBy(s => (s.File, s.Kind, Anchor: TestCommands.Collapse(s.Text)))
                 .Select(g => Report(g.Key.File, g.Key.Kind, g.Key.Anchor, g)),
         ];
@@ -69,8 +73,8 @@ public sealed class PipelineWeakenedRule : IRule
         };
         if (signal.Line is { } line)
             data["line"] = EvidenceValue.Of(line);
-        foreach ((string key, string value) in signal.Data)
-            data[key] = EvidenceValue.Of(value);
+        foreach ((string key, EvidenceValue value) in signal.Data)
+            data[key] = value;
 
         return new Evidence(signal.Kind, EvidenceSource.Diff, data, FindingText.Sentence(signal.Message + "."));
     }
