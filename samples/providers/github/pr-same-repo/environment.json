@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/image:ubuntu26/job:record-context.yml:record",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64", "image": "ubuntu26" },
+  "job": { "name": "record-context.yml:record" },
+  "runner": { "name": "GitHub Actions 1000000012", "type": "hosted", "cpuCount": 4 }
+}

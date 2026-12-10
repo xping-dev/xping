@@ -61,3 +61,6 @@ docs/reference/config.md text eol=lf
 docs/reference/commands.md text eol=lf
 src/Xping.Core/Rules/Guides/** text eol=lf
 samples/config/full.xping.yml text eol=lf
+
+# Recorded provider contexts are compared byte for byte (Spec 047 §3.3).
+samples/providers/github/** text eol=lf

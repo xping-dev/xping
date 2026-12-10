@@ -1,0 +1,26 @@
+# Spec 047 §3.1: the reusable workflow ci.yml calls twice (the reusable fixture).
+# Copied into the throwaway test repo; never runs in this one. Maps no token.
+name: test
+on:
+  workflow_call:
+    inputs:
+      caller:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record
+        run: |
+          env | grep -E '^(GITHUB_|RUNNER_|ImageOS=|ImageVersion=|CI=)' | grep -vE '^(GITHUB_TOKEN|ACTIONS_)' | sort > env
+          cp "$GITHUB_EVENT_PATH" event.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.caller }}
+          path: |
+            env
+            event.json

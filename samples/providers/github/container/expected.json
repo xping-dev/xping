@@ -1,0 +1,28 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "push",
+  "runId": "48531704801",
+  "runAttempt": 1,
+  "jobAttempt": "1",
+  "commitSha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+  "branch": "main",
+  "defaultBranch": "main",
+  "job": {
+    "name": "ci.yml:container"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000003"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": true
+}

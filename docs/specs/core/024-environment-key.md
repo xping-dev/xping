@@ -245,7 +245,7 @@ Pure: no IO, no clock. XP002 calls it from its `RuleInputs` (`Results`, `Baselin
 | Path | Content |
 |---|---|
 | `samples/providers/<provider>/<case>.env` | Spec 008's env fixtures, extended with the variables of §4.2 and §5. |
-| `samples/providers/<provider>/<case>.environment.json` | The expected session `environment` block, key included, for that `.env` and fixed host facts (`linux`, `x64`, 4 CPUs). |
+| `samples/providers/<provider>/<case>.environment.json` (a recorded GitHub fixture: `<fixture>/environment.json`, Spec 047 §3.1) | The expected session `environment` block, key included, for that `.env` and fixed host facts (`linux`, `x64`, 4 CPUs). |
 
 Cases per provider:
 

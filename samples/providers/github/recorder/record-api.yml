@@ -1,0 +1,98 @@
+# Spec 047 §8: records the API responses. Copied into the throwaway test repo with record-api.sh
+# in .github/; never runs in this one. The token reaches the curl steps only.
+name: record-api
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: An open same-repo pull request
+        required: true
+      fork-sha:
+        description: The head commit of an open fork pull request
+        required: true
+
+permissions: {}
+
+jobs:
+  # Fails on its first attempt, so that "Re-run failed jobs" records attempt 2.
+  lookups:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          FORK_SHA: ${{ inputs.fork-sha }}
+        run: |
+          . .github/record-api.sh
+          repo=/repos/$GITHUB_REPOSITORY
+          attempt=$repo/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            rec run-attempt GET "$attempt"
+            rec jobs-page-1 GET "$attempt/jobs?per_page=100&page=1"
+            rec repository GET "$repo"
+            rec pull GET "$repo/pulls/$PR"
+            rec commit-pulls-fork GET "$repo/commits/$FORK_SHA/pulls?per_page=100"
+            rec pulls-open GET "$repo/pulls?state=open&sort=updated&direction=desc&per_page=100&page=1"
+            rec user-forbidden GET /user
+            rec comment-created POST "$repo/issues/$PR/comments" '{"body":"<!-- xping:check -->\nfirst"}'
+            rec filler POST "$repo/issues/$PR/comments" '{"body":"second"}'
+            rec filler POST "$repo/issues/$PR/comments" '{"body":"third"}'
+            rm api/filler.json
+            rec issue-comments-page-1 GET "$repo/issues/$PR/comments?per_page=2&page=1"
+            rec issue-comments-page-2 GET "$repo/issues/$PR/comments?per_page=2&page=2"
+            rec comment-updated PATCH "$repo/issues/comments/$(jq .body.id api/comment-created.json)" '{"body":"<!-- xping:check -->\nedited"}'
+          else
+            rec run-attempt-2 GET "$attempt"
+            rec jobs-attempt-2 GET "$attempt/jobs?per_page=100&page=1"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-lookups-${{ github.run_attempt }}
+          path: api
+      - if: github.run_attempt == 1
+        run: exit 1
+
+  no-permissions:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Record
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sSfo record-api.sh "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/record-api.sh"
+          . ./record-api.sh
+          rec jobs-forbidden GET "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100&page=1"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-no-permissions-${{ github.run_attempt }}
+          path: api
+
+  read-only:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          . .github/record-api.sh
+          rec comment-forbidden POST "/repos/$GITHUB_REPOSITORY/issues/$PR/comments" '{"body":"refused"}'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-read-only-${{ github.run_attempt }}
+          path: api

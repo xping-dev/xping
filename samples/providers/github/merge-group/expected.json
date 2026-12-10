@@ -1,0 +1,33 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "mergeQueue",
+  "runId": "48543215568",
+  "runAttempt": 1,
+  "jobAttempt": "1",
+  "commitSha": "dad0e64559303caa7dccc3bbe6650a629e2e4c6d",
+  "branch": "gh-readonly-queue/main/pr-2-8d75633d2616fb0c1b798ff0faf0c728114f4077",
+  "defaultBranch": "main",
+  "diffBase": {
+    "sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000028"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

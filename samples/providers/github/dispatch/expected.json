@@ -1,0 +1,29 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "manual",
+  "runId": "48531872235",
+  "runAttempt": 1,
+  "jobAttempt": "1",
+  "commitSha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+  "branch": "main",
+  "defaultBranch": "main",
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000011"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": true
+}
