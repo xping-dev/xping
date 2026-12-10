@@ -1,0 +1,12 @@
+jobs:
+    test:
+        steps:
+            # The whole suite.
+            - run: dotnet test -c Release --filter "Category!=Slow"
+              name: Test
+        runs-on: ubuntu-latest
+
+on:
+    pull_request:
+    push:
+name: "CI"

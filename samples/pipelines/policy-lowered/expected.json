@@ -1,0 +1,37 @@
+[
+  {
+    "kind": "policyLowered",
+    "path": ".xping.yml",
+    "side": "head",
+    "line": 4,
+    "message": "Policy for XP001 lowered from block to info; takes effect once merged."
+  },
+  {
+    "kind": "policyLowered",
+    "path": ".xping.yml",
+    "side": "head",
+    "line": 8,
+    "message": "Policy for XP001 lowered from block to off under `legacy/**`; takes effect once merged (and 16 more)."
+  },
+  {
+    "kind": "suppressionAdded",
+    "path": ".xping.yml",
+    "side": "head",
+    "line": 10,
+    "message": "Suppression of XP003 on `tests/**` added; takes effect once merged."
+  },
+  {
+    "kind": "analysisNarrowed",
+    "path": ".xping.yml",
+    "side": "head",
+    "line": 14,
+    "message": "Glob `qa/**` removed from analysis.tests; takes effect once merged."
+  },
+  {
+    "kind": "policyLowered",
+    "path": ".xping.yml",
+    "side": "base",
+    "line": 6,
+    "message": "Policy for XP002 lowered from block to warn for agent PRs; takes effect once merged (and 7 more)."
+  }
+]

@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "failuresIgnored",
+    "path": "unit.runsettings",
+    "side": "head",
+    "line": 3,
+    "message": "Test failures ignored: `TreatNoTestsAsError` no longer `true`."
+  },
+  {
+    "kind": "failuresIgnored",
+    "path": "unit.runsettings",
+    "side": "head",
+    "line": 6,
+    "message": "Test failures ignored: `MapNotRunnableToFailed` no longer `true`."
+  },
+  {
+    "kind": "failuresIgnored",
+    "path": "unit.runsettings",
+    "side": "base",
+    "line": 6,
+    "message": "Test failures ignored: `MapInconclusiveToFailed` no longer `true`."
+  }
+]

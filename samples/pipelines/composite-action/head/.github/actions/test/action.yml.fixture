@@ -1,0 +1,7 @@
+name: Test
+runs:
+  using: composite
+  steps:
+    - run: dotnet test
+      shell: bash
+      continue-on-error: true

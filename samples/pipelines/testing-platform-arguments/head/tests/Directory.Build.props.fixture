@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <TestingPlatformCommandLineArguments>--report-trx --filter-class Shop.SmokeTests</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+</Project>

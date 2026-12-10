@@ -1,0 +1,9 @@
+stages:
+  - stage: Verify
+    jobs:
+      - job: Web
+        steps:
+          - bash: npm test
+      - job: Service
+        steps:
+          - bash: go test ./...

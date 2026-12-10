@@ -1,0 +1,11 @@
+<RunSettings>
+  <RunConfiguration>
+    <TestSessionTimeout>600000</TestSessionTimeout>
+  </RunConfiguration>
+  <MSTest>
+    <TestTimeout>5000</TestTimeout>
+  </MSTest>
+  <NUnit>
+    <DefaultTimeout>2000</DefaultTimeout>
+  </NUnit>
+</RunSettings>

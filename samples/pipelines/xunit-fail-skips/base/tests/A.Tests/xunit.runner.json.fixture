@@ -1,0 +1,5 @@
+{
+  // Skipped tests fail the run.
+  "failSkips": true,
+  "parallelizeAssembly": true,
+}

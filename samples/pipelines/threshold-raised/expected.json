@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "coverageThresholdLowered",
+    "path": "lowered/Directory.Build.props",
+    "side": "head",
+    "line": 3,
+    "message": "Coverage threshold lowered from `80` to `60`."
+  }
+]

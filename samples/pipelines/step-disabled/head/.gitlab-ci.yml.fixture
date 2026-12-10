@@ -1,0 +1,3 @@
+test:
+  script: dotnet test
+  when: manual
