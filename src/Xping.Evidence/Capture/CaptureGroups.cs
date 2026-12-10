@@ -119,9 +119,11 @@ public static class CaptureGroups
         var counts = new Dictionary<SessionSkipReason, int>();
         List<CaptureGroup> matching = [];
         List<CaptureGroup> runless = [];
+        bool seen = false;
         foreach (CaptureGroup group in groups)
         {
             SessionSkipReason? reason = Mismatch(group.Summary, run);
+            seen |= reason is null;
             if (reason == SessionSkipReason.NoRunRecorded)
                 runless.Add(group);
             else if (group.IsEmpty)
@@ -132,9 +134,9 @@ public static class CaptureGroups
                 matching.Add(group);
         }
 
-        // As Spec 022 §7.1: a run-less group is read only when no group says it is this run's, and
-        // never in a re-run, where it could be any attempt's.
-        if (matching.Count == 0 && run.RunAttempt is null or <= 1)
+        // As Spec 022 §7.1: a run-less group is read only when no group says it is this run's
+        // (an empty one says so too: this run's capture read nothing), and never in a re-run, where it could be any attempt's.
+        if (!seen && run.RunAttempt is null or <= 1)
         {
             // An empty group may anchor: a step that read nothing this run must not bring in an
             // older run's group.

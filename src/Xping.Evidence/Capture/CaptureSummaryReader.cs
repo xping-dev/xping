@@ -93,7 +93,8 @@ public static class CaptureSummaryReader
             using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(path) is var bytes && bytes.AsSpan().StartsWith(Bom) ? bytes.AsMemory(Bom.Length) : bytes);
             return Read(document.RootElement, out problem);
         }
-        catch (Exception e) when (e is JsonException || IsUnreadable(e))
+        // InvalidOperationException: a string that isn't valid UTF-16, found only when it is read.
+        catch (Exception e) when (e is JsonException or InvalidOperationException || IsUnreadable(e))
         {
             problem = e.Message;
             return null;

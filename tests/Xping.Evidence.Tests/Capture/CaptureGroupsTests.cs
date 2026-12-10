@@ -136,6 +136,29 @@ public sealed class CaptureGroupsTests : IDisposable
     }
 
     [Fact]
+    public void AnEmptyGroupOfThisRunStopsTheFallback()
+    {
+        CaptureSamples.Place("complete", At("old"), summary: CaptureSamples.NoRun);
+        CaptureSamples.Place("cancelled", At("empty"));
+
+        Assert.Empty(Select(CaptureSamples.Run()));
+    }
+
+    [Fact]
+    public void ATextThatIsNotUnicodeSkipsTheGroupWithXPD033()
+    {
+        const string name = "headCommit";
+        CaptureSamples.Place("complete", At("a"));
+        string path = Path.Combine(At("a"), "summary.json");
+        string json = File.ReadAllText(path);
+        int value = json.IndexOf(name, StringComparison.Ordinal) + name.Length + 3;
+        File.WriteAllText(path, json.Insert(value, "\\ud800"));
+
+        Assert.Empty(Select(CaptureSamples.Run()));
+        Assert.Equal(DiagnosticCodes.StoredSessionUnreadable, Assert.Single(_diagnostics).Code);
+    }
+
+    [Fact]
     public void LocallyGroupsWithinTwoMinutesAreChained()
     {
         // The sample runs for 161.78 s: "near" ends 2 minutes before "new" starts, "far" 3.

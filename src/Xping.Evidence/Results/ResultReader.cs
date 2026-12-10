@@ -198,7 +198,9 @@ public sealed class ResultReader
         foreach (string store in listing.Stores)
         {
             StoreSelection selection = await _stores.SelectAsync(store, context, ct).ConfigureAwait(false);
-            stores.Add((store, WithoutCaptured(store, selection, listing.Groups)));
+
+            // Where only one of the two is read, nothing can be read twice.
+            stores.Add((store, listing.NewerOfGroupsAndStore ? selection : WithoutCaptured(store, selection, listing.Groups)));
         }
 
         IReadOnlyList<CaptureSelection> groups = listing.Groups;
@@ -256,8 +258,10 @@ public sealed class ResultReader
         CaptureSummaryHead[] captured =
         [
             .. groups
-                .Where(g => g.Folder is not null && string.Equals(Path.GetDirectoryName(g.Folder), home, StringComparison.Ordinal))
                 .SelectMany(g => g.Groups)
+                .Where(g => Path.GetDirectoryName(g.Directory) is { } folder
+                    && CaptureGroups.IsCaptureFolder(new DirectoryInfo(folder))
+                    && string.Equals(Path.GetDirectoryName(folder), home, StringComparison.Ordinal))
                 .Select(g => g.Summary),
         ];
         if (captured.Length == 0)

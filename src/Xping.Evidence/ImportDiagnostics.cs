@@ -305,7 +305,7 @@ public static class ImportDiagnostics
             : $"the session store ({store})";
         return DiagnosticCodes.Create(
             DiagnosticCodes.ResultsFromCaptureOnly,
-            $"This run's capture groups were read, so {notRead} was not. Wrap every test step in xping capture, or pass --results.");
+            $"Capture groups were read, so {notRead} was not. Wrap every test step in xping capture, or pass --results.");
     }
 
     private static string Reasons(IReadOnlyDictionary<SessionSkipReason, int> counts)

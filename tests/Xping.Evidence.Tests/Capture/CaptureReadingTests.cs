@@ -251,6 +251,31 @@ public sealed class CaptureReadingTests : IDisposable
 
         Place("complete", "a", summary: s => Span(s, starts[0]));
         Assert.Equal(["a"], Folders(await ReadResultsAsync(null, ".xping")));
+        Assert.Equal(["a"], Folders(await ReadResultsAsync(null, ".xping", ".xping/capture/a")));
+    }
+
+    [Fact]
+    public async Task AStoreReadInsteadOfTheGroupsIsReadWhole()
+    {
+        // Two captures overlapped: the store's run is inside the older one's span, and after the
+        // newer one's end.
+        StoreCases.Write("solution-run", StoreSessions);
+        StoreSelection store = await new SessionStoreReader(SessionSamples.Importer).SelectAsync(StoreSessions, Context(null), Ct);
+        DateTime floor = store.RunStart!.Value;
+        void Span(JsonObject summary, double from, double to)
+        {
+            summary.Remove("headCommit");
+            summary["startedAt"] = Utc(floor.AddMinutes(from));
+            summary["endedAt"] = Utc(floor.AddMinutes(to));
+        }
+
+        Place("complete", "older", summary: s => Span(s, -20, 20));
+        Place("complete", "newer", summary: s => Span(s, -15, -14));
+
+        ResultRead read = await ReadDefaultAsync(null);
+
+        Assert.Equal(["sessions"], Folders(read));
+        Assert.Equal(store.Sessions.Count, read.Inputs.Count);
     }
 
     [Fact]
