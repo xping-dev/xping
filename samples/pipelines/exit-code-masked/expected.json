@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "exitCodeMasked",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 8,
+    "message": "Exit code of `dotnet test` masked: `dotnet test || true`."
+  },
+  {
+    "kind": "exitCodeMasked",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 3,
+    "message": "Exit code of `dotnet test` masked: `set +e`."
+  },
+  {
+    "kind": "exitCodeMasked",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 3,
+    "message": "Exit code of `dotnet test` masked: `dotnet test | tee test.log`."
+  },
+  {
+    "kind": "exitCodeMasked",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 4,
+    "message": "Exit code of `dotnet test` masked: `exit 0`."
+  }
+]

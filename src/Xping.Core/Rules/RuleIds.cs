@@ -7,9 +7,6 @@ namespace Xping.Core.Rules;
 /// Stable rule identifiers (Spec 004 §3.3). IDs are never reused or renumbered: suppressions and
 /// policies refer to them.
 /// </summary>
-/// <remarks>
-/// TODO(spec): XP010's rule class (Spec 086).
-/// </remarks>
 public static class RuleIds
 {
     /// <summary>An assertion was removed or weakened.</summary>

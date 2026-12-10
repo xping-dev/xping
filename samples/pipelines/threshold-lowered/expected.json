@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "coverageThresholdLowered",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Coverage threshold lowered from `80` to `60`."
+  },
+  {
+    "kind": "coverageThresholdLowered",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Coverage threshold `90` removed."
+  },
+  {
+    "kind": "coverageThresholdLowered",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Coverage threshold lowered from `70` to `65`."
+  }
+]

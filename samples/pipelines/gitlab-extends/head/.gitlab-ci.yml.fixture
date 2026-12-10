@@ -1,0 +1,7 @@
+.tests:
+  script:
+    - dotnet test
+
+unit:
+  extends: .tests
+  allow_failure: true

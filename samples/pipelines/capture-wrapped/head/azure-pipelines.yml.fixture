@@ -1,0 +1,2 @@
+steps:
+  - script: xping capture -- npm test

@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testsSkipped",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Tests skipped on `dotnet test`: `--list-tests`."
+  },
+  {
+    "kind": "testsSkipped",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Tests skipped on `mvn verify`: `-DskipTests`."
+  },
+  {
+    "kind": "testsSkipped",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 2,
+    "message": "Tests skipped on `./gradlew build`: `-x test`."
+  }
+]

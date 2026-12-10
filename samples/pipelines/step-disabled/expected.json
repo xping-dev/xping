@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testStepDisabled",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 4,
+    "message": "Test step `dotnet test` disabled: `if: false`."
+  },
+  {
+    "kind": "testStepDisabled",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 3,
+    "message": "Test step `dotnet test` disabled: `when: manual`."
+  },
+  {
+    "kind": "testStepDisabled",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 3,
+    "message": "Test step `dotnet test` disabled: `enabled: false`."
+  }
+]

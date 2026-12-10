@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "failureAllowed",
+    "path": ".github/actions/test/action.yml",
+    "side": "head",
+    "line": 7,
+    "message": "Test step `dotnet test` may now fail without failing the build: `continue-on-error: true`."
+  }
+]

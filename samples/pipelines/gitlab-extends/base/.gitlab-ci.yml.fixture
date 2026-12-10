@@ -1,0 +1,6 @@
+.tests:
+  script:
+    - dotnet test
+
+unit:
+  extends: .tests

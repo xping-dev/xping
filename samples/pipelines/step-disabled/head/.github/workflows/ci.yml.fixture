@@ -1,0 +1,7 @@
+on: pull_request
+jobs:
+  test:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: dotnet test
