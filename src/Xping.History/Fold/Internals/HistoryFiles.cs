@@ -19,6 +19,13 @@ internal static partial class HistoryFiles
 
     public static bool IsShard(string path) => ShardPattern().IsMatch(path);
 
+    /// <summary>
+    /// Every file under <c>changes/</c>, ordinal (Spec 083 §5.4). All are read: one not named by its
+    /// commit is an invalid change file, reported and left in place, never ignored.
+    /// </summary>
+    public static IReadOnlyList<string> Changes(IHistorySnapshot snapshot) =>
+        [.. snapshot.List(HistoryPaths.Changes).Order(StringComparer.Ordinal)];
+
     public static IReadOnlyList<string> Shards(IHistorySnapshot snapshot) =>
         [.. snapshot.List(HistoryPaths.Shards).Where(IsShard).Order(StringComparer.Ordinal)];
 

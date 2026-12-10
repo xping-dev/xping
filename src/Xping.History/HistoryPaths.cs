@@ -16,6 +16,12 @@ public static class HistoryPaths
     /// <summary>The folder of run files, one per job.</summary>
     public const string Runs = "runs/";
 
+    /// <summary>The folder of change files (Spec 083 §5).</summary>
+    public const string Changes = "changes/";
+
+    /// <summary>The folder of the compaction state, the shards and the fold markers.</summary>
+    public const string Stats = "stats/";
+
     /// <summary>The compaction state.</summary>
     public const string State = "stats/state.json";
 
@@ -42,6 +48,22 @@ public static class HistoryPaths
     }
 
     /// <summary>
+    /// The change file of a commit: <c>changes/&lt;xx&gt;/&lt;commitSha&gt;.json</c>, where <c>xx</c> is
+    /// the SHA's first two characters (Spec 083 §5.1), so an append rewrites one small subtree.
+    /// </summary>
+    /// <param name="commitSha">The commit's SHA, lowercase hex.</param>
+    /// <returns>The file's path.</returns>
+    /// <exception cref="ArgumentException">The SHA is shorter than two characters.</exception>
+    public static string Change(string commitSha)
+    {
+        ArgumentNullException.ThrowIfNull(commitSha);
+        if (commitSha.Length < 2)
+            throw new ArgumentException($"'{commitSha}' is not a commit SHA.", nameof(commitSha));
+
+        return $"{Changes}{commitSha[..2]}/{commitSha}.json";
+    }
+
+    /// <summary>
     /// The shard that holds a test key's entries: <c>stats/tests/&lt;xx&gt;.json</c>, where <c>xx</c>
     /// is the first two lowercase hex characters of SHA-256 over the UTF-8 declaration key (Spec 006
     /// §6.2). Every case, concrete class, environment and target of one declaration share it.
@@ -54,5 +76,20 @@ public static class HistoryPaths
 
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(IdentityKeys.DeclarationKey(testKey)));
         return Shards + Convert.ToHexStringLower(hash, 0, 1) + ".json";
+    }
+
+    /// <summary>
+    /// Whether a path is a history path (Spec 084 §2): <see cref="Meta"/>, or under <see cref="Runs"/>,
+    /// <see cref="Changes"/> or <see cref="Stats"/>. Other files on the branch are ignored.
+    /// </summary>
+    /// <param name="path">A path on the branch.</param>
+    /// <returns>Whether it is one.</returns>
+    public static bool IsHistoryPath(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return path == Meta
+            || path.StartsWith(Runs, StringComparison.Ordinal)
+            || path.StartsWith(Changes, StringComparison.Ordinal)
+            || path.StartsWith(Stats, StringComparison.Ordinal);
     }
 }

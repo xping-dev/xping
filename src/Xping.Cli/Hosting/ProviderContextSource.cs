@@ -6,6 +6,7 @@ using Xping.Core.Diagnostics;
 using Xping.Providers;
 using Xping.Providers.Comments;
 using Xping.Providers.Environment;
+using Xping.Providers.Summary;
 
 namespace Xping.Cli.Hosting;
 
@@ -56,10 +57,16 @@ internal sealed partial class ProviderContextSource(
     /// </summary>
     /// <param name="time">The clock a rate limit's reset time is measured with.</param>
     /// <returns>The client; <see langword="null"/> before <see cref="Resolve"/> or without a provider.</returns>
-    /// <remarks>TODO(spec 038): <c>check</c>'s posting stage builds <c>PrCommentReporter</c> with it.</remarks>
     public IVcsProvider? CreateCommentClient(TimeProvider time) =>
         _resolution is { Adapter: { } adapter, Context: not null }
             ? adapter.CreateCommentClient(_http.Value, time)
+            : null;
+
+    /// <summary>Where the detected provider's CI summary goes (Spec 036 §4). Pure: env and the process ID.</summary>
+    /// <returns>The target; <see langword="null"/> before <see cref="Resolve"/> or without a provider.</returns>
+    public SummaryTarget? ReadSummaryTarget() =>
+        _resolution is { Adapter: { } adapter, Context: not null }
+            ? adapter.ReadSummaryTarget(environment, Environment.ProcessId)
             : null;
 
     public void Dispose()
@@ -93,14 +100,18 @@ internal sealed partial class ProviderContextSource(
             Capabilities = ProviderCapabilities.From(detection.Context, api),
         };
 
-        LogDetected(
-            logger,
-            ProviderDetection.DisplayName(context.Provider),
-            context.Event,
-            context.Repository ?? "unknown",
-            context.RunId ?? "unknown",
-            context.Tokens.Api ? "present" : "absent",
-            context.Tokens.HistoryWriter ? "present" : "absent");
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            string provider = ProviderDetection.DisplayName(context.Provider);
+            LogDetected(
+                logger,
+                provider,
+                context.Event,
+                context.Repository ?? "unknown",
+                context.RunId ?? "unknown",
+                context.Tokens.Api ? "present" : "absent",
+                context.Tokens.HistoryWriter ? "present" : "absent");
+        }
         return new ProviderResolution(detection.Adapter, context, secrets, api, detection.Diagnostics);
     }
 

@@ -29,6 +29,9 @@ internal sealed record GitHistoryLimits
 
     public long MaxBlobBytes { get; init; } = 64L * 1024 * 1024;
 
+    // Xping writes commits of a few hundred bytes; the cap stops an oversized one in untrusted history.
+    public long MaxCommitBytes { get; init; } = 1024 * 1024;
+
     public long MaxBatchBytes { get; init; } = 128L * 1024 * 1024;
 
     public long MaxReadBytes { get; init; } = 512L * 1024 * 1024;

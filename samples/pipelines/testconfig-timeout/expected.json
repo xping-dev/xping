@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "testTimeoutLoosened",
+    "path": "testconfig.json",
+    "side": "head",
+    "line": 3,
+    "message": "Timeout `platformOptions.hangDumpTimeout` raised from 60 to 600."
+  },
+  {
+    "kind": "testTimeoutLoosened",
+    "path": "testconfig.json",
+    "side": "base",
+    "line": 8,
+    "message": "Timeout `mstest.timeout.test` removed."
+  }
+]

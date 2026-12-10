@@ -2,31 +2,45 @@
 // Copyright (c) Xping
 
 using System.CommandLine;
+using Xping.Cli.Record;
 
 namespace Xping.Cli.Commands;
 
-/// <summary><c>xping record</c>: append a default-branch run to history.</summary>
-/// <remarks>TODO(spec): one immutable run file per run, CI environment capture, pull --rebase + retry on push.</remarks>
+/// <summary><c>xping record</c>: append this default-branch run to history (Spec 040).</summary>
 internal static class RecordCommand
 {
     public static Command Create(CliContext context)
     {
-        var noPush = new Option<bool>("--no-push")
+        var results = CommonOptions.Results();
+        var historyRef = CommonOptions.HistoryRef();
+        var provider = CommonOptions.Provider();
+        var env = CommonOptions.Env();
+        var fanIn = new Option<bool>("--fan-in")
         {
-            Description = "Write the run file to the history ref locally but do not push it.",
+            Description = "Record every job's results found, one run file per environment, not only this job's. "
+                + "For one record job over sessions other jobs uploaded, such as shards.",
         };
 
-        var provider = CommonOptions.Provider();
+        var sarif = new Option<string>("--sarif")
+        {
+            Description = "Write an empty SARIF log to this file: the default branch's code-scanning baseline.",
+        };
 
-        // TODO(spec 040): passed to ProviderStamping.Environment and the import context once record imports evidence.
         var command = new Command("record", "Append this default-branch run to execution history.")
         {
-            CommonOptions.Results(), CommonOptions.HistoryRef(), noPush, provider, CommonOptions.Env(),
+            results, historyRef, provider, env, fanIn, sarif,
         };
-        command.SetAction(parseResult =>
-            ProviderStep.TryResolve(context, parseResult.GetValue(provider), out _)
-            ?? RepoConfig.TryLoad(context, out _)
-            ?? NotImplemented.Report(context, "record"));
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            RecordOptions options = new(
+                parseResult.GetValue(results) ?? [],
+                parseResult.GetValue(env),
+                parseResult.GetValue(historyRef),
+                parseResult.GetValue(provider),
+                parseResult.GetValue(fanIn),
+                parseResult.GetValue(sarif));
+            return RecordPipeline.Create(context).RunAsync(options, cancellationToken);
+        });
         return command;
     }
 }

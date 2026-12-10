@@ -2,8 +2,6 @@
 // Copyright (c) Xping
 
 using System.CommandLine;
-using System.CommandLine.Parsing;
-using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -199,7 +197,7 @@ internal static partial class AnalyzeCommand
         CliContext context, SingleTuple single, ReportFormat format, string? outputPath, string? factsPath, CancellationToken cancellationToken)
     {
         // §5.4: the single form adds startup, from process start, as Spec 038 §4.1 times it.
-        DateTimeOffset startedAt = ProcessStart() ?? context.Time.GetUtcNow();
+        DateTimeOffset startedAt = ProcessStart.Read(context.Time);
         long started = context.Time.GetTimestamp();
         StageTiming startup = new("startup", Math.Max(0, (long)(context.Time.GetUtcNow() - startedAt).TotalMilliseconds));
 
@@ -309,7 +307,11 @@ internal static partial class AnalyzeCommand
             if (run.Failure is { } failure)
             {
                 internalError = true;
-                LogTupleFailed(context.Log, tuple.Id, Redaction.Scrub(failure.SourceException.ToString()));
+                if (context.Log.IsEnabled(LogLevel.Information))
+                {
+                    string detail = Redaction.Scrub(failure.SourceException.ToString());
+                    LogTupleFailed(context.Log, tuple.Id, detail);
+                }
             }
 
             // §6.2: the dump first, the result last, so a result file means every file of the tuple is there.
@@ -409,7 +411,7 @@ internal static partial class AnalyzeCommand
                 Stages = [.. diff.Stages.Select(stage => stage.Name == "git" ? stage with { DurationMs = stage.DurationMs + (long)repoTime.TotalMilliseconds } : stage)],
             };
             // Spec 033 §4.5: after matching, inside the analysis stage.
-            PreparedSearch fingerprints = FingerprintSearches.Create(diff, git, root, context.Analyzers.MarkerReaders, context.Time, cancellationToken);
+            PreparedSearch fingerprints = FingerprintSearches.Create(diff, git, root, context.Analyzers.MarkerReaders, context.Time, noLazyFetch: false, cancellationToken);
             diff = FingerprintSearches.WithPrefetchTime(diff, fingerprints);
             analyzed = diff;
 
@@ -611,23 +613,6 @@ internal static partial class AnalyzeCommand
         CheckOutcome.Block => "block",
         _ => "error",
     };
-
-    private static DateTimeOffset? ProcessStart()
-    {
-        try
-        {
-            using Process process = Process.GetCurrentProcess();
-            return new DateTimeOffset(process.StartTime.ToUniversalTime(), TimeSpan.Zero);
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (NotSupportedException)
-        {
-            return null;
-        }
-    }
 
     private static MessageScrubber Scrubber(CliContext context, string? root) => new(
         root ?? context.Workspace.CurrentDirectory,

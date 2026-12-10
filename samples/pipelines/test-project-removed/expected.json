@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "testProjectRemoved",
+    "path": "Shop.sln",
+    "side": "base",
+    "line": 6,
+    "message": "Test project `tests/Shop.Tests/Shop.Tests.csproj` removed from the solution."
+  },
+  {
+    "kind": "testProjectRemoved",
+    "path": "build/Web.slnx",
+    "side": "base",
+    "line": 3,
+    "message": "Test project `qa/Web.Test/Web.Test.csproj` removed from the solution."
+  },
+  {
+    "kind": "testProjectRemoved",
+    "path": "filters/ci.slnf",
+    "side": "base",
+    "line": 6,
+    "message": "Test project `tests/Api/Api.Checks.csproj` removed from the solution."
+  }
+]

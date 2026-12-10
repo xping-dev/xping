@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "failureAllowed",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 10,
+    "message": "Test step `dotnet test` may now fail without failing the build: `continue-on-error: true`."
+  },
+  {
+    "kind": "failureAllowed",
+    "path": ".gitlab-ci.yml",
+    "side": "head",
+    "line": 4,
+    "message": "Test step `dotnet test` may now fail without failing the build: `allow_failure: { exit_codes: [2, 8] }`."
+  },
+  {
+    "kind": "failureAllowed",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 6,
+    "message": "Test step `dotnet test` may now fail without failing the build: `continueOnError: true`."
+  }
+]

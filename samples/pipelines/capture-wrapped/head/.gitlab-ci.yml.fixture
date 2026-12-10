@@ -1,0 +1,2 @@
+test:
+  script: xping capture --output out/session.json -- pytest

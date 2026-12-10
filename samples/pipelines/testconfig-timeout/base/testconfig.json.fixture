@@ -1,0 +1,12 @@
+{
+  "platformOptions": {
+    "hangDumpTimeout": 60,
+    "shutdownTimeout": 30
+  },
+  "mstest": {
+    "timeout": {
+      "test": 1000,
+      "assemblyInitialize": 500
+    }
+  }
+}

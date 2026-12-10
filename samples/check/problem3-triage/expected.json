@@ -1,0 +1,193 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping",
+    "version": "0.0.0"
+  },
+  "mode": "ci",
+  "outcome": "pass",
+  "exitCode": 0,
+  "inputs": {
+    "provider": "gitHub",
+    "repository": "acme/shop",
+    "event": "pullRequest",
+    "run": {
+      "id": "9031",
+      "attempt": 1
+    },
+    "pullRequest": {
+      "number": 301,
+      "baseBranch": "main",
+      "headBranch": "docs/readme"
+    },
+    "base": {
+      "sha": "<merge-base>",
+      "ref": "main"
+    },
+    "head": {
+      "sha": "<head>",
+      "ref": "docs/readme"
+    },
+    "changes": {
+      "files": 1,
+      "testFiles": 0
+    },
+    "results": [
+      {
+        "path": "out/shop.session.json",
+        "format": "xpingSession",
+        "state": "imported",
+        "sessions": 1,
+        "executions": 2
+      }
+    ],
+    "history": {
+      "state": "available",
+      "ref": "xping-history",
+      "runs": 40
+    }
+  },
+  "policy": {
+    "authorship": "unknown",
+    "applied": "base",
+    "signals": []
+  },
+  "findings": [
+    {
+      "id": "xf_9e5663f3cfa2fe78",
+      "ruleId": "XP005",
+      "slug": "failure-triage",
+      "title": "Failing test triage",
+      "category": "triage",
+      "level": "info",
+      "message": "Never failed in 40 runs on `main`: investigate.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Shop.Tests.CheckoutTests.Totals_Order",
+        "origin": "results",
+        "name": "Shop.Tests.CheckoutTests.Totals_Order"
+      },
+      "locations": [],
+      "evidence": [
+        {
+          "kind": "testFailed",
+          "source": "results",
+          "data": {
+            "attempt": 1,
+            "exceptionType": "Xunit.Sdk.EqualException",
+            "outcome": "failed",
+            "runAttempt": 1
+          },
+          "text": "Failed with `Xunit.Sdk.EqualException`."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64/test",
+            "finalFailures": 0,
+            "firstAttemptFailures": 0,
+            "flakyRuns": 0,
+            "ownEnvironment": true,
+            "rate": 0.0,
+            "rateHigh": 0.08762453925039232,
+            "rateLow": 0.0,
+            "runs": 40,
+            "runsSinceLastFailure": 40
+          },
+          "text": "0 failures in 40 runs on `main`."
+        },
+        {
+          "kind": "triageVerdict",
+          "source": "verdict",
+          "data": {
+            "linked": false,
+            "reason": "neverFailsOnMain",
+            "source": "history",
+            "verdict": "investigate"
+          },
+          "text": "Verdict: investigate, from history on `main`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "medium",
+        "runs": 40
+      },
+      "discriminator": "linux-x64/test"
+    },
+    {
+      "id": "xf_e020c8a08f12aec8",
+      "ruleId": "XP005",
+      "slug": "failure-triage",
+      "title": "Failing test triage",
+      "category": "triage",
+      "level": "info",
+      "message": "Flaky on `main` (12.5 %), not linked to this change: re-run.",
+      "subject": {
+        "kind": "test",
+        "key": "fqn:Shop.Tests.CheckoutTests.Applies_Voucher",
+        "origin": "results",
+        "name": "Shop.Tests.CheckoutTests.Applies_Voucher"
+      },
+      "locations": [],
+      "evidence": [
+        {
+          "kind": "testFailed",
+          "source": "results",
+          "data": {
+            "attempt": 1,
+            "exceptionType": "System.Threading.Tasks.TaskCanceledException",
+            "outcome": "failed",
+            "runAttempt": 1
+          },
+          "text": "Failed with `System.Threading.Tasks.TaskCanceledException`."
+        },
+        {
+          "kind": "failureHistory",
+          "source": "history",
+          "data": {
+            "environmentKey": "linux-x64/test",
+            "finalFailures": 0,
+            "firstAttemptFailures": 5,
+            "flakyRuns": 5,
+            "lastFailure": "2026-11-03T02:00:00.000Z",
+            "ownEnvironment": true,
+            "rate": 0.125,
+            "rateHigh": 0.26112420670238146,
+            "rateLow": 0.05459419773541283,
+            "runs": 40,
+            "runsSinceLastFailure": 0
+          },
+          "text": "5 of 40 runs on `main` failed first time (12.5 %); 5 passed on retry."
+        },
+        {
+          "kind": "triageVerdict",
+          "source": "verdict",
+          "data": {
+            "linked": false,
+            "reason": "flakyOnMain",
+            "source": "history",
+            "verdict": "rerun"
+          },
+          "text": "Verdict: re-run, from history on `main`."
+        }
+      ],
+      "confidence": "high",
+      "historyConfidence": {
+        "level": "medium",
+        "runs": 40
+      },
+      "discriminator": "linux-x64/test"
+    }
+  ],
+  "suppressed": [],
+  "diagnostics": [
+    {
+      "code": "XPD005",
+      "severity": "info",
+      "message": "2 tests have no fingerprint and are keyed by name, so a rename starts a new history: Shop.Tests.CheckoutTests.Applies_Voucher, Shop.Tests.CheckoutTests.Totals_Order.",
+      "file": "out/shop.session.json"
+    }
+  ]
+}

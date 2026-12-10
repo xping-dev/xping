@@ -18,8 +18,7 @@ namespace Xping.Analyzers.CSharp.Timeouts;
 /// <remarks>
 /// Elapsed-time upper bounds (§8.2) and NUnit polling (§9) come through Spec 013's hook, and
 /// same-file helpers (§10) are the ones Spec 013 followed.
-/// TODO(spec): Spec 014 §8.5 — fill <c>expected.resolved</c> once Spec 085 phase 1 adds
-/// <c>ExpectedValue.Resolved</c>; the hook would also hand over each expected argument and its scope.
+/// Expected values (§8.5) are <see cref="ResolvedExpectations"/>'s.
 /// </remarks>
 internal sealed class TimeoutExtractor
 {

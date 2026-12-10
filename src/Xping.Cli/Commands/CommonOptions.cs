@@ -5,6 +5,7 @@ using System.CommandLine;
 using System.Globalization;
 using Xping.Core.Config;
 using Xping.Core.Diagnostics;
+using Xping.Evidence.Results;
 using Xping.Providers;
 using Xping.Session.Models.Environments;
 
@@ -27,11 +28,24 @@ internal static class CommonOptions
         Recursive = true,
     };
 
-    public static Option<string[]> Results() => new("--results")
+    /// <summary><c>--results</c>: a bad pattern is XPD009 and exit 64, before anything runs (Spec 023 §4.2).</summary>
+    public static Option<string[]> Results()
     {
-        Description = "Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable.",
-        AllowMultipleArgumentsPerToken = true,
-    };
+        var option = new Option<string[]>("--results")
+        {
+            Description = "Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable.",
+            AllowMultipleArgumentsPerToken = true,
+        };
+        option.Validators.Add(result =>
+        {
+            foreach (string value in result.Tokens.Select(token => token.Value))
+            {
+                if (ResultPatternSyntax.Validate(value) is { } problem)
+                    result.AddError($"{problem.Code}: {problem.Message}");
+            }
+        });
+        return option;
+    }
 
     /// <summary>
     /// <c>--history-ref</c>, checked as <c>history.ref</c> is. No default here: it lives in the config's

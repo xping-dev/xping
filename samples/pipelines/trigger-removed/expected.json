@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "prTriggerRemoved",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 1,
+    "message": "Workflow with test steps no longer runs on `pull_request`."
+  },
+  {
+    "kind": "prTriggerRemoved",
+    "path": "azure-pipelines.yml",
+    "side": "head",
+    "line": 1,
+    "message": "Workflow with test steps no longer runs on `pr`."
+  }
+]

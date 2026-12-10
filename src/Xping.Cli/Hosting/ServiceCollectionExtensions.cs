@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 using Xping.Cli.Analysis;
+using Xping.Cli.Check;
 using Xping.Cli.Fingerprints;
 using Xping.Cli.History;
 using Xping.Core.Git;
@@ -38,9 +39,14 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<ICiProviderAdapter, AzureDevOpsAdapter>();
         services.AddSingleton<ProviderContextSource>();
 
+        // Runs the history store's git calls; a test records them (Spec 083 §12.2).
+        services.AddSingleton(new GitRunner());
+
         // The one place that opens a history store (Spec 026 §7).
-        services.AddSingleton(sp => new HistoryStores(new GitRunner(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new HistoryStores(sp.GetRequiredService<GitRunner>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IHistoryStoreFactory>(sp => sp.GetRequiredService<HistoryStores>());
         services.AddSingleton(CheckAnalyzers.Set);
+        services.AddSingleton(ResultServices.Default);
 
         // The C# writer (Spec 042 §13).
         services.AddSingleton(FingerprintServices.Default);

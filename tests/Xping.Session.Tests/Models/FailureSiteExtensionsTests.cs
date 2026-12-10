@@ -14,13 +14,13 @@ public class FailureSiteExtensionsTests
     [InlineData(FailureSite.FixtureTeardown)]
     [InlineData(FailureSite.AssemblySetup)]
     [InlineData(FailureSite.AssemblyTeardown)]
-    public void IsLifecycle_SharedLifecycleCode_ReturnsTrue(FailureSite site)
+    public void SharedLifecycleCodeIsLifecycle(FailureSite site)
     {
         Assert.True(site.IsLifecycle());
     }
 
     [Fact]
-    public void IsLifecycle_TestBody_ReturnsFalse()
+    public void TheTestBodyIsNotLifecycle()
     {
         Assert.False(FailureSite.TestBody.IsLifecycle());
     }
@@ -31,7 +31,7 @@ public class FailureSiteExtensionsTests
     /// over <see cref="TestOutcome"/>.
     /// </summary>
     [Fact]
-    public void IsLifecycle_EveryDeclaredSite_IsClassifiedDeliberately()
+    public void EveryDeclaredSiteIsClassifiedAsLifecycleOrNotDeliberately()
     {
         var expected = new Dictionary<FailureSite, bool>
         {

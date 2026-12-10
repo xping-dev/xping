@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "pipelineUnreadable",
+    "path": ".github/workflows/ci.yml",
+    "side": "head",
+    "line": 7,
+    "message": "Pipeline file no longer reads as YAML, so its test steps can't be checked."
+  }
+]

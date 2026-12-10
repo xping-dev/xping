@@ -1,0 +1,8 @@
+.job: &job
+  stage: test
+test:
+  <<: *job
+  script:
+    - |
+      pip install -r requirements.txt
+      pytest -k "not slow"

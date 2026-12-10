@@ -39,9 +39,9 @@
     pr: 18
     finding: null
   target_spec: 038
-  target_phase: null
+  target_phase: 2
   depends_on: []
-  status: open
+  status: done
   needs_human: false
   summary: Map an import error diagnostic (ImportResult.HasErrors) to exit code 2 (ExitCodes.InputError)
     in xping check, and print the diagnostics. Spec 001 §7 requires it; no command imports yet.
@@ -80,9 +80,9 @@
     S1). Spec 026 phase 3 cut the read to two requests (fold markers) and halved the pending runs (6 h
     settle time). Still to do, before the history schema becomes a public contract at first release -
     rerun TheFullSizeEstimate (~1.5 h) and record in Spec 006 §12.1 how the repacked year splits between
-    run files (583 KB each) and shards; shrink whichever dominates (coarser duration rounding, leaner run
-    lines, a per-shard run table, a smaller default window); and rerun Spec 010 S1 on GitHub, GitLab and
-    Azure DevOps to show check's read meets 3 s at p95, which needs a person with provider access.
+    run files (583 KB each) and shards; shrink whichever dominates (coarser duration rounding, leaner
+    run lines, a per-shard run table, a smaller default window); and rerun Spec 010 S1 on GitHub, GitLab
+    and Azure DevOps to show check's read meets 3 s at p95, which needs a person with provider access.
   created: '2026-12-01'
 - id: FU-006-0002
   from:
@@ -100,3 +100,53 @@
     and the assembly-dependent steps of Spec 006 §5.2 (1 run-attempt filter, 2 Indistinct drop, 4 first-in-Tests-order
     grouping, 5 assembled attempt order and Number), as Spec 006 §5.1, §5.2 and §15 now say.
   created: '2026-12-02'
+- id: FU-061-0001
+  from:
+    spec: '061'
+    phase: null
+    pr: 285
+    finding: null
+  target_spec: null
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: true
+  summary: 'Make Xping.Session''s public API a contract at the first public release, 2.0.0-beta.1 (Spec
+    061 O3; alphas carry none). At that release - (1) AGENTS.md adds Xping.Session''s public API to the
+    schema/*.json exception; (2) move every entry from src/Xping.Session/PublicAPI.Unshipped.txt to PublicAPI.Shipped.txt;
+    (3) set RS0026 back from none in .editorconfig and make FailureSignatureBuilder.Build one overload,
+    or keep it off with a comment saying why. In the release after it - (4) set EnablePackageValidation
+    and PackageValidationBaselineVersion 2.0.0-beta.1 in Xping.Session.csproj: validation compares against
+    a version already on nuget.org.'
+  created: '2026-12-09'
+- id: FU-084-0001
+  from:
+    spec: 084
+    phase: 4
+    pr: 298
+    finding: R1-1
+  target_spec: null
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: true
+  summary: Run `dotnet test --project tests/Xping.History.Tests -c Release -- --filter-method "*TheFullVerificationCost"
+    --explicit only`, record the time and memory table in Spec 084 §10 in place of "not measured yet",
+    change §16's "Measured in phase 4" to point at it, and build the §10 replay window only if verify
+    takes over 10 minutes.
+  created: '2026-12-09'
+- id: FU-062-0001
+  from:
+    spec: '062'
+    phase: 1
+    pr: 311
+    finding: R1-1
+  target_spec: 038
+  target_phase: null
+  depends_on: []
+  status: open
+  needs_human: true
+  summary: Wrap the `check` and `backfill` handlers in CancelKeyHandler.EnterCooperative() so Ctrl+C cancels
+    the token and the command exits 130 with "Cancelled." (Specs 038 §6.3 and 052), and add a test that
+    goes through Program's cancel handler.
+  created: '2026-12-09'

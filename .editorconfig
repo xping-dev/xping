@@ -296,32 +296,21 @@ dotnet_naming_style.ends_with_async.required_suffix = Async
 dotnet_naming_style.ends_with_async.word_separator = 
 dotnet_naming_style.ends_with_async.capitalization = pascal_case
 
-#### Path-specific Rules ####
-
-# CA1812: Internal classes registered via DI are never directly instantiated by user code;
-# the analyzer cannot see through service registration calls, so suppress for Internals/ folders.
-[**/Internals/**.cs]
-dotnet_diagnostic.CA1812.severity = none
-
 #### Code Quality Rules ####
-
-# CA1031: Do not catch general exception types
-dotnet_diagnostic.CA1031.severity = silent
-
-# CA1062: Validate arguments of public methods
-dotnet_diagnostic.CA1062.severity = suggestion
-
-# CA1303: Do not pass literals as localized parameters
-dotnet_diagnostic.CA1303.severity = silent
-
-# CA1822: Mark members as static
-dotnet_diagnostic.CA1822.severity = suggestion
-
-# CA2007: Consider calling ConfigureAwait on the awaited task
-dotnet_diagnostic.CA2007.severity = silent
 
 # IDE0005: Using directive is unnecessary
 dotnet_diagnostic.IDE0005.severity = warning
 
 # IDE0055: Fix formatting
 dotnet_diagnostic.IDE0055.severity = warning
+
+# Xping.Session's public API baseline (Spec 061 §8): PublicAPI.*.txt next to the project.
+[src/Xping.Session/**.cs]
+# RS0016/RS0017: a public symbol added or removed without the baseline fails the build, whatever
+# the warnings-as-errors setting.
+dotnet_diagnostic.RS0016.severity = error
+dotnet_diagnostic.RS0017.severity = error
+
+# RS0026: several public overloads with optional parameters. FailureSignatureBuilder.Build has two
+# today; the rule guards binary compatibility, which starts only at the first release (AGENTS.md).
+dotnet_diagnostic.RS0026.severity = none

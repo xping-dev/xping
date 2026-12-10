@@ -36,7 +36,7 @@ namespace Xping.Session.Store.Internals;
 /// recorded and leave the store empty.
 /// </para>
 /// </remarks>
-internal static class StoreRetention
+internal static partial class StoreRetention
 {
     /// <summary>
     /// How old a temp file must be before it is treated as orphaned and deleted.
@@ -217,10 +217,13 @@ internal static class StoreRetention
         catch (Exception ex) when (IsStorageFailure(ex))
         {
             // Another test host may be pruning the same file concurrently, which is expected.
-            logger.LogDebug("Retention could not delete '{Path}': {Message}", file.FullName, ex.Message);
+            LogDeleteFailed(logger, file.FullName, ex.Message);
             return false;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Retention could not delete '{Path}': {Message}")]
+    private static partial void LogDeleteFailed(ILogger logger, string path, string message);
 
     /// <summary>
     /// Classifies the exceptions a store must swallow rather than propagate.

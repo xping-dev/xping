@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Xping.Core.Diagnostics;
 
@@ -118,6 +119,7 @@ public static class StaticAnalysis
             $"The {side} version of {path} was not analyzed ({JsonNamingPolicy.CamelCase.ConvertName(reason.ToString())}); its tests get no findings.",
             path);
 
+    [SuppressMessage("Design", "CA1031", Justification = "An analyzer failure of any kind makes the file's tests unknown instead of failing the run (Spec 018).")]
     private static FileFacts Analyze(IStaticAnalyzer analyzer, SourceFilePair file, CancellationToken cancellationToken)
     {
         try

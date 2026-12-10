@@ -3,8 +3,10 @@
 
 using Xping.Core.Rules;
 using Xping.Core.Rules.AssertionRemoved;
+using Xping.Core.Rules.ExpectationChanged;
 using Xping.Core.Rules.FailureTriage;
 using Xping.Core.Rules.Fingerprints;
+using Xping.Core.Rules.PipelineWeakened;
 using Xping.Core.Rules.SutMocked;
 using Xping.Core.Rules.TestSkipped;
 using Xping.Core.Rules.TimeoutLoosened;
@@ -18,10 +20,7 @@ namespace Xping.Cli.Rules;
 /// </summary>
 internal static class CheckRules
 {
-    /// <summary>
-    /// Every rule, in ID order. Rules are stateless singletons.
-    /// TODO(spec): XP009 and XP010 (Specs 085, 086), one line each as they land.
-    /// </summary>
+    /// <summary>Every rule, in ID order. Rules are stateless singletons.</summary>
     public static IReadOnlyList<IRule> All { get; } =
     [
         new AssertionRemovedRule(),
@@ -32,5 +31,7 @@ internal static class CheckRules
         new FingerprintDuplicatedRule(),
         new FingerprintChangedRule(),
         new FingerprintMissingRule(),
+        new ExpectationChangedRule(),
+        new PipelineWeakenedRule(),
     ];
 }

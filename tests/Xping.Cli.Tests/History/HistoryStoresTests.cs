@@ -77,7 +77,7 @@ public sealed class HistoryStoresTests : IDisposable
         ProviderSecrets secrets = new(new VcsCredential("ghs_job"), new VcsCredential("ghp_writer"), new VcsCredential("ghs_job"), []);
 
         HistoryStoreOpening opening = _stores.OpenForWrite(Resolve(new GitHubAdapter(), Context(RunEvent.Push, "main"), secrets), Ref, _repo.Root, Ct);
-        await using IAsyncDisposable? store = opening.Store;
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
 
         Assert.NotNull(opening.Store);
         Assert.Null(opening.Remote!.Read);
@@ -90,7 +90,7 @@ public sealed class HistoryStoresTests : IDisposable
         ProviderSecrets secrets = new(new VcsCredential("ghs_job"), new VcsCredential("ghp_writer"), new VcsCredential("ghs_job"), []);
 
         HistoryStoreOpening opening = _stores.OpenForRead(Resolve(new GitHubAdapter(), Context(RunEvent.Push, "main"), secrets), Ref, _repo.Root, local: false, Ct);
-        await using IAsyncDisposable? store = opening.Store;
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
 
         Assert.Equal(new Uri("https://github.com/acme/widgets.git"), opening.Remote!.Url);
         Assert.Equal(GitCredential.Basic("x-access-token", "ghs_job").Header, opening.Remote.Read!.Header);
@@ -104,7 +104,7 @@ public sealed class HistoryStoresTests : IDisposable
         ProviderSecrets secrets = new(null, null, new VcsCredential(token), []);
 
         HistoryStoreOpening opening = _stores.OpenForRead(Resolve(new GitHubAdapter(), Context(RunEvent.Push, "main"), secrets), Ref, _repo.Root, local: false, Ct);
-        await using IAsyncDisposable? store = opening.Store;
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
         string header = Convert.ToBase64String(Encoding.UTF8.GetBytes("x-access-token:" + token));
 
         Assert.DoesNotContain(header, Redaction.Scrub("git said " + header), StringComparison.Ordinal);
@@ -134,8 +134,8 @@ public sealed class HistoryStoresTests : IDisposable
 
         HistoryStoreOpening read = _stores.OpenForRead(resolution, Ref, _repo.Root, local: false, Ct);
         HistoryStoreOpening write = _stores.OpenForWrite(resolution, Ref, _repo.Root, Ct);
-        await using IAsyncDisposable? readStore = read.Store;
-        await using IAsyncDisposable? writeStore = write.Store;
+        await using IAsyncDisposable? readStore = read.Store as IAsyncDisposable;
+        await using IAsyncDisposable? writeStore = write.Store as IAsyncDisposable;
 
         Assert.Equal("Authorization: " + Encode(readForm), read.Remote!.Read!.Header);
         Assert.Equal("Authorization: " + Encode(writeForm), write.Remote!.Write!.Header);
@@ -188,7 +188,7 @@ public sealed class HistoryStoresTests : IDisposable
         };
 
         HistoryStoreOpening opening = _stores.OpenForRead(GitHub(context), Ref, _repo.Root, local: false, Ct);
-        await using IAsyncDisposable? store = opening.Store;
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
 
         Assert.Null(opening.Refusal);
         Assert.NotNull(opening.Store);
@@ -201,6 +201,26 @@ public sealed class HistoryStoresTests : IDisposable
 
         Assert.Equal(HistoryRefusalKind.NotInCi, opening.Refusal!.Kind);
         Assert.Equal(ExitCodes.InputError, opening.Refusal.ExitCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AForkOrSameRepoPullRequestMayVerifyWithTheJobToken(bool fork)
+    {
+        ProviderContext context = Context(RunEvent.PullRequest, branch: "feature") with
+        {
+            PullRequest = new PullRequestRef { Number = 3, BaseBranch = "main", IsFork = fork },
+        };
+        ProviderSecrets jobTokenOnly = new(new VcsCredential("ghs_job"), null, new VcsCredential("ghs_job"), []);
+
+        HistoryStoreOpening opening = _stores.OpenForVerify(Resolve(new GitHubAdapter(), context, jobTokenOnly), Ref, _repo.Root, Ct);
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
+
+        Assert.Null(opening.Refusal);
+        Assert.NotNull(opening.Store);
+        Assert.Equal(GitCredential.Basic("x-access-token", "ghs_job").Header, opening.Remote!.Read!.Header);
+        Assert.Null(opening.Remote.Write);
     }
 
     [Fact]
@@ -234,7 +254,7 @@ public sealed class HistoryStoresTests : IDisposable
         SeedLocalHistory();
 
         HistoryStoreOpening opening = _stores.OpenForRead(Local(), Ref, _repo.Root, local: false, Ct);
-        await using IAsyncDisposable? store = opening.Store;
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
 
         Assert.Null(opening.Remote);
         IHistorySnapshot snapshot = (await opening.Store!.OpenAsync(Ct))!;
@@ -249,7 +269,7 @@ public sealed class HistoryStoresTests : IDisposable
         // The adapter's remote is unreachable: a fetch would fail the read.
         ProviderContext context = Context(RunEvent.Push, "main") with { ServerUrl = new Uri("https://unreachable.invalid") };
         HistoryStoreOpening opening = _stores.OpenForRead(GitHub(context), Ref, _repo.Root, local: true, Ct);
-        await using IAsyncDisposable? store = opening.Store;
+        await using IAsyncDisposable? store = opening.Store as IAsyncDisposable;
 
         Assert.Null(opening.Remote);
         IHistorySnapshot snapshot = (await opening.Store!.OpenAsync(Ct))!;

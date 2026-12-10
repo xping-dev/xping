@@ -1,0 +1,6 @@
+stages:
+  - stage: Verify
+    jobs:
+      - job: Service
+        steps:
+          - bash: go test ./...

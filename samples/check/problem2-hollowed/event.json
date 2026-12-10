@@ -1,0 +1,17 @@
+{
+  "provider": "gitHub",
+  "event": "pullRequest",
+  "repository": "acme/billing",
+  "runId": "5120",
+  "runAttempt": 1,
+  "branch": "agent/fix-fee-tests",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 88,
+    "baseBranch": "main",
+    "headBranch": "agent/fix-fee-tests",
+    "title": "Fix failing fee calculator tests",
+    "description": "The cross-border test is flaky, so it is skipped for now.",
+    "isFork": false
+  }
+}

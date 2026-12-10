@@ -4,12 +4,15 @@
 using System.CommandLine;
 using System.CommandLine.Invocation;
 using System.CommandLine.Parsing;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xping.Cli.Analysis;
+using Xping.Cli.Check;
 using Xping.Cli.Commands;
 using Xping.Cli.Fingerprints;
+using Xping.Cli.History;
 using Xping.Cli.Hosting;
 using Xping.Core;
 using Xping.Reporters.Text;
@@ -28,7 +31,9 @@ internal static class XpingApp
         root.Subcommands.Add(CheckCommand.Create(context));
         root.Subcommands.Add(RecordCommand.Create(context));
         root.Subcommands.Add(CompactCommand.Create(context));
+        root.Subcommands.Add(HistoryCommand.Create(context));
         root.Subcommands.Add(BackfillCommand.Create(context));
+        root.Subcommands.Add(StatsCommand.Create(context));
         root.Subcommands.Add(InitCommand.Create(context));
         root.Subcommands.Add(FingerprintCommand.Create(context));
         root.Subcommands.Add(SkillsCommand.Create(context));
@@ -72,6 +77,7 @@ internal static class XpingApp
         }
     }
 
+    [SuppressMessage("Design", "CA1031", Justification = "The top-level handlers: anything that escapes a command becomes a scrubbed internal error, or Cancelled after Ctrl+C, instead of the runtime's raw message and stack trace.")]
     public static int Run(
         IReadOnlyList<string> args,
         TextWriter output,
@@ -105,6 +111,9 @@ internal static class XpingApp
             {
                 Analyzers = services.GetRequiredService<AnalyzerSet>(),
                 Fingerprints = services.GetRequiredService<FingerprintServices>(),
+                Results = services.GetRequiredService<ResultServices>(),
+                History = services.GetRequiredService<IHistoryStoreFactory>(),
+                OutputGlyphs = services.GetRequiredService<ConsoleIO>().OutputGlyphs,
                 Log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Xping.Cli.Commands"),
             };
             Option<bool> verbose = CommonOptions.Verbose();

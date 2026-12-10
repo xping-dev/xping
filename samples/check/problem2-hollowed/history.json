@@ -1,0 +1,16 @@
+{
+  "environment": "linux-x64/test",
+  "runs": 40,
+  "tests": [
+    {
+      "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_StandardOrder_AppliesFeeAndTax",
+      "outcomes": ["pass"],
+      "durationsMs": [12, 14, 11]
+    },
+    {
+      "key": "fqn:Acme.Billing.Tests.FeeCalculatorTests.Calculate_CrossBorderOrder_AddsSurcharge",
+      "outcomes": ["pass"],
+      "durationsMs": [15, 13, 16]
+    }
+  ]
+}

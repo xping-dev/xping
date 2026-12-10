@@ -11,8 +11,8 @@
     <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Same suppressions as sdk-dotnet, so migrated code builds unchanged. -->
-    <NoWarn>$(NoWarn);1701;1702;CA1010;CA1031;CA1056;CA1710;CA1711;CA1716;CA1848;CA1873</NoWarn>
+    <!-- 1701, 1702: the SDK's defaults, assembly-binding notes. -->
+    <NoWarn>$(NoWarn);1701;1702</NoWarn>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true' OR '$(TF_BUILD)' == 'true' OR '$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <!-- Libraries are not published unless a project opts in (Xping.Session, Xping.Cli). -->
@@ -49,10 +49,12 @@
     <IsTestProject>true</IsTestProject>
     <!-- xUnit v3 test projects are executables run by Microsoft.Testing.Platform. -->
     <OutputType>Exe</OutputType>
-    <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <!-- CA1515: xUnit needs public test classes. CA1707: underscores in test names. CA2007: no ConfigureAwait in tests. -->
-    <!-- xUnit1051: the tests migrated from sdk-dotnet predate xUnit v3's TestContext cancellation token.
-         CA1859: tests call internal services through their interface on purpose. -->
-    <NoWarn>$(NoWarn);CA1515;CA1707;CA2007;CA1859;xUnit1051</NoWarn>
+    <!-- IDE0005 runs only when the compiler produces documentation; CS1591 below turns off the XML
+         docs requirement that comes with it. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CA1515: xUnit needs public test classes. CA2007: no ConfigureAwait in tests.
+         CA1859: tests call internal services through their interface on purpose.
+         CS1591: test classes need no XML docs. -->
+    <NoWarn>$(NoWarn);CA1515;CA2007;CA1859;CS1591</NoWarn>
   </PropertyGroup>
 </Project>

@@ -287,7 +287,8 @@ public sealed class AssertionRemovedRule : IRule
             data[key] = EvidenceValue.Of(value);
     }
 
-    private static string LevelName(AssertionLevel level) => level switch
+    // XP009 writes levels and aspects the same way.
+    internal static string LevelName(AssertionLevel level) => level switch
     {
         AssertionLevel.Trivial => "trivial",
         AssertionLevel.Shape => "shape",
@@ -295,7 +296,7 @@ public sealed class AssertionRemovedRule : IRule
         _ => "exact",
     };
 
-    private static string AspectName(SubjectAspect aspect) => aspect switch
+    internal static string AspectName(SubjectAspect aspect) => aspect switch
     {
         SubjectAspect.Count => "count",
         SubjectAspect.Throws => "throws",

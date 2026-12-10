@@ -1,0 +1,15 @@
+schemaVersion: 1.0
+policy:
+  rules:
+    XP001: info
+overrides:
+  - paths: ["legacy/**"]
+    policy:
+      default: off
+suppressions:
+  - rules: [XP003]
+    path: "tests/**"
+    reason: "Rewritten next quarter."
+analysis:
+  tests:
+    - "checks/**"

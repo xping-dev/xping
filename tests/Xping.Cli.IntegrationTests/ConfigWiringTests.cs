@@ -27,21 +27,24 @@ public sealed class ConfigWiringTests : IDisposable
         await XpingProcess.GitAsync(_repo.Path, "add", "-A");
     }
 
-    [Theory]
-    [InlineData("check")]
-    [InlineData("record")]
-    [InlineData("compact")]
-    [InlineData("backfill")]
-    public async Task AnInvalidConfigExitsWithInputError(string command)
+    // check reads config from commits, never the working tree (Spec 038 §4.3).
+    private async Task InitAndCommitAsync()
+    {
+        await InitRepoAsync();
+        await XpingProcess.GitAsync(
+            _repo.Path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "init");
+    }
+
+    [Fact]
+    public async Task CheckReadsTheHeadCommitsConfig()
     {
         _repo.Write(".xping.yml", InvalidConfig);
-        await InitRepoAsync();
+        await InitAndCommitAsync();
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, command);
+        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "check", "--base", "HEAD");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains(".xping.yml:3:1: unknown key 'polcy' at the root; did you mean 'policy'?", error, StringComparison.Ordinal);
-        Assert.DoesNotContain("not implemented", error, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -65,10 +68,12 @@ public sealed class ConfigWiringTests : IDisposable
     {
         await InitRepoAsync();
 
-        var (exitCode, _, _) = await XpingProcess.RunAsync(
-            _repo.Path, "compact", "--history-ref", "team/xping-history", "--retain-days", "30");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(
+            _repo.Path, "compact", "--history-ref", "team/xping-history", "--retain-days", "30", "--provider", "none");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        // Parsed, then refused outside CI (Spec 041 §11.2).
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("compact runs only in CI: --provider none turns CI off.", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -76,33 +81,23 @@ public sealed class ConfigWiringTests : IDisposable
     {
         _repo.Write(".xping.yml", InvalidConfig);
         _repo.Write("src/App/Program.cs", "// app");
-        await InitRepoAsync();
+        await InitAndCommitAsync();
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(Path.Combine(_repo.Path, "src", "App"), "check");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(Path.Combine(_repo.Path, "src", "App"), "check", "--base", "HEAD");
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.StartsWith(".xping.yml:3:1: unknown key 'polcy'", error, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task OutsideARepoTheCurrentDirectoryIsUsed()
-    {
-        _repo.Write(".xping.yml", InvalidConfig);
-
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "record");
-
-        Assert.Equal(ExitCodes.InputError, exitCode);
-        Assert.Contains(".xping.yml:3:1: unknown key 'polcy'", error, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task AMissingFileGivesTheDefaults()
     {
-        await InitRepoAsync();
+        _repo.Write("README.md", "# repo");
+        await InitAndCommitAsync();
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "check");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "check", "--base", "HEAD");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.Success, exitCode);
         Assert.DoesNotContain(".xping", error, StringComparison.Ordinal);
     }
 
@@ -133,12 +128,14 @@ public sealed class ConfigWiringTests : IDisposable
         _repo.Write(".xping.yml", ValidConfig);
         _repo.Write(".xping.yaml", InvalidConfig);
         _repo.Write("legacy/.xping.yml", InvalidConfig);
-        await InitRepoAsync();
+        await InitAndCommitAsync();
+
+        // Not in the head commit: check lists the commit's paths, not the working tree's (Spec 038 §4.3).
         _repo.Write("untracked/.xping.yml", InvalidConfig);
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "check");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(_repo.Path, "check", "--base", "HEAD");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains($".xping.yaml: {IgnoredMessage}", error, StringComparison.Ordinal);
         Assert.Contains($"legacy/.xping.yml: {IgnoredMessage}", error, StringComparison.Ordinal);
         Assert.DoesNotContain("untracked/", error, StringComparison.Ordinal);

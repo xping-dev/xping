@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <TestingPlatformCommandLineArguments>--report-trx</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+</Project>

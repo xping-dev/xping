@@ -41,6 +41,8 @@ internal static class HistoryBinder
         Window = Int(root, "window"),
         RetainDays = Int(root, "retainDays"),
         PrunedBefore = OptionalTimestamp(root, "prunedBefore"),
+        PrunedRuns = Node(root, "prunedRuns").GetValue<long>(),
+        ChangeTotals = root["changeTotals"] is JsonObject totals ? ChangeTotals(totals) : null,
         Folded = [.. Objects(root["folded"]).Select(f => new FoldedRun(String(f, "path"), Timestamp(f, "startedAt")))],
         Aliases =
         [
@@ -57,6 +59,23 @@ internal static class HistoryBinder
     {
         Entries = [.. Objects(root["entries"]).Select(Entry)],
     };
+
+    public static ChangeFile Change(JsonObject root) => new(
+        Producer(root),
+        String(root, "commitSha"),
+        String(root, "parentSha"),
+        Timestamp(root, "recordedAt"),
+        Findings(root));
+
+    private static ChangeTotals ChangeTotals(JsonObject totals) => new(
+        Int(totals, "analyzed"),
+        Int(totals, "withFindings"),
+        Timestamp(totals, "firstRecordedAt"),
+        Timestamp(totals, "lastRecordedAt"),
+        Findings(totals));
+
+    private static ChangeFindingCount[] Findings(JsonObject owner) =>
+        [.. Objects(owner["findings"]).Select(f => new ChangeFindingCount(String(f, "ruleId"), Int(f, "count"), Int(f, "suppressed")))];
 
     private static HistoryProducer Producer(JsonObject root)
     {

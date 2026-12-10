@@ -3,7 +3,6 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Xping.Session.Models.Builders;
 using Xping.Session.Models.Executions;
 using Xping.Session.Serialization;
 

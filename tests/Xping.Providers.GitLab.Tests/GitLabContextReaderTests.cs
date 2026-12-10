@@ -24,7 +24,7 @@ public sealed class GitLabContextReaderTests
     public void TheRunIdAndAttemptAreRunCaptures(string fixture)
     {
         FakeEnvironment env = FakeEnvironment.Fixture("gitlab", fixture);
-        RunContext captured = RunCapture.Capture(CiProvider.GitLab, env.GetVariable)!;
+        RunContext captured = RunCapture.Capture(EnvironmentCapture.DetectProvider(env.GetVariable), env.GetVariable)!;
 
         RunContext run = ProviderStamping.Run(_adapter.ReadContext(env).Context);
 

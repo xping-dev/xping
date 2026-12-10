@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
+using Xping.Providers.Backfill;
 using Xping.Providers.Environment;
 using Xping.Providers.Summary;
 using Xping.Session.Models.Runs;
@@ -63,6 +64,12 @@ public sealed class GitHubAdapter : ICiProviderAdapter
             HistoryRemotes.Basic(TokenUser, secrets.HistoryWriter),
             []);
     }
+
+    /// <inheritdoc />
+    /// <remarks>TODO(spec 055): the GitHub source.</remarks>
+    public BackfillSourceResult CreateBackfillSource(
+        ProviderContext context, ProviderSecrets secrets, HttpClient http, TimeProvider time, BackfillSourceOptions options) =>
+        BackfillSourceResult.NotBuilt;
 
     /// <summary>
     /// The Basic user name for the job token and the writer's app installation token over HTTPS;

@@ -284,6 +284,69 @@ public static class DiagnosticCodes
     public const string SarifBaselineNotWritten = "XPD052";
 
     /// <summary>
+    /// A capability <c>check</c> uses isn't available for a reason the user should know (Spec 038
+    /// §5.2): no PR comment (no token, a fork, an unsupported repository host), or the PR text or
+    /// default branch not read from the provider API. One per capability. The exit code doesn't change.
+    /// </summary>
+    public const string CapabilityUnavailable = "XPD053";
+
+    /// <summary>
+    /// <c>check --local</c>: a changed test or production file was modified after the results it is
+    /// compared with ended (Spec 039 §6). Names the newest stale file, the count of other stale
+    /// files, and that file's compared time. The exit code doesn't change.
+    /// </summary>
+    public const string ResultsPredateChanges = "XPD054";
+
+    /// <summary>
+    /// <c>check --local</c> found no local copy of the history branch (Spec 039 §4.5): verdicts use
+    /// the diff only. Gives the full-refspec fetch command that makes one.
+    /// </summary>
+    public const string LocalHistoryMissing = "XPD055";
+
+    /// <summary>
+    /// <c>record</c>, <c>compact</c> or <c>backfill</c> can't write history from this run (Spec 040 §5, Spec 041 §5, Spec 052 §4): no
+    /// CI context, not a default-branch run, no writer credential, no history remote, a projection
+    /// refused, a newer, missing or damaged history, a file over 64 MiB, or a setup failure from the
+    /// store (rejected credential, protected ref, a branch that isn't history). The message names the
+    /// command. Exit 2.
+    /// </summary>
+    public const string HistoryWriteRefused = "XPD056";
+
+    /// <summary>
+    /// A run file's path is already in history; nothing was written for it (Spec 040 §4.8). Names the
+    /// path and the causes; hints at <c>--env</c> when that can change the name.
+    /// </summary>
+    public const string RunAlreadyRecorded = "XPD057";
+
+    /// <summary>
+    /// <c>record</c> found nothing to record (Spec 040 §4.5, §4.7): no result files, only other jobs'
+    /// results, or no test with an outcome for this run attempt. The exit code doesn't change.
+    /// </summary>
+    public const string NothingRecorded = "XPD058";
+
+    /// <summary>
+    /// The history store gave up on a transient failure (Spec 040 §6.2, Spec 041 §6.3): unreachable,
+    /// timed out, or every push lost the race. For <c>record</c>, this run, or the files of the failed
+    /// call, is not in history; for <c>compact</c>, the compaction is not written and the next one
+    /// retries. The exit code doesn't change.
+    /// </summary>
+    public const string HistoryNotWritten = "XPD059";
+
+    /// <summary>
+    /// Without <c>--fan-in</c>, <c>record</c> left out results of other jobs (Spec 040 §4.5, §7.1).
+    /// Gives their count and job names; hints at <c>--fan-in</c> and <c>--results</c>.
+    /// </summary>
+    public const string OtherJobsNotRecorded = "XPD060";
+
+    /// <summary>
+    /// History couldn't be verified, or failed verification (Spec 084 §5, Spec 041 §10). Shared by
+    /// <c>history verify</c>, <c>history repair</c> and <c>compact</c>; the message names the ref:
+    /// outside CI, no history remote, the full fetch failed, or a newer Xping wrote it (exit 2); or it
+    /// failed verification, naming the last good commit (exit 4).
+    /// </summary>
+    public const string HistoryNotVerified = "XPD061";
+
+    /// <summary>
     /// <c>fingerprint add</c> left a file with tests to mark unchanged (Spec 042 §10.2):
     /// <c>encoding</c> (its text doesn't encode back to its bytes), <c>readOnly</c>, or
     /// <c>changed</c> (it changed on disk between reading and writing). Names the file and the
@@ -299,6 +362,65 @@ public static class DiagnosticCodes
     /// </summary>
     public const string FingerprintAttributeUnavailable = "XPD063";
 
+    /// <summary>
+    /// <c>stats</c> has no usable history (Spec 083 §4.2, §4.3): no local copy of the history ref
+    /// (with the fetch command), a ref that isn't Xping history (no <c>meta.json</c>), or a history it
+    /// can't read (after XPD042, XPD013 or XPD014). No totals are printed. Exit 2.
+    /// </summary>
+    public const string StatsHistoryUnavailable = "XPD071";
+
+    /// <summary>
+    /// <c>record</c> couldn't analyze the change it records (Spec 083 §5.2): HEAD is not the run's
+    /// commit, the first parent can't be fetched or read, or the change stage failed. The run is
+    /// recorded; the change isn't counted. The exit code doesn't change.
+    /// </summary>
+    public const string ChangeNotAnalyzed = "XPD072";
+
+    /// <summary>
+    /// History verification found a commit that breaks the history's rules, or an invalid file at
+    /// the verified commit (Spec 084 §7.2). One per mismatch, naming the commit, the path and what is
+    /// wrong; capped at 10 per commit and 100 in total unless <c>--verbose</c>.
+    /// </summary>
+    public const string HistoryMismatch = "XPD073";
+
+    /// <summary>
+    /// <c>history repair</c> couldn't write the rollback (Spec 084 §6): no good commit to roll back to
+    /// (exit 4), or the fetch or push failed, every push lost the race, or the ref was deleted while
+    /// it ran (exit 2). Names the ref and the reason.
+    /// </summary>
+    public const string HistoryNotRepaired = "XPD074";
+
+    /// <summary>
+    /// <c>backfill</c> can't read past runs (Spec 052 §4.4, §5.3): no source for the provider yet, no
+    /// provider token, an unsupported repository, a source option for another provider, or the
+    /// provider refused the token. Exit 2.
+    /// </summary>
+    public const string BackfillUnavailable = "XPD079";
+
+    /// <summary>
+    /// <c>backfill</c> skipped runs for a reason (Spec 052 §4.7, §4.8): invalid, fetch failed, import
+    /// failed, projection refused, too large. One per backfill: counts per reason and the first 20 run
+    /// ids. The next backfill tries them again.
+    /// </summary>
+    public const string RunsNotBackfilled = "XPD080";
+
+    /// <summary>
+    /// <c>backfill</c> stopped early (Spec 052 §5.3): a rate limit, an unreachable provider or a lost
+    /// push. Names the cause and says to run it again. Exit 0.
+    /// </summary>
+    public const string BackfillStopped = "XPD081";
+
+    /// <summary>
+    /// The history is already compacted, so backfilled runs fold as late runs (Spec 052 §4.5).
+    /// </summary>
+    public const string BackfillIntoCompactedHistory = "XPD082";
+
+    /// <summary>
+    /// <c>backfill</c> wrote run files with an environment key the provider's API couldn't fully
+    /// rebuild (Spec 052 §6). One per backfill, with the count.
+    /// </summary>
+    public const string BackfillKeyApproximate = "XPD083";
+
     /// <summary>Returns the severity a code is always reported with.</summary>
     /// <param name="code">A code from this class.</param>
     /// <returns>Its severity.</returns>
@@ -308,7 +430,8 @@ public static class DiagnosticCodes
         InputFormatUnknown or InputUnreadable or SchemaVersionUnsupported or ConfigInvalid
             or CheckResultUnreadable or WorkspaceUnavailable or InternalError or OutputUnwritable
             or BatchManifestInvalid or PartialCloneRefused or HistoryRefRefused
-            or ProviderAmbiguous or DiffBaseNotFound => DiagnosticSeverity.Error,
+            or ProviderAmbiguous or DiffBaseNotFound or HistoryWriteRefused or HistoryNotVerified or HistoryMismatch
+            or HistoryNotRepaired or BackfillUnavailable or StatsHistoryUnavailable => DiagnosticSeverity.Error,
         ExecutionSkipped or CaseIdUnsafe or FingerprintConflict or FileNotAnalyzed
             or ConfigKeyIgnored or ConfigFileIgnored or BaseConfigUnusable
             or HistoryFileInvalid or HistoryVersionUnsupported or CheckResultPartSkipped
@@ -318,9 +441,12 @@ public static class DiagnosticCodes
             or DeclaredTypesFailed or InlineSuppressionIgnored or StoredSessionUnreadable or StoredSessionsNotSelected
             or StoredSessionsSelectedByTime or ResultPatternMatchedNothing or ResultsIndistinct or RunPartial
             or ResultFileSkipped or HistoryUnavailable or CommentNotPosted or SummaryNotWritten
-            or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable => DiagnosticSeverity.Warning,
+            or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
+            or ResultsPredateChanges or RunAlreadyRecorded or NothingRecorded or HistoryNotWritten
+            or OtherJobsNotRecorded or ChangeNotAnalyzed or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
-            or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported => DiagnosticSeverity.Info,
+            or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
+            or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 

@@ -37,6 +37,9 @@ internal sealed class FakeReporter : IReporter, IReporterFactory
         return this;
     }
 
+    public ReportDestination Destination(string? outputPath) =>
+        throw new InvalidOperationException("The fake reporter stands in for check's reporters only.");
+
     public Task<IReadOnlyList<Diagnostic>> ReportAsync(CheckResult result, CancellationToken cancellationToken)
     {
         _results.Add(result);

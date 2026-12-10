@@ -1,0 +1,5 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Checkout shows the currency 1`] = `"EUR"`;
+
+exports[`Checkout shows the total 1`] = `"40.00"`;

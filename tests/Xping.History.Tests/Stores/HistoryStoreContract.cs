@@ -150,13 +150,61 @@ public abstract class HistoryStoreContract
     [InlineData("runs\\a.json")]
     [InlineData("/runs/a.json")]
     [InlineData("")]
-    public async Task AppendOutsideRunsIsRefused(string path)
+    [InlineData("changes/")]
+    [InlineData("changes/ab")]
+    [InlineData("changes/a.json")]
+    [InlineData("changes/AB/a.json")]
+    [InlineData("changes/abc/a.json")]
+    [InlineData("changes/ab/c/d.json")]
+    [InlineData("changes/ab/../../meta.json")]
+    [InlineData("changes/zz/a.json")]
+    public async Task AppendOutsideRunsAndChangesIsRefused(string path)
     {
         IHistoryStore store = await CreateAsync();
 
         await Assert.ThrowsAnyAsync<ArgumentException>(() => store.AppendRunAsync(path, Bytes("x"), Ct));
 
         Assert.Null(await store.OpenAsync(Ct));
+    }
+
+    [Fact]
+    public async Task AChangeFileIsAppendedWithTheRuns()
+    {
+        IHistoryStore store = await CreateAsync();
+        const string Change = "changes/3f/3f2b9c1e8d4a4f6b9a0c2e7d5b1f8a93c4d5e6f7.json";
+
+        IReadOnlyList<AppendResult> results = await store.AppendRunsAsync(
+            [new(RunA, Bytes("a")), new(RunB, Bytes("b")), new(Change, Bytes("change"))], Ct);
+
+        Assert.Equal([AppendResult.Added, AppendResult.Added, AppendResult.Added], results);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal([Change], snapshot.List(HistoryPaths.Changes));
+        Assert.Equal("change", await TextAsync(snapshot, Change));
+        Assert.Equal([RunA, RunB], snapshot.List(HistoryPaths.Runs));
+
+        // A change file is never overwritten: a second job of the same commit gets AlreadyExists.
+        Assert.Equal(
+            [AppendResult.Added, AppendResult.AlreadyExists],
+            await store.AppendRunsAsync([new("runs/c.json", Bytes("c")), new(Change, Bytes("other"))], Ct));
+        Assert.Equal("change", await TextAsync(await OpenAsync(store), Change));
+    }
+
+    [Fact]
+    public async Task ACompactionCanDeleteAChangeFileItFolded()
+    {
+        IHistoryStore store = await CreateAsync();
+        const string Old = "changes/0a/0a00000000000000000000000000000000000000.json";
+        const string Recent = "changes/0b/0b00000000000000000000000000000000000000.json";
+        await store.AppendRunsAsync([new(RunA, Bytes("a")), new(Old, Bytes("old")), new(Recent, Bytes("recent"))], Ct);
+
+        CompactResult result = await store.CommitCompactionAsync(
+            await OpenAsync(store), Changes((HistoryPaths.State, "s"), (Old, null), ("changes/0c/missing.json", null)), Ct);
+
+        Assert.Equal(CompactResult.Committed, result);
+        IHistorySnapshot snapshot = await OpenAsync(store);
+        Assert.Equal([Recent], snapshot.List(HistoryPaths.Changes));
+        Assert.Equal([RunA], snapshot.List(HistoryPaths.Runs));
+        Assert.Equal("s", await TextAsync(snapshot, HistoryPaths.State));
     }
 
     [Fact]
@@ -311,6 +359,7 @@ public abstract class HistoryStoreContract
     [InlineData("stats", "x")]
     [InlineData("stats/../meta.json", "x")]
     [InlineData("stats/../runs/a.json", null)]
+    [InlineData("changes/0a/0a00000000000000000000000000000000000000.json", "edited")]
     public async Task ACompactionCannotWriteRuns(string path, string? content)
     {
         IHistoryStore store = await CreateAsync();

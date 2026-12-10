@@ -18,18 +18,52 @@ public sealed class HistoryView
 {
     private readonly Dictionary<(string Key, string EnvironmentKey, string? Target), StatsEntry> _byKey;
 
-    private HistoryView(IReadOnlyList<StatsEntry> entries, IReadOnlyList<Diagnostic> diagnostics)
+    private HistoryView(
+        IReadOnlyList<StatsEntry> entries,
+        IReadOnlyList<Diagnostic> diagnostics,
+        StatsState? state = null,
+        IReadOnlyList<string>? pendingRuns = null,
+        int skippedFiles = 0,
+        bool unusable = false)
     {
         Entries = entries;
         Diagnostics = diagnostics;
+        State = state;
+        PendingRuns = pendingRuns ?? [];
+        SkippedFiles = skippedFiles;
+        IsUnusable = unusable;
         _byKey = entries.ToDictionary(e => (e.Key, e.EnvironmentKey, e.Target));
     }
 
     /// <summary>No history.</summary>
     public static HistoryView Empty { get; } = new([], []);
 
+    /// <summary><c>stats/state.json</c> as read; null when never compacted, or when the view is unusable.</summary>
+    public StatsState? State { get; }
+
+    /// <summary>
+    /// The pending run files folded in memory (Spec 083 §4.4), ordinal: valid, not in
+    /// <c>state.folded</c>, and not started before <c>prunedBefore</c>.
+    /// </summary>
+    public IReadOnlyList<string> PendingRuns { get; }
+
+    /// <summary>The run files and shards skipped for bad content (<c>XPD013</c>) while loading.</summary>
+    public int SkippedFiles { get; }
+
     /// <summary>The entries, by key, environment key, then target (null first), ordinal.</summary>
     public IReadOnlyList<StatsEntry> Entries { get; }
+
+    /// <summary>
+    /// The default-branch runs the baselines cover (Spec 007 §3.2 <c>inputs.history.runs</c>): the
+    /// most runs any loaded entry holds; 0 without entries.
+    /// </summary>
+    public int Runs => Entries.Count == 0 ? 0 : Entries.Max(e => e.Runs);
+
+    /// <summary>
+    /// Whether the whole history was refused (a file of a newer major, an invalid head file): no
+    /// entries, and the one diagnostic saying why. <c>check</c> reports it as <c>unreadable</c>.
+    /// </summary>
+    public bool IsUnusable { get; }
 
     /// <summary>
     /// <c>XPD013</c> for each invalid run file or shard skipped, or the one that made the history unusable;
@@ -171,7 +205,12 @@ public sealed class HistoryView
                 .ThenBy(e => e.Target, StringComparer.Ordinal),
         ];
 
-        return new HistoryView(entries, diagnostics);
+        return new HistoryView(
+            entries,
+            diagnostics,
+            state,
+            [.. pending.Select(r => r.Path).Order(StringComparer.Ordinal)],
+            diagnostics.Count);
     }
 
     /// <summary>The entry of one key in one environment and target.</summary>
@@ -189,5 +228,5 @@ public sealed class HistoryView
     private static Diagnostic? Newer(params Diagnostic?[] diagnostics) =>
         diagnostics.FirstOrDefault(d => d?.Code == DiagnosticCodes.HistoryVersionUnsupported);
 
-    private static HistoryView Unusable(Diagnostic diagnostic) => new([], [diagnostic]);
+    private static HistoryView Unusable(Diagnostic diagnostic) => new([], [diagnostic], unusable: true);
 }

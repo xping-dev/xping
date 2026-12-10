@@ -17,7 +17,8 @@ namespace Xping.Session.Serialization;
 /// <para>
 /// Major <see cref="SessionSchema.CurrentMajor"/>, any minor, is read; unknown properties are
 /// ignored. A newer major is refused. A missing, integer or malformed <c>schemaVersion</c> is not a
-/// session: the pilot SDK's files are not read.
+/// session, and a <c>0.1</c> one is an older major: files written by the <c>Xping.Sdk.*</c>
+/// 1.0.0-rc packages are not read.
 /// </para>
 /// <para>
 /// Unknown enum values, which a newer minor may add, are read the cautious way: an execution with an

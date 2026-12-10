@@ -26,6 +26,7 @@ internal sealed class AssertionExtractor
     };
 
     private readonly AssertionFile _file;
+    private readonly ResolvedExpectations _expectations;
     private readonly IReadOnlyList<AssertionTable> _tables;
     private readonly Dictionary<BaseMethodDeclarationSyntax, LocalScope> _scopes = [];
     private readonly Dictionary<(SyntaxNode Body, string Framework), bool> _holds = [];
@@ -46,6 +47,7 @@ internal sealed class AssertionExtractor
     public AssertionExtractor(AssertionFile file, IReadOnlyList<AssertionTable> tables)
     {
         _file = file;
+        _expectations = new ResolvedExpectations(file);
         _tables = tables;
     }
 
@@ -914,9 +916,17 @@ internal sealed class AssertionExtractor
             Span span = SyntaxText.SpanOf(node.SyntaxTree, node.Span);
             string text = SyntaxText.FactText(node.SyntaxTree, node.Span);
             return [.. drafts.Select(d => (
-                LevelRules.Apply(d.Draft, d.Matcher, scopes, site, span, text),
+                Resolve(LevelRules.Apply(d.Draft, d.Matcher, scopes, site, span, text), d.Draft, frame),
                 new AssertionSource(node, frame.Followed, scopes, d.Draft.Root, d.Draft.Aspect)))];
         }
+
+        // Spec 014 §8.5: an expected value written as a name also gets the literal it holds.
+        private AssertionFact Resolve(AssertionFact fact, DraftFact draft, Frame frame) =>
+            fact.Expected is { Literal: false } expected
+            && draft.ExpectedSyntax is { } syntax
+            && extractor._expectations.Find(syntax, frame.Scope, frame.Followed, frame.Caller?.Scope) is { } resolved
+                ? fact with { Expected = expected with { Resolved = resolved } }
+                : fact;
 
         // Spec 013 §16: what Spec 014 §8.2 and §9 read from a recognized assertion.
         private void Hook(SyntaxNode node, ElapsedLimits limits, ExpressionSyntax? constraint, Frame frame)

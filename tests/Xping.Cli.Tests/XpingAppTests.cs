@@ -2,11 +2,14 @@
 // Copyright (c) Xping
 
 using Microsoft.Extensions.DependencyInjection;
+using Xping.Cli.Commands;
 using Xping.Cli.Hosting;
 using Xping.Cli.Tests.Hosting;
 using Xping.Core;
 using Xping.Core.Diagnostics;
+using Xping.Providers.Environment;
 using Xping.Testing.Cli;
+using Xping.Testing.Providers;
 
 namespace Xping.Cli.Tests;
 
@@ -24,6 +27,26 @@ public sealed class XpingAppTests
         return (exitCode, output.ToString(), error.ToString());
     }
 
+    // RepoConfig.TryLoad over the workspace, as a command that loads config first would call it.
+    private static (int? ExitCode, string Error) LoadConfig(IWorkspace workspace)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IEnvironmentVariableProvider>(new FakeEnvironment());
+        services.AddXpingCliServices(TextWriter.Null, TextWriter.Null, TextReader.Null, Terminals.All(false));
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using var error = new StringWriter();
+        var context = new CliContext(
+            TextWriter.Null,
+            error,
+            workspace,
+            provider.GetRequiredService<IReporterFactory>(),
+            TimeProvider.System,
+            provider.GetRequiredService<ProviderContextSource>());
+        int? exitCode = RepoConfig.TryLoad(context, out _);
+        return (exitCode, error.ToString());
+    }
+
     [Fact]
     public void ConfigDiagnosticsAreNamedFromTheRepoRoot()
     {
@@ -33,7 +56,8 @@ public sealed class XpingAppTests
             File.WriteAllText(Path.Combine(root, ".xping.yml"), "schemaVersion: \"1.0\"\npolcy:\n  default: warn\n");
             var workspace = new FakeWorkspace(Path.Combine(root, "src"), root, ".xping.yml", "legacy/.xping.yml");
 
-            var (exitCode, _, error) = RunIn(workspace, "check");
+            // Every built command gates on CI before it reads config (Spec 052 §4.2), so the loader is called directly.
+            var (exitCode, error) = LoadConfig(workspace);
 
             Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Equal(
@@ -57,7 +81,7 @@ public sealed class XpingAppTests
             GitFailure = "git rev-parse --show-toplevel failed with exit code 128: fatal: detected dubious ownership in repository at '/repo'",
         };
 
-        var (exitCode, _, error) = RunIn(workspace, "record");
+        var (exitCode, error) = LoadConfig(workspace);
 
         Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("cannot locate .xping.yml: git rev-parse --show-toplevel failed", error, StringComparison.Ordinal);
@@ -73,10 +97,30 @@ public sealed class XpingAppTests
         Assert.Equal(outside, GitWorkspace.IsOutsideRepository(error));
 
     [Theory]
+    [InlineData("History can't be verified outside CI", "history", "verify", "--provider", "none", "--history-ref", "xping-history", "--verbose")]
+    [InlineData("history repair runs only in CI", "history", "repair", "--provider", "none", "--dry-run", "--verbose")]
+    public void HistoryCommandsWithProviderNoneRefuseBeforeReadingHistory(string message, params string[] args)
+    {
+        var (exitCode, output, error) = Run(args);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains(message, error, StringComparison.Ordinal);
+        Assert.Empty(output);
+    }
+
+    [Theory]
     [InlineData("compact", "--retain-days", "0")]
     [InlineData("compact", "--history-ref", "HEAD")]
     [InlineData("record", "--config", ".xping.yml")]
+    [InlineData("record", "--no-push")]
     [InlineData("check", "--history-ref", "xping-history")]
+    [InlineData("backfill", "--since", "yesterday")]
+    [InlineData("backfill", "--since", "2026-13-01")]
+    [InlineData("backfill", "--max-runs", "0")]
+    [InlineData("backfill", "--max-runs", "many")]
+    [InlineData("backfill", "--history-ref", "refs/x")]
+    [InlineData("backfill", "--env", "net8")]
+    [InlineData("backfill", "--format", "json")]
     public void ConfigOptionsThatAreGoneOrBadAreUsageErrors(params string[] args)
     {
         var (exitCode, _, _) = Run(args);
@@ -86,11 +130,19 @@ public sealed class XpingAppTests
 
     [Theory]
     [InlineData("check")]
-    [InlineData("check", "--local", "--format", "json")]
     [InlineData("check", "--results", "a.xml", "b.trx", "--base", "main")]
-    [InlineData("record", "--results", "TestResults/*.trx", "--no-push")]
-    [InlineData("compact", "--retain-days", "90")]
-    [InlineData("backfill", "--since", "2026-11-01", "--max-runs", "50")]
+    [InlineData("check", "--env", "windows-pg16", "--no-comment", "--provider", "none")]
+    [InlineData("check", "--local", "--agent", "--format", "json")]
+    public void CheckOutsideARepoIsXPD017(params string[] args)
+    {
+        var (exitCode, _, error) = Run(args);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("not in a git repository", error, StringComparison.Ordinal);
+        Assert.DoesNotContain(DiagnosticCodes.ConfigInvalid, error, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("init", "--provider", "azure-devops", "--dry-run")]
     [InlineData("skills", "install", "--path", ".claude/skills")]
     public void EveryCommandParsesItsOptionsAndReportsNotImplemented(params string[] args)
@@ -102,16 +154,46 @@ public sealed class XpingAppTests
     }
 
     [Theory]
-    [InlineData("check", "--env", "windows-pg16")]
+    [InlineData("--since", "2026-11-01", "--max-runs", "50")]
+    [InlineData("--since", "2026-11-01T08:30:00+02:00", "--dry-run", "--history-ref", "xping-history")]
+    public void BackfillParsesItsOptionsAndRefusesOutsideCi(params string[] args)
+    {
+        // Valid values parse; the gate refuses before config is read (Spec 052 §4.2).
+        var (exitCode, _, error) = Run(["backfill", .. args, "--provider", "none"]);
+
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("backfill runs only in CI: --provider none turns CI off.", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("2026-11-01", "2026-11-01T00:00:00+00:00")]
+    [InlineData("2026-11-01T08:30:00+02:00", "2026-11-01T06:30:00+00:00")]
+    [InlineData("2026-11-01T08:30:00", "2026-11-01T08:30:00+00:00")]
+    [InlineData("2026-11-01T08:30:00Z", "2026-11-01T08:30:00+00:00")]
+    public void ADateAloneIsMidnightUtc(string value, string expected) =>
+        Assert.Equal(DateTimeOffset.Parse(expected, System.Globalization.CultureInfo.InvariantCulture), Commands.BackfillCommand.ParseSince(value));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("yesterday")]
+    [InlineData("11/01/2026x")]
+    [InlineData("1/2/2026")]
+    [InlineData("2026-01-02 10:00")]
+    [InlineData("2026-1-2")]
+    public void ASinceThatIsntIso8601DoesntParse(string value) =>
+        Assert.Null(Commands.BackfillCommand.ParseSince(value));
+
+    [Theory]
     [InlineData("record", "--env", "  ")]
     [InlineData("record", "--env", "net8/pg 100%")]
-    public void EnvSetsTheLeg(params string[] args)
+    [InlineData("record", "--results", "TestResults/*.trx", "--fan-in", "--sarif", "base.sarif", "--history-ref", "xping-history")]
+    public void RecordParsesItsOptionsAndRefusesOutsideCi(params string[] args)
     {
-        // TODO(spec 038, 040): assert the stamped leg once check and record import evidence. Until then
-        // a valid value parses and the command runs.
-        var (exitCode, _, error) = Run(args);
+        // Valid values parse; the run is refused before anything else (Spec 040 §4.1).
+        var (exitCode, _, error) = Run([.. args, "--provider", "none"]);
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        Assert.Equal(ExitCodes.InputError, exitCode);
+        Assert.Contains("record runs only in CI: --provider none turns CI off.", error, StringComparison.Ordinal);
         Assert.DoesNotContain(DiagnosticCodes.ConfigInvalid, error, StringComparison.Ordinal);
     }
 
@@ -134,7 +216,9 @@ public sealed class XpingAppTests
 
         Assert.Equal(ExitCodes.UsageError, exitCode);
         Assert.Contains($"{DiagnosticCodes.ConfigInvalid}: --env is 257 characters long; the most is 256.", error, StringComparison.Ordinal);
-        Assert.Equal(ExitCodes.NotImplemented, Run("record", "--env", new string('a', 256)).ExitCode);
+
+        // 256 parses: the run then stops at the CI gate (Spec 040 §4.1), not at the parser.
+        Assert.Equal(ExitCodes.InputError, Run("record", "--env", new string('a', 256), "--provider", "none").ExitCode);
     }
 
     [Theory]

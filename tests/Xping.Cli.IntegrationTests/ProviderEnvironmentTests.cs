@@ -20,9 +20,10 @@ public sealed class ProviderEnvironmentTests
         Environment.SetEnvironmentVariable("GITHUB_ACTIONS", "true");
         try
         {
-            var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, "record", "--verbose");
+            var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, "backfill", "--verbose");
 
-            Assert.Equal(ExitCodes.NotImplemented, exitCode);
+            // Refused by the write gate: no CI run detected (Spec 052 §4.2).
+            Assert.Equal(ExitCodes.InputError, exitCode);
             Assert.Contains("No CI provider detected", error, StringComparison.Ordinal);
         }
         finally
@@ -45,9 +46,10 @@ public sealed class ProviderEnvironmentTests
             ["GITHUB_REF_NAME"] = "main",
         };
 
-        var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, environment, "record", "--verbose");
+        var (exitCode, _, error) = await XpingProcess.RunAsync(directory.Path, environment, "backfill", "--verbose");
 
-        Assert.Equal(ExitCodes.NotImplemented, exitCode);
+        // Detected, then refused by the write gate: no writer credential (Spec 052 §4.2).
+        Assert.Equal(ExitCodes.InputError, exitCode);
         Assert.Contains("CI provider: GitHub, event Push, repository octo/app", error, StringComparison.Ordinal);
     }
 

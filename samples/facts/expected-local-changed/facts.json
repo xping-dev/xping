@@ -1,0 +1,384 @@
+{
+  "factsVersion": 1,
+  "files": [
+    {
+      "path": "tests/Acme.Billing.Tests/InvoiceTests.cs",
+      "status": "modified",
+      "language": "csharp",
+      "old": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.InvoiceTests.Fee_StandardOrder_IsCharged",
+            "framework": "xunit",
+            "span": {
+              "line": 10,
+              "column": 5,
+              "endLine": 19,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "want",
+                  "resolved": "42.5"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 32
+                },
+                "text": "Assert.Equal(want, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Invoice",
+                "variable": "invoice",
+                "via": "new",
+                "actedOn": true,
+                "span": {
+                  "line": 14,
+                  "column": 23,
+                  "endLine": 14,
+                  "endColumn": 50
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Invoice",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "bc1be1e50791a66c",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "42.50m",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "Invoice",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Fee",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "$",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.InvoiceTests.Currency_NewInvoice_IsTheDefault",
+            "framework": "xunit",
+            "span": {
+              "line": 21,
+              "column": 5,
+              "endLine": 27,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "invoice.Currency",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "Currency",
+                  "resolved": "\"EUR\""
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 26,
+                  "column": 9,
+                  "endLine": 26,
+                  "endColumn": 49
+                },
+                "text": "Assert.Equal(Currency, invoice.Currency)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Invoice",
+                "variable": "invoice",
+                "via": "new",
+                "span": {
+                  "line": 24,
+                  "column": 23,
+                  "endLine": 24,
+                  "endColumn": 50
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Invoice",
+              "confidence": "medium",
+              "from": [
+                "name",
+                "construction"
+              ]
+            },
+            "body": {
+              "hash": "1e2c8bfec2c02272",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Invoice",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "Currency",
+                ",",
+                "$",
+                ".",
+                "Currency",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      },
+      "new": {
+        "analysis": "analyzed",
+        "tests": [
+          {
+            "name": "Acme.Billing.Tests.InvoiceTests.Fee_StandardOrder_IsCharged",
+            "framework": "xunit",
+            "span": {
+              "line": 10,
+              "column": 5,
+              "endLine": 19,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "fee",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "want",
+                  "resolved": "40"
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 18,
+                  "column": 9,
+                  "endLine": 18,
+                  "endColumn": 32
+                },
+                "text": "Assert.Equal(want, fee)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Invoice",
+                "variable": "invoice",
+                "via": "new",
+                "actedOn": true,
+                "span": {
+                  "line": 14,
+                  "column": 23,
+                  "endLine": 14,
+                  "endColumn": 50
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Invoice",
+              "confidence": "high",
+              "from": [
+                "name",
+                "construction",
+                "actingCall"
+              ]
+            },
+            "body": {
+              "hash": "711561a7069c828f",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "40.00m",
+                ";",
+                "var",
+                "$",
+                "=",
+                "new",
+                "Invoice",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "var",
+                "$",
+                "=",
+                "$",
+                ".",
+                "Fee",
+                "(",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "$",
+                ",",
+                "$",
+                ")",
+                ";"
+              ]
+            }
+          },
+          {
+            "name": "Acme.Billing.Tests.InvoiceTests.Currency_NewInvoice_IsTheDefault",
+            "framework": "xunit",
+            "span": {
+              "line": 21,
+              "column": 5,
+              "endLine": 27,
+              "endColumn": 6
+            },
+            "assertions": [
+              {
+                "matcher": "xunit:Assert.Equal",
+                "level": "exact",
+                "subject": {
+                  "root": "invoice.Currency",
+                  "aspect": "value"
+                },
+                "expected": {
+                  "fingerprint": "Currency",
+                  "resolved": "\"USD\""
+                },
+                "valueOrigin": {
+                  "kind": "realCall"
+                },
+                "span": {
+                  "line": 26,
+                  "column": 9,
+                  "endLine": 26,
+                  "endColumn": 49
+                },
+                "text": "Assert.Equal(Currency, invoice.Currency)"
+              }
+            ],
+            "constructions": [
+              {
+                "type": "Invoice",
+                "variable": "invoice",
+                "via": "new",
+                "span": {
+                  "line": 24,
+                  "column": 23,
+                  "endLine": 24,
+                  "endColumn": 50
+                }
+              }
+            ],
+            "classUnderTest": {
+              "type": "Invoice",
+              "confidence": "medium",
+              "from": [
+                "name",
+                "construction"
+              ]
+            },
+            "body": {
+              "hash": "1e2c8bfec2c02272",
+              "tokens": [
+                "var",
+                "$",
+                "=",
+                "new",
+                "Invoice",
+                "(",
+                "Order",
+                ".",
+                "Sample",
+                "(",
+                ")",
+                ")",
+                ";",
+                "Assert",
+                ".",
+                "Equal",
+                "(",
+                "Currency",
+                ",",
+                "$",
+                ".",
+                "Currency",
+                ")",
+                ";"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

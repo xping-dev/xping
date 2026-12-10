@@ -2,19 +2,20 @@
 // Copyright (c) Xping
 
 using System.Globalization;
+using System.Text;
 using Xping.Core.Git;
 using Xping.History.Git.Internals;
 using Xping.History.Model;
 using Xping.History.Serialization;
 using Xping.History.Stores;
+using Xping.History.Verification;
 
 namespace Xping.History.Git;
 
 // The write path (Spec 026 §6): commits built with plumbing on the fetched tip, never in a
 // working tree, pushed without force, rebuilt on the new tip after a race.
 // TODO(spec 087): the outputs overload of AppendRunsAsync and output writes in compactions
-// (Spec 087 §6.3), with outputs in the landed check. TODO(spec 083): record's change file and
-// changes/ deletes (Spec 083 §5.4). IHistoryStore has neither yet (Spec 026 §16).
+// (Spec 087 §6.3), with outputs in the landed check. IHistoryStore has none yet (Spec 026 §16).
 public sealed partial class GitHistoryStore
 {
     private const string AuthorName = "xping";
@@ -74,10 +75,7 @@ public sealed partial class GitHistoryStore
                     if (tip is null)
                         edits.Add(new(HistoryPaths.Meta, HashObject(NewMeta(), cancellationToken)));
 
-                    string message = added.Length == 1
-                        ? $"xping record: {added[0]} [skip ci]"
-                        : string.Create(CultureInfo.InvariantCulture, $"xping record: {added.Length} run files [skip ci]");
-                    lastCommit = Commit(tip, BuildTree(root, edits, cancellationToken), message, cancellationToken);
+                    lastCommit = Commit(_repo!, tip, BuildTree(root, edits, cancellationToken), AppendMessage(added), cancellationToken);
                     lastResults = results;
                     return new WriteStep<IReadOnlyList<AppendResult>>(lastCommit, results);
                 },
@@ -87,6 +85,18 @@ public sealed partial class GitHistoryStore
         {
             _gate.Release();
         }
+    }
+
+    // Spec 026 §6.2: one run file by name, several by count; change files by name after them.
+    private static string AppendMessage(string[] added)
+    {
+        string[] runs = [.. added.Where(p => !p.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))];
+        List<string> parts = [.. added.Where(p => p.StartsWith(HistoryPaths.Changes, StringComparison.Ordinal))];
+        if (runs.Length == 1)
+            parts.Insert(0, runs[0]);
+        else if (runs.Length > 1)
+            parts.Insert(0, string.Create(CultureInfo.InvariantCulture, $"{runs.Length} run files"));
+        return $"xping record: {string.Join(", ", parts)} [skip ci]";
     }
 
     /// <inheritdoc/>
@@ -110,7 +120,8 @@ public sealed partial class GitHistoryStore
             [
                 .. requested.Select(c => new KeyValuePair<string, string?>(c.Key, c.Value is { } content ? HashObject(content, cancellationToken) : null)),
             ];
-            string[] deletedRuns = [.. requested.Where(c => c.Value is null && c.Key.StartsWith(HistoryPaths.Runs, StringComparison.Ordinal)).Select(c => c.Key)];
+            // Runs and change files: the stats tree alone can't show these deletes landed (§6.4).
+            string[] deletedRuns = [.. requested.Where(c => c.Value is null && !c.Key.StartsWith(StatsFolder + "/", StringComparison.Ordinal)).Select(c => c.Key)];
             string? lastCommit = null;
             string? lastStats = null;
 
@@ -135,7 +146,7 @@ public sealed partial class GitHistoryStore
 
                     string tree = BuildTree(root, edits, cancellationToken);
                     lastStats = Lookup(tree, StatsFolder, cancellationToken) is { IsTree: true } built ? built.Id : null;
-                    lastCommit = Commit(tip, tree, "xping compact [skip ci]", cancellationToken);
+                    lastCommit = Commit(_repo!, tip, tree, "xping compact [skip ci]", cancellationToken);
                     return new WriteStep<CompactResult>(lastCommit, CompactResult.Committed);
                 },
                 cancellationToken).ConfigureAwait(false);
@@ -185,6 +196,65 @@ public sealed partial class GitHistoryStore
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// Builds Spec 084's rollback commit in a clone (§6 step 6): the clone's tip with the plan's paths
+    /// changed, through a temporary index, with the store's identity. Every blob is already in the
+    /// clone. Nothing is pushed.
+    /// </summary>
+    /// <param name="clone">A clone from <see cref="FetchFullAsync"/> or <see cref="RefreshFullAsync"/>.</param>
+    /// <param name="plan">The rollback, planned on the clone's tip.</param>
+    /// <param name="cancellationToken">Cancels the git calls.</param>
+    /// <returns>The new commit, whose parent is the clone's tip.</returns>
+    /// <exception cref="ArgumentException">The clone wasn't made here.</exception>
+    /// <exception cref="HistoryStoreException">git failed.</exception>
+    public async Task<string> CommitRollbackAsync(GitHistoryClone clone, HistoryRollbackPlan plan, CancellationToken cancellationToken)
+    {
+        RequireRemote();
+        RequireClone(clone);
+        ArgumentNullException.ThrowIfNull(plan);
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        string index = Path.Combine(_root!, "rollback-" + Guid.NewGuid().ToString("N")[..12] + ".index");
+        try
+        {
+            GitRunOptions options = LocalOptions();
+            options = options with
+            {
+                Environment = new Dictionary<string, string>(options.Environment, StringComparer.Ordinal) { ["GIT_INDEX_FILE"] = index },
+            };
+            RunChecked(clone.Path, ["read-tree", clone.Tip], options, cancellationToken);
+
+            // Mode 0 removes a path; the ID is then ignored but must have the repository's length.
+            string none = new('0', clone.Tip.Length);
+            StringBuilder entries = new();
+            foreach (KeyValuePair<string, string?> path in plan.Paths.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                entries.Append(path.Value is null ? "0 " + none : TreeEntry.FileMode + " " + path.Value)
+                    .Append('\t').Append(path.Key).Append('\0');
+            }
+
+            RunChecked(clone.Path, ["update-index", "-z", "--index-info"], options with { Input = Encoding.UTF8.GetBytes(entries.ToString()) }, cancellationToken);
+            string tree = RunChecked(clone.Path, ["write-tree"], options, cancellationToken).FirstLine;
+            string message = $"xping history repair: roll back to {HistoryMismatch.ShortSha(plan.Target)} [skip ci]";
+            return Commit(clone.Path, clone.Tip, tree, message, cancellationToken);
+        }
+        finally
+        {
+            File.Delete(index);
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Waits before the next push after a lost race, with Spec 026 §6.4's capped, jittered back-off.</summary>
+    /// <param name="attempt">The push about to be made: 2 for the first retry.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>A task that completes after the delay.</returns>
+    public Task BackOffAsync(int attempt, CancellationToken cancellationToken)
+    {
+        RequireRemote();
+        return _options!.Delay(BackOff(Math.Max(attempt, 2)), cancellationToken);
     }
 
     private async Task<T> WriteAsync<T>(Func<string?, string?, bool, WriteStep<T>> build, CancellationToken cancellationToken)
@@ -374,7 +444,7 @@ public sealed partial class GitHistoryStore
         return tree;
     }
 
-    private string Commit(string? parent, string tree, string message, CancellationToken cancellationToken)
+    private string Commit(string repo, string? parent, string tree, string message, CancellationToken cancellationToken)
     {
         string date = _options!.Time.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + " +0000";
         Dictionary<string, string> environment = new(LocalOptions().Environment, StringComparer.Ordinal)
@@ -391,7 +461,7 @@ public sealed partial class GitHistoryStore
         if (parent is not null)
             arguments.AddRange(["-p", parent]);
         arguments.AddRange(["-m", message, tree]);
-        return RunChecked(_repo!, arguments, LocalOptions() with { Environment = environment }, cancellationToken).FirstLine;
+        return RunChecked(repo, arguments, LocalOptions() with { Environment = environment }, cancellationToken).FirstLine;
     }
 
     private readonly record struct WriteStep<T>(string? Commit, T Result);

@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "testStepRemoved",
+    "path": ".github/workflows/ci.yml",
+    "side": "base",
+    "line": 7,
+    "message": "Test step `dotnet test --no-build` removed."
+  }
+]

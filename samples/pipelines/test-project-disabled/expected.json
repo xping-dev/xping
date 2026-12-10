@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "testProjectDisabled",
+    "path": "tests/A.Tests/A.Tests.csproj",
+    "side": "head",
+    "line": 4,
+    "message": "Test project disabled: `IsTestProject` set to `false`."
+  }
+]

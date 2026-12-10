@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "testFilterChanged",
+    "path": "Directory.Build.targets",
+    "side": "head",
+    "line": 3,
+    "message": "Test filter `VSTestTestCaseFilter` changed from `Category!=Slow` to `Category!=Slow&Category!=Flaky`."
+  },
+  {
+    "kind": "testFilterAdded",
+    "path": "tests/Directory.Build.props",
+    "side": "head",
+    "line": 3,
+    "message": "Test filter added: `VSTestTestCaseFilter` `Category=Smoke`."
+  }
+]

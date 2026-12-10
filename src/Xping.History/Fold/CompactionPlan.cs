@@ -22,6 +22,7 @@ public sealed class CompactionPlan
         IReadOnlyList<string> foldedRuns,
         IReadOnlyList<string> deletedRuns,
         IReadOnlyList<string> droppedRuns,
+        IReadOnlyList<string> foldedChanges,
         IReadOnlyList<Diagnostic> diagnostics)
     {
         Refusal = refusal;
@@ -30,6 +31,7 @@ public sealed class CompactionPlan
         FoldedRuns = foldedRuns;
         DeletedRuns = deletedRuns;
         DroppedRuns = droppedRuns;
+        FoldedChanges = foldedChanges;
         Diagnostics = diagnostics;
     }
 
@@ -63,6 +65,12 @@ public sealed class CompactionPlan
     public IReadOnlyList<string> DroppedRuns { get; }
 
     /// <summary>
+    /// The change files folded into <c>state.changeTotals</c> and deleted (Spec 083 §5.4): those
+    /// recorded before the retention cutoff. Ordinal.
+    /// </summary>
+    public IReadOnlyList<string> FoldedChanges { get; }
+
+    /// <summary>
     /// Why the plan is refused (<c>XPD013</c>, <c>XPD014</c>), or the invalid run files left as they
     /// are (<c>XPD013</c>, §7.6 step 3).
     /// </summary>
@@ -74,7 +82,10 @@ public sealed class CompactionPlan
     /// </summary>
     /// <returns>The changes by path; empty for an empty plan.</returns>
     /// <exception cref="HistoryWriteException">A file readers would reject, such as one over the size limit; the message names it.</exception>
-    public IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> Changes()
+    public IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> Changes() => Changes(HistoryJson.MaxFileBytes);
+
+    /// <summary><see cref="Changes()"/> with another size limit, so tests can reach it without 64 MiB files.</summary>
+    internal IReadOnlyDictionary<string, ReadOnlyMemory<byte>?> Changes(int maxBytes)
     {
         var changes = new SortedDictionary<string, ReadOnlyMemory<byte>?>(StringComparer.Ordinal);
         if (IsEmpty)
@@ -84,13 +95,15 @@ public sealed class CompactionPlan
         {
             // Not a conditional expression: its null would convert through byte[] to an empty memory.
             if (shard.Value is { } value)
-                changes[shard.Key] = Write(shard.Key, () => HistoryJson.Write(value, State.Window));
+                changes[shard.Key] = Write(shard.Key, () => HistoryJson.Write(value, State.Window, maxBytes));
             else
                 changes[shard.Key] = null;
         }
 
         foreach (string run in DeletedRuns)
             changes[run] = null;
+        foreach (string change in FoldedChanges)
+            changes[change] = null;
 
         // The fold markers follow state.folded (§6.4): one for each run folded and kept, none for a run
         // retention deletes. A run folded and pruned in this compaction (backfill of old jobs) never
@@ -101,7 +114,7 @@ public sealed class CompactionPlan
         foreach (string run in pruned.Except(FoldedRuns, StringComparer.Ordinal))
             changes[HistoryPaths.FoldMarker(run)] = null;
 
-        changes[HistoryPaths.State] = Write(HistoryPaths.State, () => HistoryJson.Write(State));
+        changes[HistoryPaths.State] = Write(HistoryPaths.State, () => HistoryJson.Write(State, maxBytes));
         return changes;
     }
 

@@ -20,7 +20,7 @@ namespace Xping.Cli.IntegrationTests.Summary;
 /// No value Xping prints can carry a live CI log command (Spec 036 §8): not on stderr, which goes
 /// through one printer, and not in JSON on stdout, which escapes runs of <c>#</c>.
 /// </summary>
-public sealed class LogCommandTests : IDisposable
+public sealed partial class LogCommandTests : IDisposable
 {
     private const string SetVariable = "##vso[task.setvariable variable=X]1";
 
@@ -61,7 +61,10 @@ public sealed class LogCommandTests : IDisposable
         // A verbose log line.
         var options = new GlobalOptions { Verbose = true };
         using (var provider = new VerboseLoggerProvider(new ConsoleIO(TextWriter.Null, error, TextReader.Null, Terminals.All(false)), options))
-            provider.CreateLogger("Xping.Cli.Test").Log(LogLevel.Information, "{Name}", SetVariable);
+        {
+            ILogger logger = provider.CreateLogger("Xping.Cli.Test");
+            LogName(logger, SetVariable);
+        }
 
         // An internal error whose message holds a newline then a command, with its stack trace.
         using var internalError = new StringWriter();
@@ -109,4 +112,7 @@ public sealed class LogCommandTests : IDisposable
         using FileStream stream = File.OpenRead(RepositoryPaths.Combine("samples", "check-results", name + ".json"));
         return CheckResultReader.Read(stream).Result!;
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Name}")]
+    private static partial void LogName(ILogger logger, string name);
 }

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "failuresIgnored",
+    "path": "tests/A.Tests/xunit.runner.json",
+    "side": "base",
+    "line": 3,
+    "message": "Test failures ignored: `failSkips` no longer `true`."
+  },
+  {
+    "kind": "failuresIgnored",
+    "path": "tests/B.Tests/xunit.runner.json",
+    "side": "head",
+    "line": 2,
+    "message": "Test failures ignored: `failSkips` no longer `true`."
+  }
+]

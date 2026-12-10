@@ -9,8 +9,10 @@ Exit codes are listed in [exit-codes.md](exit-codes.md). Text output is for peop
 |---|---|
 | [xping check](#xping-check) | Check a pull/merge request (or the working tree with --local) for weakened tests. |
 | [xping record](#xping-record) | Append this default-branch run to execution history. |
-| [xping compact](#xping-compact) | Roll raw history runs up into baselines and prune old runs. |
-| [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. |
+| [xping compact](#xping-compact) | Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential. |
+| [xping history](#xping-history) | Check and repair the history branch. |
+| [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. Runs once, in a manual default-branch job with the writer credential, followed by compact. |
+| [xping stats](#xping-stats) | Print totals from the local copy of the history branch: runs, test results, tests, environments and findings per rule. Numbers, dates and rule IDs only. Never fetches; nothing is sent anywhere. |
 | [xping init](#xping-init) | Add Xping CI steps, .xping.yml, AGENTS.md rules and test fingerprints to this repository. |
 | [xping fingerprint](#xping-fingerprint) | Manage stable test fingerprints. |
 | [xping skills](#xping-skills) | Manage coding-agent skills. |
@@ -34,8 +36,9 @@ xping check [options]
 | Option | Value | Default | Description |
 |---|---|---|---|
 | `--results` | `<value>` | | Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable. |
-| `--base` | `<value>` | | Commit or ref to diff against. Default: detected from the CI provider. |
+| `--base` | `<value>` | | Commit or ref to diff against. Default: detected from the CI provider; with --local, origin's default branch. |
 | `--local` | | | Check the working tree on a developer or agent machine instead of a CI pull request. |
+| `--agent` | | | With --local: treat the change as agent-authored, so the agent policy overlay applies. |
 | `--format` | `json`, `sarif`, `text` | `text` | Output format. |
 | `--output` | `<value>` | | Write the report to this file instead of standard output. |
 | `--no-comment` | | | Don't post or update the PR/MR comment. |
@@ -54,13 +57,14 @@ xping record [options]
 |---|---|---|---|
 | `--results` | `<value>` | | Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable. |
 | `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
-| `--no-push` | | | Write the run file to the history ref locally but do not push it. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
 | `--env` | `<value>` | | Matrix leg this job runs, for example "windows-pg16": every matrix value except a shard. Default: the leg the CI provider names, if any. |
+| `--fan-in` | | | Record every job's results found, one run file per environment, not only this job's. For one record job over sessions other jobs uploaded, such as shards. |
+| `--sarif` | `<value>` | | Write an empty SARIF log to this file: the default branch's code-scanning baseline. |
 
 ## xping compact
 
-Roll raw history runs up into baselines and prune old runs.
+Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential.
 
 ```text
 xping compact [options]
@@ -73,9 +77,49 @@ xping compact [options]
 | `--dry-run` | | | Show what would change without writing anything. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
 
+## xping history
+
+Check and repair the history branch.
+
+```text
+xping history <command>
+```
+
+| Command | Description |
+|---|---|
+| [xping history verify](#xping-history-verify) | Verify every commit of the history branch: run files only added, every compaction replayed, every file valid. Writes nothing. |
+| [xping history repair](#xping-history-repair) | Roll the history branch back to its last good commit, keeping every run added since: one new commit, never a force push. Runs where compact runs, with the writer credential. |
+
+## xping history verify
+
+Verify every commit of the history branch: run files only added, every compaction replayed, every file valid. Writes nothing.
+
+```text
+xping history verify [options]
+```
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
+| `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+
+## xping history repair
+
+Roll the history branch back to its last good commit, keeping every run added since: one new commit, never a force push. Runs where compact runs, with the writer credential.
+
+```text
+xping history repair [options]
+```
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
+| `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+| `--dry-run` | | | Show what would change without writing anything. |
+
 ## xping backfill
 
-Import past default-branch test results from the CI provider into history.
+Import past default-branch test results from the CI provider into history. Runs once, in a manual default-branch job with the writer credential, followed by compact.
 
 ```text
 xping backfill [options]
@@ -83,11 +127,25 @@ xping backfill [options]
 
 | Option | Value | Default | Description |
 |---|---|---|---|
-| `--since` | `<value>` | | Import runs that started on or after this date (ISO 8601). |
-| `--max-runs` | `<value>` | | Import at most this many runs. |
+| `--since` | `<value>` | | Import runs that started on or after this time (ISO 8601; a date alone is midnight UTC). Default: now minus history.retainDays. |
+| `--max-runs` | `<value>` | | Add at most this many runs; runs already in history or without results don't count. Default: no limit. |
 | `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
 | `--dry-run` | | | Show what would change without writing anything. |
 | `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+
+## xping stats
+
+Print totals from the local copy of the history branch: runs, test results, tests, environments and findings per rule. Numbers, dates and rule IDs only. Never fetches; nothing is sent anywhere.
+
+```text
+xping stats [options]
+```
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--history-ref` | `<value>` | | Branch that holds execution history. Default: history.ref in .xping.yml, else xping-history. |
+| `--format` | `json`, `text` | `text` | Output format. |
+| `--output` | `<value>` | | Write the totals to this file instead of standard output. |
 
 ## xping init
 

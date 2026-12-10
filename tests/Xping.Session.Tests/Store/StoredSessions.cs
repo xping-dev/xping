@@ -22,9 +22,16 @@ internal static class StoredSessions
     /// <param name="store">The store to read.</param>
     /// <param name="assembly">When given, only the files whose sessions cover this assembly.</param>
     /// <returns>The sessions, whole.</returns>
-    public static IReadOnlyList<TestSession> Read(ILocalSessionStore store, string? assembly = null)
+    public static IReadOnlyList<TestSession> Read(LocalSessionStore store, string? assembly = null) =>
+        Read(store.SessionsPath, assembly);
+
+    /// <inheritdoc cref="Read(LocalSessionStore, string?)"/>
+    public static IReadOnlyList<TestSession> Read(JsonSessionStore store, string? assembly = null) =>
+        Read(store.SessionsPath, assembly);
+
+    private static IReadOnlyList<TestSession> Read(string? sessionsPath, string? assembly)
     {
-        string directory = store.SessionsPath ?? throw new InvalidOperationException("The store is unavailable.");
+        string directory = sessionsPath ?? throw new InvalidOperationException("The store is unavailable.");
         if (!Directory.Exists(directory))
             return [];
 

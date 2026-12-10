@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <ResultsDirectory>out</ResultsDirectory>
+    <TestCaseFilter>Category!=Slow</TestCaseFilter>
+  </RunConfiguration>
+  <NUnit>
+    <Where>cat != Slow and cat != Flaky</Where>
+  </NUnit>
+</RunSettings>

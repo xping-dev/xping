@@ -19,6 +19,13 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="System.Text.Json" />
     <PackageReference Include="System.Reflection.Metadata" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The public API baseline (Spec 061 §8). -->
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +40,9 @@
          (Spec 022 §9, Spec 061 §3). -->
     <InternalsVisibleTo Include="Xping.Evidence" />
     <InternalsVisibleTo Include="Xping.Evidence.Tests" />
+    <!-- A provider reader names the run id variable in XPD020 (Spec 008 §4); the SDK never needs it,
+         so it stays off the public API (Spec 061 §3). -->
+    <InternalsVisibleTo Include="Xping.Providers.Abstractions" />
   </ItemGroup>
 
 </Project>

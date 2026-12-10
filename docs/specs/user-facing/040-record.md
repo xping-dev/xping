@@ -1,6 +1,6 @@
 ---
 spec: "040"
-status: ready
+status: done
 depends_on: ["005", "006", "007", "008", "011", "012", "020", "021", "022", "023", "024", "026", "034", "036", "037", "038"]
 ---
 
@@ -72,7 +72,7 @@ Both commands use the same `ProviderStage` (§8): detection and reads in one cal
 The run is now **accepted**: it may write history. Before anything that can fail on the results, `record` writes the empty base reports, so a later import error still leaves the PR widgets a base (Spec 036 §6.4):
 
 1. GitLab only: `CodeQualityReport.WriteEmpty` to the adapter's `CodeQualityFile` target (`$CI_PROJECT_DIR/xping-code-quality.json`). A failure is XPD051, with Spec 036 §9's message.
-2. With `--sarif <file>`: `SarifLog.WriteEmpty(producer, stream)` to that file, with the `ProducerInfo` `check` builds (Spec 007 §3.1). Written as Spec 034 §3 writes `--output` (missing directories created, a temp file moved over). A failure is XPD052.
+2. With `--sarif <file>`: `SarifLog.WriteEmpty(producer, stream)` to that file, with the `ProducerInfo` `check` builds (Spec 007 §3.1). Written as Spec 034 §3 writes `--output` (a relative path from the current directory, missing directories created, a temp file moved over). A failure is XPD052.
 
 Neither changes the exit code. A refused run (§5) writes neither: a PR job must never produce the target branch's base report.
 
@@ -163,7 +163,7 @@ Diagnostics go to stderr through `DiagnosticPrinter`, once each, as they are rai
 | Push, schedule or manual run on another branch | `NotDefaultBranch` | ``History is written only from the default branch `<default>`; this run is on `<branch>`.`` |
 | Branch or default branch unknown | `DefaultBranchUnknown` | ``The default branch is unknown, so record can't tell whether this run may write history.`` + hint: Azure DevOps ``map SYSTEM_ACCESSTOKEN`` (needs Spec 048), GitHub ``map GITHUB_TOKEN`` (Spec 047); a missing `Branch` names XPD020's variable. |
 | No writer credential | `NoToken` | ``XPING_HISTORY_TOKEN is not set. record writes history only with the writer credential, never the job token.`` |
-| Projection refused (§4.7) | — | ``Run not recorded: the provider's run id is unknown.`` / ``… the commit SHA is missing or not a full SHA.`` / ``… the job attempt is empty.`` / ``… no start time is known: no job or run start from the provider, and no result file has one.`` |
+| Projection refused (§4.7) | — | ``Run not recorded (`<key>`): the provider's run id is unknown.`` / ``… the commit SHA is missing or not a full SHA.`` / ``… the job attempt is empty.`` / ``… no start time is known: no job or run start from the provider, and no result file has one.`` |
 | Run file too large (§4.7) | — | ``Run not recorded: runs/<name>.json would be over 64 MiB.`` |
 | No history remote (§4.6) | — | ``History can't be written: <reason>.`` with Spec 026 §3.1's reason |
 | Invalid `meta.json` (§4.6) | — | ``History on `<ref>` has an invalid meta.json; record writes nothing into it.`` |
@@ -292,28 +292,31 @@ internal static class RecordRefusals
 // Xping.Cli/Pipeline: moved out of CheckPipeline (Spec 038 §4.2 steps 1–3, §4.4), unchanged in behaviour.
 internal sealed class ProviderStage
 {
-    // Detection, ReadContext, ReadSecrets, Redaction. No lookups.
-    public ProviderStageResult Read(ProviderChoice choice);
+    // Detection, ReadContext, ReadSecrets, Redaction. No lookups. Spec 008's ProviderResolution carries the
+    // context, secrets, adapter, API and diagnostics; IsAmbiguous is the failure (XPD019).
+    public ProviderResolution Read(ProviderChoice choice);
     // CompleteAsync for the needs the caller picks from the context it has (check: PullRequestText only on a PR).
     // Takes the context as it stands (the result of an earlier call), so a second call keeps what the first filled.
     public Task<(ProviderContext Context, IReadOnlyList<Diagnostic> Diagnostics)> CompleteAsync(
         ProviderContext context, IProviderApi api, ContextNeeds needs, CancellationToken ct);
 }
-internal sealed record ProviderStageResult(ProviderContext? Context, ProviderSecrets? Secrets, ICiProviderAdapter? Adapter,
-    IProviderApi? Api, IReadOnlyList<Diagnostic> Diagnostics, bool Failed);
-
 internal sealed class ResultStage
 {
-    // ResultPatterns from ConfigPrecedence.Results (config globs from the repo root, --results from the
-    // current directory, Spec 005 §9); the start directory and explicit store as ResultReader.ListAsync takes them.
-    public Task<ResultStageResult> RunAsync(ResultPatterns patterns, string startDirectory, string? explicitStore,
-        RunContext run, SessionEnvironment environment, string repoRoot, ClassificationOptions classification,
-        StageClock clock, CancellationToken ct);   // builds the ImportContext after the scan, with its lookup
+    // Builds the ImportContext after the scan, with its lookup. Each diagnostic goes to `diagnostics` as it is
+    // found, so an exception later still leaves the earlier ones with the caller (check's error result).
+    public Task<ResultStageResult> RunAsync(ResultRequest request, StageClock clock,
+        ICollection<Diagnostic> diagnostics, CancellationToken ct);
 }
-internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, IReadOnlyList<Diagnostic> Diagnostics);
+// Patterns from ConfigPrecedence.Results (config globs from the repo root, --results from the current
+// directory, Spec 005 §9); the start directory and explicit store as ResultReader.ListAsync takes them.
+internal sealed record ResultRequest(ResultPatterns Patterns, string StartDirectory, string? ExplicitStore,
+    RunContext? Run, SessionEnvironment Environment, string? EnvOverride, string RepoRoot, ClassificationOptions Classification);
+internal sealed record ResultStageResult(ResultRead Read, TestRun? Run, bool Failed);
 ```
 
-- `IHistoryStoreFactory` (Spec 038 §9) gains `OpenForWrite`, so tests pass a store over a temp bare repo.
+- `IHistoryStoreFactory` (Spec 038 §9) gains `OpenForWrite`, so tests pass a store over a temp bare repo. A write with no history remote is refused as `HistoryRefusalKind.NoRemote` with Spec 026 §3.1's bare reason as the message, which `RecordRefusals.NoRemote` wraps (`WriteRefusals.NoRemote` since Spec 041 phase 1).
+- `RecordPipeline` also takes an optional `RecordLimits` (one append's file and byte limits, the store's by default), so a test can split a small fan-in (§4.8), and exposes the diagnostics it raised, since stderr carries no codes.
+- `HeadConfig` (`Xping.Cli/Pipeline`) holds `HEAD`'s resolution, the `.xping.yml` read and the XPD011 listing, shared with `CheckPipeline`.
 - `RecordCommand` builds `RecordOptions` and calls `RecordPipeline`; it no longer calls `RepoConfig.TryLoad`.
 - Spec 038's capability notes (§5.2 there) stay in `CheckPipeline`; `record` raises none.
 - `RunProjection.Project` takes an `EnvironmentRun` and `RunAttempt` (Spec 023 §6.2, `FU-006-0002`). That change is Spec 023's; this spec only calls it.
@@ -366,7 +369,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 
 - **Breakdown acceptance:** `TwoParallelRecordsBothLand` (two concurrent `RecordPipeline.RunAsync` calls in-process, two jobs of one run through two `FakeProviderAdapter` contexts, each with its own store instance over one bare remote, as Spec 026 §2 says concurrent writers are: both files on the tip) / `APullRequestRefusesWithXPD056AndExit2`.
 - Refusals, one per row of §5: `NoContextRefuses` / `ProviderNoneRefuses` / `APushToAnotherBranchRefuses` / `ATagRunRefuses` / `AnUnknownDefaultBranchRefuses` / `NoWriterTokenRefusesAndNeverUsesTheJobToken` / `ANewerHistoryRefuses` / `ARunWithoutAStartTimeRefuses` / `ABranchWithoutMetaIsNeverWritten`.
-- `ARefusedRunReadsNoConfigAndWritesNoBaseReport` (an invalid `.xping.yml` and a PR context: XPD056, no XPD009, no Code Quality file).
+- `ARefusedRunReadsNoConfigAndWritesNoBaseReport` (an invalid `.xping.yml` and a GitLab MR context with `--sarif`: XPD056, no XPD009, no Code Quality file, no SARIF file). Phase 1 builds it as `ARefusedRunReadsNoConfig`; phase 2 adds the base-report checks.
 - `ConfigComesFromHeadNotTheWorkingTree` (an uncommitted `.xping.yml` with `history.ref: other` is ignored).
 - `TheFirstRecordCreatesTheBranch` / `ASecondRecordOfTheSameJobIsXPD057AndExit0` / `GitHubLegsWithoutEnvCollideWithAHint` / `LegsWithEnvGetTwoFiles`.
 - `AFanInJobRecordsEachLegUnderItsOwnKey` (two legs' session files in one `.xping/`, `--fan-in`: two run files, each leg's key) / `WithoutFanInOtherJobsAreXPD060` (the same files without the option: none written, XPD058 and XPD060) / `ASiblingsSessionsAreNotWritten` (this job's and a sibling's sessions: only this job's file).
@@ -378,8 +381,8 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the sync test co
 - `StoredAliasesAreLeftOut` / `AnInvalidStateListsEveryAlias`.
 - `ATransientPushFailureIsXPD059AndExit0` / `ARejectedTokenIsXPD056AndExit2` / `AProtectedRefIsXPD056AndExit2`.
 - `JUnitResultsGetFingerprintKeys` (the identity scan, with the `analysis` section at `HEAD`) / `TheIdentityScanRunsOnlyForJUnitOrTrx`.
-- `GitLabWritesAnEmptyCodeQualityReport` / `ACodeQualityReportIsWrittenEvenWhenImportFails` / `SarifWritesAnEmptyLog` / `AnUnwritableSarifIsXPD052AndKeepsTheExitCode`.
-- `MalformedJUnitExits2` / `AnExceptionInProjectionExits70`.
+- `GitLabWritesAnEmptyCodeQualityReport` / `OnlyGitLabGetsACodeQualityReport` / `ACodeQualityReportIsWrittenEvenWhenImportFails` / `AMissingProjectDirIsXPD051AndKeepsTheExitCode` / `AnUnwritableCodeQualityReportIsXPD051AndKeepsTheExitCode` / `SarifWritesAnEmptyLog` / `AnUnwritableSarifIsXPD052AndKeepsTheExitCode`.
+- `MalformedJUnitExits2` / `AnUnexpectedExceptionExits70` (the history stage throws; the projection is a pure function with no seam to make it throw).
 - `TheRunFileHoldsNoSensitiveField` (runner name, messages, stack traces from a session that has them; Spec 006 §14's check, end to end).
 - The badge stage's tests (§4.7.2) are Spec 087 §13.2.
 

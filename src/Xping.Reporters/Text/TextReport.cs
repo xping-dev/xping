@@ -7,7 +7,6 @@ using Xping.Core.Diagnostics;
 using Xping.Core.Findings;
 using Xping.Core.Results;
 using Xping.Core.Rules;
-using Xping.Core.Runs;
 using Xping.Reporters.Layout;
 
 namespace Xping.Reporters.Text;
@@ -28,12 +27,6 @@ public enum DiagnosticsForm
 /// </summary>
 public static class TextReport
 {
-    /// <summary>
-    /// Over this, the timing line names the slowest stage. Spec 038's <c>CheckBudget.Total</c> (Q24).
-    /// </summary>
-    /// <remarks>TODO(spec 038): use <c>CheckBudget.Total</c> once it exists.</remarks>
-    private const long BudgetMs = 30_000;
-
     private const string Indent = "  ";
 
     /// <summary>Writes the report of <paramref name="result"/> to <paramref name="writer"/>, <c>\n</c> line ends.</summary>
@@ -321,10 +314,12 @@ public static class TextReport
     private static string Timing(CheckTiming timing)
     {
         string took = "Took " + Seconds(timing.DurationMs);
-        if (timing.DurationMs <= BudgetMs)
+        // Over the budget, the line names the slowest stage (Spec 038 §7.2).
+        TimeSpan budget = CheckBudget.Total;
+        if (timing.DurationMs <= (long)budget.TotalMilliseconds)
             return took + ".";
 
-        took += $", over the {(BudgetMs / 1000).ToString(CultureInfo.InvariantCulture)} s budget";
+        took += $", over the {((long)budget.TotalSeconds).ToString(CultureInfo.InvariantCulture)} s budget";
         StageTiming? slowest = null;
         foreach (StageTiming stage in timing.Stages)
         {

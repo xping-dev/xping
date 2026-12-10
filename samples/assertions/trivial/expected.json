@@ -197,7 +197,8 @@
             "aspect": "value"
           },
           "expected": {
-            "fingerprint": "Expected"
+            "fingerprint": "Expected",
+            "resolved": "42.5"
           },
           "span": {
             "line": 55,
@@ -404,7 +405,8 @@
             "aspect": "value"
           },
           "expected": {
-            "fingerprint": "Expected"
+            "fingerprint": "Expected",
+            "resolved": "42.5"
           },
           "span": {
             "line": 55,

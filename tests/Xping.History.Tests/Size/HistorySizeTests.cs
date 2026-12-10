@@ -52,13 +52,7 @@ public sealed class HistorySizeTests
         }
         finally
         {
-            if (Directory.Exists(root))
-            {
-                // Git marks object files read-only, which Directory.Delete refuses on Windows.
-                foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-                    File.SetAttributes(file, FileAttributes.Normal);
-                Directory.Delete(root, recursive: true);
-            }
+            GitCli.DeleteRoot(root);
         }
     }
 }

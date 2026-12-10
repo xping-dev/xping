@@ -2,36 +2,32 @@
   "schemaVersion": "1.0",
   "producer": {
     "name": "xping-sdk-dotnet",
-    "version": "2.0.0-alpha.1"
+    "version": "2.0.0-dev.89dcd2b"
   },
-  "sessionId": "5b0e3c61-2a7d-4f19-8c3e-1d2a3b4c5d05",
-  "startedAt": "2026-11-30T10:20:00Z",
-  "endedAt": "2026-11-30T10:20:30Z",
+  "sessionId": "d639696b-91c2-4751-9d10-4dea543ed48e",
+  "startedAt": "2026-12-08T14:59:12.734186Z",
+  "endedAt": "2026-12-08T14:59:12.751178Z",
   "state": "complete",
   "run": {
     "provider": "gitHub",
-    "repository": "acme/shop",
-    "runId": "12345678901",
-    "runAttempt": 1,
-    "commitSha": "4e1c2a9b7d3f5e6a8b0c1d2e3f4a5b6c7d8e9f0a",
-    "branch": "feature/cart"
+    "runId": "9876543710",
+    "runAttempt": 1
   },
   "environment": {
-    "key": "windows-x64/test[net9.0]",
+    "key": "linux-x64/image:ubuntu24/job:ci.yml:test",
     "keySource": "auto",
     "runnerClass": {
-      "os": "windows",
+      "os": "linux",
       "arch": "x64",
-      "image": "win22"
+      "image": "ubuntu24"
     },
     "job": {
-      "name": "test",
-      "matrixLeg": "net9.0"
+      "name": "ci.yml:test"
     },
     "runner": {
-      "name": "GitHub Actions 3",
+      "name": "runner",
       "type": "hosted",
-      "cpuCount": 4
+      "cpuCount": 15
     }
   },
   "executions": [
@@ -42,15 +38,20 @@
         "fingerprint": "cart-adds-item",
         "fullyQualifiedName": "Shop.Tests.CartTests.AddsItem",
         "displayName": "AddsItem",
-        "assembly": "Shop.Tests"
+        "assembly": "Shop.Tests",
+        "source": {
+          "file": "samples/sessions/sdk/src/CartTests.cs",
+          "line": 14
+        }
       },
-      "target": "net9.0",
+      "target": "net8.0",
       "attempt": {
         "number": 1,
         "origin": "initial"
       },
       "outcome": "passed",
-      "durationMs": 4
+      "durationMs": 3.3885,
+      "startedAt": "2026-12-08T14:59:12.740681Z"
     }
   ]
 }

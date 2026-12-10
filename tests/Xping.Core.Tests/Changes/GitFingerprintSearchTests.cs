@@ -134,6 +134,65 @@ public sealed class GitFingerprintSearchTests
     }
 
     [Fact]
+    public void WithoutLazyFetchAMissingBlobFailsOnlyFindAndFetchesNothing()
+    {
+        Assert.SkipUnless(GitAtLeast(2, 44), "GIT_NO_LAZY_FETCH needs git 2.44.");
+        using TempGitRepo origin = TempGitRepo.Init();
+        origin.Run("config", "uploadpack.allowFilter", "true");
+        string head = origin.Commit("first", ("tests/CartTests.cs", "test AddsItem fp-1\n"));
+        using TempGitRepo clone = TempGitRepo.Init();
+        clone.Run("remote", "add", "origin", origin.Url);
+        clone.Run("config", "core.repositoryformatversion", "1");
+        clone.Run("config", "remote.origin.promisor", "true");
+        clone.Run("config", "remote.origin.partialclonefilter", "blob:none");
+        clone.Run("config", "extensions.partialClone", "origin");
+        clone.Run("fetch", "-q", "--filter=blob:none", "origin");
+        string packs = Path.Combine(clone.Root, ".git", "objects", "pack");
+        string[] before = [.. Directory.GetFiles(packs).Order(StringComparer.Ordinal)];
+
+        // Spec 038 §3: check without a context never fetches, not even a blob the search needs.
+        GitFingerprintSearch search = GitFingerprintSearch.ForCommit(
+            new GitRunner(), clone.Root, head, FileClassifierTests.Options(), [new LineReader()], noLazyFetch: true);
+        search.Prefetch(["fp-1"], Token);
+
+        Assert.Throws<GitException>(() => search.Find("fp-1", Token));
+        Assert.Equal(before, Directory.GetFiles(packs).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void AGitWarningAloneDoesNotFailTheSearch()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("An unreadable file needs Unix file modes.");
+            return;
+        }
+
+        using TempGitRepo repo = TempGitRepo.Init();
+        string head = repo.Commit("first", ("tests/CartTests.cs", "test AddsItem fp-1\n"));
+
+        // An attributes file git can't read: it warns on every command and goes on.
+        string attributes = Path.Combine(repo.Root, ".git", "unreadable-attributes");
+        File.WriteAllText(attributes, "*.cs diff\n");
+        File.SetUnixFileMode(attributes, UnixFileMode.None);
+        repo.Run("config", "core.attributesFile", attributes);
+        GitResult grep = new GitRunner().Run(repo.Root, ["grep", "-F", "-l", "-I", "-e", "fp-1", head, "--", "*.cs"], Token);
+        Assert.SkipUnless(grep.Error.Contains("warning:", StringComparison.Ordinal), "git read the file anyway (running as root?).");
+
+        GitFingerprintSearch search = Commit(repo, head, new LineReader());
+
+        Assert.Single(search.Find("fp-1", Token));
+    }
+
+    private static bool GitAtLeast(int major, int minor)
+    {
+        string text = new GitRunner().Run(Path.GetTempPath(), ["version"], CancellationToken.None).FirstLine;
+        string[] parts = text.Replace("git version ", string.Empty, StringComparison.Ordinal).Split(' ')[0].Split('.');
+        return new Version(int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture))
+            >= new Version(major, minor);
+    }
+
+    [Fact]
     public void AWorkingTreeFileDeletedAfterGrepIsSkipped()
     {
         using TempGitRepo repo = TempGitRepo.Init();

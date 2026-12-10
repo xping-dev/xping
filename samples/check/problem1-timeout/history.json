@@ -1,0 +1,11 @@
+{
+  "environment": "linux-x64/test",
+  "runs": 40,
+  "tests": [
+    {
+      "key": "fqn:Acme.Orders.Tests.OrderServiceTests.OrderService_ProcessesBatch_Under250ms",
+      "outcomes": ["pass"],
+      "durationsMs": [182, 190, 176, 201, 195, 188, 212, 236, 179, 198]
+    }
+  ]
+}

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) Xping
 
-using System;
 using System.Text;
 using System.Text.RegularExpressions;
 

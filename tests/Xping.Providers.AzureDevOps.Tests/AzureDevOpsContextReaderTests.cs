@@ -23,7 +23,7 @@ public sealed class AzureDevOpsContextReaderTests
     public void TheRunIdAndAttemptAreRunCaptures(string fixture)
     {
         FakeEnvironment env = FakeEnvironment.Fixture("azure-devops", fixture);
-        RunContext captured = RunCapture.Capture(CiProvider.AzureDevOps, env.GetVariable)!;
+        RunContext captured = RunCapture.Capture(EnvironmentCapture.DetectProvider(env.GetVariable), env.GetVariable)!;
 
         RunContext run = ProviderStamping.Run(_adapter.ReadContext(env).Context);
 

@@ -1,6 +1,6 @@
 ---
 spec: "038"
-status: ready
+status: done
 depends_on: ["005", "006", "007", "008", "011", "012", "017", "018", "019", "020", "021", "022", "023", "024", "025", "026", "027", "028", "029", "030", "031", "032", "033", "034", "035", "036", "037"]
 ---
 
@@ -81,7 +81,7 @@ The pipeline reads both config sides from commits: base at M, head at H (Spec 02
 
 The time of the `Analyze` call goes to `git` in that case.
 
-Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head commit, with its prefetch.
+Then, still in `analysis`: Spec 033's `FingerprintSearches.Create` over the head commit, with its prefetch. Without a context its `git grep` and `git cat-file` run with `GIT_NO_LAZY_FETCH` too (§3): a blob missing from a partial clone fails only XP006 and XP007 (XPD030).
 
 ### 4.4 Results (`import`, `analysis`)
 
@@ -89,7 +89,7 @@ Results come from the head side's `results` and `--results` (`ConfigPrecedence.R
 
 1. `ResultReader.ListAsync` expands the patterns, reads each file's head and picks its importer (Spec 023 §4.1–§4.3). Time to `import`.
 2. **Identity scan**, only when the listing has a JUnit or TRX file (Spec 012 §9.1) and no error (an error already makes the exit 2, so the keys don't matter): `TestFiles.List` with the base side's `ClassificationOptions` (`DiffAnalysis.Classification`; the head config's on a run without a diff), the scanners, `FingerprintLookup.From`. Time to `analysis`. XPD027 when files were skipped.
-3. `ResultReader.ImportAsync(listing, context)` imports with one `ImportContext`: `ProviderStamping.Run(context)`, `ProviderStamping.Environment(context, HostFacts.Current, --env)` (Spec 008 §9), the lookup of step 2, the repo root. Store selection runs in CI mode when there is a context, else in local mode (Spec 022 §7). Time to `import`.
+3. `ResultReader.ImportAsync(listing, context)` imports with one `ImportContext`: `ProviderStamping.Run(context)`, `ProviderStamping.Environment(context, HostFacts.Current, null)` (Spec 008 §9) as the captured environment and `--env` as its `EnvOverride` (Spec 024 §7: stamping compares a file's leg with the leg as captured), the lookup of step 2, the repo root. Store selection runs in CI mode when there is a context, else in local mode (Spec 022 §7). Time to `import`.
 4. `RunAssembler.Assemble` (Spec 023 §5) → `TestRun`. Time to `import`.
 
 `check` tests `ResultRead.HasErrors` only after `ImportAsync`: an error from the listing (XPD001, XPD002 on a literal file) stops neither the scan nor the import, so every file is still read and every diagnostic reported. Then `HasErrors` → exit 2 with all of them (FU-001-0003). No result files at all is not an error: `Results` is `null`, rules that need results skip with XPD029, and the report says "Results: none." (Spec 034 §6.1).
@@ -106,7 +106,7 @@ The read is skipped when there are no baselines to look up: no diff tests and no
 2. `HistoryView.LoadAsync` with `history.window` and `DeclarationKeys`: every key `DeclarationKeys.Of` gives for the `New` and `Old` side of each `TestChange`, plus `IdentityKeys.DeclarationKey` of every test with a failing attempt in the `TestRun` (Spec 006 §9.1).
 3. `HistoryBaselines` with the branch `context.DefaultBranch`, else `PullRequest.BaseBranch`, else, without a context, the branch `refs/remotes/origin/HEAD` points to; else the words `default branch` (for messages only, Spec 006 §9.2). Never the history ref's name: that is a data branch, and "flaky on `xping-history`" would mislead.
 
-The ref missing is "no history": `inputs.history.state: missing`, no diagnostic (Spec 026 §9). A read that fails is XPD042, `unreadable`, and the check goes on without baselines. `inputs.history.runs` is the count the view gives.
+The ref missing is "no history": `inputs.history.state: missing`, no diagnostic (Spec 026 §9). A read that fails is XPD042, `unreadable`, and the check goes on without baselines. `inputs.history.runs` is the count the view gives: `HistoryView.Runs`, the most runs of any loaded entry (0 when none loaded). A view the read marks unusable is `unreadable`. The `history` stage is listed whenever the ref guard runs, also when the read is skipped.
 
 ### 4.6 Rules and policy (`rules`, `policy`)
 
@@ -243,6 +243,7 @@ The targets sum to 27 s (Q24). `provider` and `policy` have no target: `policy` 
 - **Deepening** (Spec 011 §4.3) counts in `git`. Spec 011 §12's 3 s target assumes a checkout deep enough to need none; the benchmark uses one (§12.3). A run that deepens shows it in `git`.
 - A stage that didn't run is left out. An error result lists the stages that ran.
 - `batch` (Spec 027) uses the same names, minus `provider`, `import`, `history` and `posting`.
+- `change` (after `history`, no target) is `record`'s alone: Spec 083 §5.2's change stage, logged in `record`'s verbose stage lines. A check result never lists it.
 
 ### 7.2 Budget
 
@@ -259,7 +260,7 @@ The PR comment has one marker per PR (Spec 035 §9). Two `check` jobs on one PR 
 - **One job** runs the tests and `check`.
 - **A fan-in job** runs one `check` over the results of several test jobs (matrix legs, shards), uploaded as artifacts. Session files (SDK, `capture`) carry their own job and environment, so the legs stay apart (Spec 008 §9). JUnit and TRX files carry none and get the fan-in job's key: same-slot results become indistinct (XPD038) and keep no history for this run. So matrix legs with JUnit or TRX should write sessions in the leg with `xping capture` (Spec 080), or run `check` per leg with `--no-comment` on all legs but one.
 
-Spec 043's `init` templates and `docs/reference/ci.md` follow this. A per-job comment marker is added only if users need several commenting checks (Spec 035 §17).
+Spec 043's `init` templates and `docs/reference/ci.md` (written in phase 3) follow this. A per-job comment marker is added only if users need several commenting checks (Spec 035 §17).
 
 ## 9. C# API (`Xping.Cli/Check`)
 
@@ -273,18 +274,23 @@ internal sealed class CheckPipeline
     public CheckPipeline(CliContext cli, IReadOnlyList<ICiProviderAdapter> adapters, GitRunner gitRunner,
         GitChangeSource git, DiffPipeline diff, ResultReader results, IReadOnlyList<IIdentityScanner> scanners,
         IReadOnlyList<IDeclaredTypeReader> readers, IHistoryStoreFactory history,
-        Func<ReportFormat, ReportDestination, IReporter> formatReporter, TimeProvider time);
+        Func<ReportFormat, ReportDestination, IReporter> formatReporter, TimeProvider time, DateTimeOffset processStart);
 
-    // §4–§6. Returns the exit code. Never throws except OperationCanceledException.
+    // §4–§6. Returns the exit code. Never throws except OperationCanceledException, and the
+    // internal error of §6.2, rethrown after its error result so XpingApp exits 70 as for any command.
+    // When that error result's --format output can't be written, it prints XPD018 and XPD046 to
+    // stderr itself and returns 2 instead (§6.3 rule 3).
     public Task<int> RunAsync(CheckOptions options, CancellationToken cancellationToken);
 }
 
 internal sealed class StageClock
 {
-    public StageClock(TimeProvider time, DateTimeOffset processStart);
-    public T Run<T>(string stage, Func<T> work);                    // adds to the stage's entry
+    public StageClock(TimeProvider time, DateTimeOffset processStart);  // records startup: processStart to now
+    public T Run<T>(string stage, Func<T> work);                    // adds to the stage's entry, also when work throws
     public void Add(StageTiming timing);                            // DiffAnalysis.Stages, Evaluation's rules and policy
     public Task<T> RunAsync<T>(string stage, Func<Task<T>> work);
+    public long Start(string stage);                                // for work whose stage is known only when it ends:
+    public void AddSince(string stage, long started);                //   Analyze is git or (git, analysis)
     public IReadOnlyList<StageTiming> Stages { get; }                // §7.1's order
     public CheckTiming Timing();                                    // startedAt = processStart
 }
@@ -297,7 +303,21 @@ public static class CheckBudget
     public static TimeSpan Total { get; }                           // 30 s
     public static IReadOnlyDictionary<string, TimeSpan> Targets { get; }  // §7.1; stages without a target absent
 }
+
+public static class CheckStages                                     // the names of §7.1, and their order
+{
+    public const string Startup = "startup", Provider = "provider", Git = "git", Analysis = "analysis",
+        Import = "import", History = "history", Change = "change" /* record only */, Rules = "rules", Policy = "policy",
+        Posting = "posting";
+    public static IReadOnlyList<string> Order { get; }
+}
 ```
+
+- The constructor stays `(cli, gitRunner, processStart)`: every seam is on `CliContext`, as the other commands have them. Phase 1 builds `GitChangeSource` and `DiffPipeline` itself; phase 2 takes the importers and scanners from `CliContext.Results` (`ResultServices`: session, TRX and JUnit importers, the C# scanner), a DI seam like `AnalyzerSet`, and builds the `ResultReader` from them; phase 3 takes the history factory from `CliContext.History` (`IHistoryStoreFactory`, `HistoryStores` in production), the adapters and reporters from the existing `CliContext` seams, and the output glyphs from `CliContext.OutputGlyphs`.
+- Phase 3 helpers: `CheckInputFields` (§4.7's `inputs` from the context and the change set), `CapabilityNotes` (§5.2) and `HistoryRefs` (the ref guard's default and current branches, shared with `HistoryStores`).
+- `inputs.results[]` is `ResultRead.Files` ordered by path; a file outside the repository is named by its file name (Spec 007 §3.2).
+- A bad `--results` pattern is checked by the option's validator (`ResultPatternSyntax.Validate`), so it is exit 64 before anything runs (§6.1). `CheckCommand` reads `processStart` (`Process.StartTime`, UTC) as its action starts; a test passes its own. A stage name not in `CheckStages.Order` is an `ArgumentException`, so a typo can't add a stage the schema doesn't list.
+- An `Evaluate` that throws is timed as `rules`.
 
 - `CheckCommand` builds `CheckOptions` and calls `CheckPipeline`; `--local` still goes to `NotImplemented` until Spec 039, which adds `CheckOptions.Local` and `Agent` and a local path through the same pipeline (Spec 039 §10).
 - `IHistoryStoreFactory` wraps Spec 026's `OpenForRead` (and `OpenForWrite` for `record` and `compact`, Specs 040 §8 and 041 §8), so tests pass a store over a temp bare repo.
@@ -346,7 +366,7 @@ Added to `DiagnosticCodes` and `docs/reference/diagnostics.md`; the existing syn
 
 `TempGitRepo` (Spec 011), results from `samples/`, `FakeProviderAdapter` (Spec 008), and a history branch built with Spec 006's writer in a local bare repo, opened through a test `IHistoryStoreFactory` (§9). The adapter can't name a `file://` remote (Spec 026 §3.1 builds https URLs), so the factory is the seam. No network.
 
-**Worked examples** (`samples/check/<case>/`: `base/` and `head/` trees, results, history runs, `event.json`, `expected.json` through `CheckResultJson.ForComparison`):
+**Worked examples** (`samples/check/<case>/`: `base/` and `head/` trees, `results/*.session.json` written into the checkout's `out/`, `history.json` (`environment`, `runs`, and per test `outcomes` and `durationsMs` cycled over the runs), `event.json` (the pull request the fake adapter reports), `expected.json` through `CheckResultJson.ForComparison`, with the commits as `<merge-base>` and `<head>`). The sample sessions name a job, so in CI their environment is kept rather than replaced by the host's (Spec 024 §7.1):
 
 | Case | Pre-spec | Expected |
 |---|---|---|
@@ -372,11 +392,14 @@ Then:
 
 `benchmarks/check/`: a console app outside `Xping.slnx` (as Spec 009's harness), and `.github/workflows/benchmark.yml`.
 
-- **Fixture**, generated under `$RUNNER_TEMP`: a C# repo with 5 000 xUnit tests, a PR of 40 changed files of which 15 are tests, JUnit results for the head (so the identity scan runs), and a year of history built with Spec 006's size-estimate generator, kept at `refs/remotes/origin/xping-history` (Q24's typical PR).
+- **Fixture**, generated under `$RUNNER_TEMP`: a C# repo with 5 000 xUnit tests, a PR of 40 changed files of which 15 are tests, JUnit results for the head (so the identity scan runs), and a history whose tip is a year's steady state, built with Spec 006's size-estimate generator, kept at `refs/remotes/origin/xping-history` (Q24's typical PR).
+  - The tests are the generator's own population (`TestPopulation(5000, seed 6)`, one file per class under `tests/Acme.Shop.<Area>.Tests/`, a production class beside each under `src/`), so the history has entries for the PR's tests. Each changed test file has one change (an assertion dropped, a skip, a changed expectation, a rename, a loosened timeout, an added test); three tests fail in the JUnit file, two of them in changed files.
+  - The history is the generator's `Steady` scale: Spec 006 §12's full scenario (5 000 tests × 3 environments, 10 runs per weekday, window 100, 90-day retention) cut from 365 days to 99. `check` reads only the tip of a depth-1 fetch, and past the retention and the settle time that tip (shards with full windows, the retained run files, the last day's pending runs) is the same as a year's. The full year overran GitHub's 300-minute job limit on a hosted runner (2026-12-08). Even so, generation is slow, so the workflow caches its depth-1 clone, keyed on `schema/history.schema.json`, `src/Xping.History` outside `Git/`, and the generator's files. The fixture adds the tip's tree to its own pack as a parentless commit, so the checkout isn't shallow; the local reader (Spec 026 §5.5) reads only the tip's tree.
+  - The results are `TestResults/junit.xml` in the checkout (git-ignored), as a test job leaves them.
 - **Run**: the published single-file binary, as `release.yml` builds it, as a cold process: `xping check --provider none --base <M> --results <junit> --format json`, pinned to 2 CPUs (`taskset -c 0,1`, `DOTNET_PROCESSOR_COUNT=2`), five runs, the median per stage.
-- **Bar**: total under 30 s, and every targeted stage under 1.5× its target (§7.1). Otherwise the job fails and prints the stage table.
+- **Bar**: total under 30 s, and every targeted stage under 1.5× its target (§7.1), both read from `CheckBudget`. Otherwise the job fails and prints the stage table (also to the job summary). A run that exits other than 0 or 1, has history other than `available`, or lacks a stage other than `provider` and `posting` fails the job too: it measured less than the PR.
 - Not covered: `provider` and `posting` (no provider without network) and the history fetch, which Spec 010 S1 measures on real providers.
-- Triggers: pull requests that touch `src/**`, `benchmarks/**` or the workflow, and `workflow_dispatch`.
+- Triggers: `workflow_dispatch` and a weekly schedule on the default branch (Mondays 03:00 UTC); never pull requests or pushes. A cache miss regenerates the history, which takes hours, so the benchmark is run by hand before a release or after a change to `check`'s speed, and the weekly run keeps the cache that manual runs on `main` restore. A run on another branch restores `main`'s cache when the key matches.
 
 Spec 009's harness is deleted in the same phase (Spec 009 §10).
 
@@ -388,7 +411,7 @@ Spec 009's harness is deleted in the same phase (Spec 009 §10).
 | `Xping.Cli/Check` | New: `CheckOptions`, `CheckPipeline`, `StageClock`, `IHistoryStoreFactory`, the capability notes. |
 | `Xping.Cli/Analysis` | `DiffPipeline.Analyze` returns `null` when Spec 011's `Resolve` does (§4.3); `Evaluation.Runs` (§4.6). |
 | `Xping.Evidence/Results/ResultReader.cs` | `ReadAsync` split into `ListAsync` and `ImportAsync` (§4.4); `ResultListing.HasJUnitOrTrx`. |
-| `Xping.Core/Results/CheckBudget.cs` | New (§7.2). |
+| `Xping.Core/Results/CheckBudget.cs` | New (§7.2), with `CheckStages` (§9). |
 | `Xping.Reporters/Text` | The over-budget line reads `CheckBudget.Total`. |
 | `Xping.Core/Diagnostics/DiagnosticCodes.cs`, `docs/reference/diagnostics.md` | XPD053. |
 | `docs/reference/exit-codes.md` | A short section on `check`: what is exit 2 (§6.1) and which code wins (§6.3). |

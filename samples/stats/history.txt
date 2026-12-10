@@ -1,0 +1,12 @@
+History       2026-06-01 to 2026-07-12, last compacted 2026-07-11
+Runs          6 recorded
+Test results  10: 1 flaky, 2 failed (30 % failed first time)
+Tests         2 in 2 environments
+Changes       5 analyzed, 2 with findings (2026-06-02 to 2026-07-12)
+
+Findings on analyzed changes:
+  XP001  Assertion removed or weakened      2, 3 suppressed
+  XP003  Test skipped, disabled or deleted  1, 1 suppressed
+  XP009  Expected value changed             1
+
+xping 0.0.0. Totals only: no repository, branch, test, file or user names. Nothing was sent anywhere.

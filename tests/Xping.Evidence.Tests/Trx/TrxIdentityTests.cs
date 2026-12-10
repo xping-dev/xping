@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using Xping.Core.Diagnostics;
-using Xping.Session.Identity;
 using Xping.Session.Models;
 using Xping.Session.Models.Executions;
 

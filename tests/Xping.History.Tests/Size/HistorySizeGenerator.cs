@@ -25,7 +25,17 @@ internal static class HistorySizeGenerator
     // A Monday, so the first five days are weekdays.
     private static readonly DateTimeOffset Start = new(2026, 1, 5, 0, 0, 0, TimeSpan.Zero);
 
+    /// <summary>The day after the scenario's last: a clock for reading or verifying what it wrote.</summary>
+    public static DateTimeOffset End(HistorySizeScenario scenario) => Start.AddDays(scenario.Days + 1);
+
     public static async Task<HistorySizeReport> RunAsync(HistorySizeScenario scenario, string root, CancellationToken cancellationToken)
+    {
+        GeneratedHistory history = await BuildAsync(scenario, root, cancellationToken);
+        return await MeasureAsync(history, cancellationToken);
+    }
+
+    /// <summary>Writes the scenario's history into <c>history.git</c> under <paramref name="root"/>.</summary>
+    public static async Task<GeneratedHistory> BuildAsync(HistorySizeScenario scenario, string root, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(root);
         var git = new GitCli(root);
@@ -40,6 +50,8 @@ internal static class HistorySizeGenerator
         var generation = Stopwatch.StartNew();
         var compaction = new Stopwatch();
         int runs = 0;
+        int compactions = 0;
+        int rebuilt = 0;
         long runBytes = 0;
 
         await using (var import = new FastImport(git, repository, Branch, cancellationToken))
@@ -71,6 +83,21 @@ internal static class HistorySizeGenerator
                     foreach (string path in plan.FoldedRuns)
                         tree.Forget(path);
 
+                    // A late run, started before the settle time, lands between the plan and its
+                    // commit: the compaction is rebuilt on the newer tip (Spec 026 §6.5 step 4), and the
+                    // verifier replays it once more, from the commit it was planned on (Spec 084 §4.3 step 5).
+                    if (scenario.LateRunEveryDays > 0 && day % scenario.LateRunEveryDays == 0)
+                    {
+                        RunFile late = population.Run(++runs, now - HistoryCompaction.SettleTime - TimeSpan.FromHours(1), environments[0]);
+                        byte[] content = HistoryJson.Write(late);
+                        string path = RunFileNames.Path(late);
+                        runBytes += content.Length;
+                        tree.Apply(path, content);
+                        await import.CommitAsync(now, "record " + path, [new(path, content)]);
+                        rebuilt++;
+                    }
+
+                    compactions++;
                     await import.CommitAsync(now, "compact", changes);
                 }
 
@@ -94,7 +121,15 @@ internal static class HistorySizeGenerator
         }
 
         generation.Stop();
+        string tip = await git.TextAsync(["-C", repository, "rev-parse", "refs/heads/" + Branch], cancellationToken);
+        return new GeneratedHistory(
+            scenario, git, repository, tip, tree, population, runs, compactions, rebuilt, runBytes, generation.Elapsed, compaction.Elapsed);
+    }
 
+    private static async Task<HistorySizeReport> MeasureAsync(GeneratedHistory history, CancellationToken cancellationToken)
+    {
+        (HistorySizeScenario scenario, GitCli git, string repository, _, GeneratedTree tree, TestPopulation population, int runs, _, _, long runBytes, _, _) = history;
+        string root = git.Root;
         StatsState state = HistoryJson.ReadState(tree.Bytes(HistoryPaths.State), HistoryPaths.State).Value
             ?? throw new InvalidOperationException("No valid state.json.");
         var folded = new HashSet<string>(state.Folded.Select(f => f.Path), StringComparer.Ordinal);
@@ -143,8 +178,8 @@ internal static class HistorySizeGenerator
             Split = split,
             LoadAllShards = loadAll,
             LoadDeclarations = loadSome,
-            Generation = generation.Elapsed,
-            Compaction = compaction.Elapsed,
+            Generation = history.Generation,
+            Compaction = history.Compaction,
         };
     }
 
@@ -232,7 +267,7 @@ internal static class HistorySizeGenerator
     }
 
     /// <summary>The generator's working tree; folded runs keep their path but drop their bytes.</summary>
-    private sealed class GeneratedTree : IHistorySnapshot
+    internal sealed class GeneratedTree : IHistorySnapshot
     {
         private readonly SortedDictionary<string, byte[]?> _files = new(StringComparer.Ordinal);
 
@@ -271,6 +306,25 @@ internal static class HistorySizeGenerator
         }
     }
 }
+
+/// <summary>
+/// A history the generator wrote: the bare repository and its tip, the final tree (folded runs keep
+/// their path, not their bytes), and what was written. <c>Rebuilt</c> counts the compactions rebuilt
+/// over a late run (Spec 084 §10).
+/// </summary>
+internal sealed record GeneratedHistory(
+    HistorySizeScenario Scenario,
+    GitCli Git,
+    string Repository,
+    string Tip,
+    HistorySizeGenerator.GeneratedTree Tree,
+    TestPopulation Population,
+    int Runs,
+    int Compactions,
+    int Rebuilt,
+    long RunBytes,
+    TimeSpan Generation,
+    TimeSpan Compaction);
 
 /// <summary>The repacked repository's bytes by what the objects hold (FU-006-0001).</summary>
 internal sealed record HistorySizeSplit(long Runs, long Shards, long State, long OtherBlobs, long Trees, long Commits)

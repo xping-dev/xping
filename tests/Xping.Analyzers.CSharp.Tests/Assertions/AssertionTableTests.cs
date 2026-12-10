@@ -182,7 +182,7 @@ public sealed class AssertionTableTests
     [Theory]
     [InlineData("unknown library field", """{ "library": "t", "colour": "red", "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
     [InlineData("unknown when", """{ "library": "t", "when": { "moon": "full" }, "entryPoints": [], "rows": [] }""")]
-    [InlineData("unknown entry point kind", """{ "library": "t", "when": { "framework": "xunit" }, "entryPoints": [{ "portal": "Check" }], "rows": [] }""")]
+    [InlineData("unknown entry point kind", """{ "library": "t", "when": { "framework": "xunit" }, "entryPoints": [{ "gateway": "Check" }], "rows": [] }""")]
     [InlineData("not JSON", """{ "library": """)]
     [InlineData("versions as text", """{ "library": "t", "versions": "2.9 and 3.x", "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]
     [InlineData("versions as numbers", """{ "library": "t", "versions": [2, 3], "when": { "framework": "xunit" }, "entryPoints": [], "rows": [] }""")]

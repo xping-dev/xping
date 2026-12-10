@@ -1,6 +1,6 @@
 ---
 spec: "062"
-status: ready
+status: done
 depends_on: []
 ---
 
@@ -72,6 +72,17 @@ After this, `src/` projects have `NoWarn` `1701;1702` and test projects `CA1515;
 
 A doomed member in a kept file (`JsonSessionStore`'s reads and deletes, Spec 060 §3.3) gets `#pragma warning disable` before it and `restore` after it, with the same comment. A doomed file still in `main` when this spec's phase 2 lands gets one line under its headers: `#pragma warning disable <codes> // Deleted by Spec <NNN> §<n>.`, listing only the codes that fire in it (an unused suppression is itself reported, `IDE0079`). The pragma goes with the file. If the other spec lands first, there is nothing to do. Today the list is: `EnvironmentDetector.cs` (`CA1031`, `CA1848`, `CA1873`), `PullRequestContext.cs` (`CA1056`), `AzureDevOpsPullRequestDetector.cs`, `CompositePullRequestContextDetector.cs`, `GitHubPullRequestDetector.cs`, `GitLabPullRequestDetector.cs` (`CA1031`, `CA1848`, `CA1873`), and in `Xping.Providers.Abstractions.Tests` `EnvironmentDetectorTests.cs` (`CA1031`, `CA1707`, `xUnit1051`), `NoOpEnvironmentDetectorTests.cs` (`CA1707`, `xUnit1051`), `EnvironmentInfoBuilderTests.cs` and every `PullRequest/` test file with underscore names except `PullRequestEnvironmentTests.cs` (`CA1707`), all Spec 008 §12.1; `FindingCoordinator.cs` (`CA1031`, Spec 060 §3.1).
 
+#### 3.1.4 As built (phase 2)
+
+`main` had moved on by the time phase 2 ran. What changed from the counts above:
+
+- No doomed file or doomed `JsonSessionStore` member was left (Specs 008 and 060 deleted them first), so no pragma was added. `PullRequestEnvironment` and `AzureDevOpsVcsProvider` no longer log: the `[LoggerMessage]` survivors in `src/` are 6, in `JsonSessionStore` (5) and `StoreRetention` (1).
+- `Xping.Cli` gained about 40 `CA1873` hits after this spec was written. They already go through `[LoggerMessage]`, but pass computed arguments (`Redaction.Scrub(ex.ToString())`, interpolated strings, `Milliseconds(…)`). CA1873 flags a computed argument to a `[LoggerMessage]` method even inside `if (logger.IsEnabled(…))`; it accepts the guard only for the `LoggerExtensions` methods. Each call is now behind an `IsEnabled` check, with the argument computed into a local first. Messages, levels and event IDs are unchanged.
+- `CA1711` was not 0: `ReportCounts.SuppressedNew` is renamed `SuppressedInChange`, and the History tests' xUnit collection `ProcessEnvironmentCollection` is renamed `ProcessEnvironmentTests`.
+- `xUnit1051` also fired in `FingerprintAddFixtureTests` and `AttributeClassFileTests`; they pass `TestContext.Current.CancellationToken` too. `LogCommandTests` logs through a `[LoggerMessage]` method.
+- With documentation generated for test projects, `CS1573` reported `HistorySizeGenerator`'s record, which documented one parameter of many; the note moved into its summary.
+- The `catch (Exception)` sites in `Xping.Cli` that already carried a `#pragma warning disable CA1031` with a reason keep it. Only the four survivors without one got `[SuppressMessage]`.
+
 ### 3.2 Dead code
 
 | Item | Users today | Verdict |
@@ -96,7 +107,7 @@ Members of the kept `Xping.Session/Diagnostics` files are all in use: `StackFram
 | `Xping.Session/SessionSchema.cs`, `Serialization/SessionDocument.cs`, `docs/reference/diagnostics.md` (XPD003), `schema/README.md` | "the pilot SDK's files", "the pilot's `0.1`". | Name what a reader can check: files written by `Xping.Sdk.*` 1.0.0-rc packages (no `schemaVersion`, or `0.1`). "Pilot" is internal vocabulary; these texts are read by SDK users. |
 | `Xping.Providers.Abstractions/Comments/VcsCredential.cs` ("The dashboard's version also carried a kind…"), `Xping.Providers.AzureDevOps/AzureDevOpsCommentOptions.cs` ("Replaces the dashboard's `PrReportOptions.AzureDevOps` section") | Explained by the dashboard's types. | What the type is for here. Both types survive Spec 035. |
 | `tests/Xping.Session.Tests/Store/LocalStorePathResolverTests.cs` comment on `WithoutARepositoryTheSdkAndTheCliShareTheProjectsFallback` | "`xping report` and `xping where` never found what the SDK wrote". | "the CLI never found what the SDK wrote" (Spec 022 reads the store). |
-| `docs/specs/migration-plan.md` Phase 3 follow-up ("Many migrated comments still explain choices in terms of Xping Cloud") and the System.CommandLine deviation ("Upgrade separately") | Open notes. | Point here. |
+| `docs/specs/migration-plan.md` Phase 3 follow-up ("Many migrated comments still explain choices in terms of Xping Cloud") and the System.CommandLine deviation ("Upgrade separately") | Open notes. | The Cloud-era follow-up points here. The System.CommandLine deviation row is removed once the 3.0.0 upgrade (§3.5) lands: it is no longer a deviation. |
 
 Comments that name Xping Cloud, the Portal or the dashboard in doomed files (`EnvironmentDetector`, the PR detectors, `EnvironmentDetectorOptions`, `EnvironmentInfoBuilder`, `PlainTextDialect`, `ICiProviderAdapter`'s `TODO(spec)`, `LocalAnalysisConstants`, `Severity`, `EvidenceLevelResolverTests`, `ReportGlyphs.NotEqual`) are not reworded: their files or members go (§3.6). Generic uses of "report" (a test framework's report, a JUnit report) are not pilot wording and stay.
 
@@ -169,7 +180,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 - `dotnet build` is clean, `dotnet format --verify-no-changes` passes, `dotnet test` passes for every project.
 - `Directory.Build.props`: `NoWarn` is `1701;1702` for `src/` and `CA1515;CA2007;CA1859;CS1591` for tests, each with a reason that doesn't name `sdk-dotnet`. `.editorconfig` has no `Internals` section, and `IDE0005` is a warning for every `.cs` file.
 - `grep -rn "DurationFormatter\|StackFrameLookup\|SystemEnvironmentVariableProvider\|ArgumentValidation\|CallerArgumentExpression" src tests --include='*.cs' --include='*.csproj'` finds nothing.
-- `grep -rniE "xping cloud|\bportal\b|dashboard|xping (report|where|clear)|xping\.cli\.auth|uploader|xpg_live|device_?code|code_?verifier|the pilot" src tests --include='*.cs'` finds only provenance headers (`Copied from xping-dev/dashboard@…`), `NoCloudDependencyTests`, and files §3.6 assigns to a spec not yet in `main`. `grep -rni "pilot" docs/reference schema --include='*.md'` finds nothing.
+- `grep -rniE "xping cloud|\bportal\b|dashboard|xping (report|where|clear)|xping\.cli\.auth|uploader|xpg_live|device_?code|code_?verifier|the pilot" src tests --include='*.cs'` finds only provenance headers (`Copied from` or `Adapted from xping-dev/dashboard@…`), `NoCloudDependencyTests`, the CI log section's `Xping report: <outcome>` title and its tests (Spec 036 §7.3: the current product's wording, not the old `report` command), and files §3.6 assigns to a spec not yet in `main`. `grep -rni "pilot" docs/reference schema --include='*.md'` finds nothing.
 - `Directory.Packages.props` has System.CommandLine 3.0.x.
 
 ## 6. Decisions
@@ -178,7 +189,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 |---|---|
 | Fix analyzer findings in code another spec deletes? | No. Suppress per file with the spec's name (§3.1.3); the line goes with the file. Fixing 15 catch-alls in `EnvironmentDetector` that Spec 008 deletes is wasted work, and keeping the global `NoWarn` until then lets new code in the meantime grow the same findings. |
 | `CA1031`: global suppression or per site? | Per site, with a reason. Four deliberate catch-alls survive, in three files; a later spec that adds one (Spec 018's rule isolation) writes its reason too. |
-| `CA1848`/`CA1873`: suppress or `[LoggerMessage]`? | `[LoggerMessage]`: 5 surviving calls in `src/`, the analyzer's own fix, and it works on netstandard2.0. Tests keep a scoped suppression. |
+| `CA1848`/`CA1873`: suppress or `[LoggerMessage]`? | `[LoggerMessage]`: 6 surviving calls in `src/` (§3.1.4), the analyzer's own fix, and it works on netstandard2.0. Tests keep a scoped suppression. |
 | `IDE0005` in tests? | Yes, with documentation generation on and `CS1591` off. The build showed no other documentation warning in tests. |
 | Drop the OAuth field names? | Yes (§3.4). No flow produces them, and `code`/`state` over-redact. Token and secret names stay. |
 | System.CommandLine 3.0 now or later? | Now: it's a drop-in today, and every command spec adds options to the tree. |
@@ -201,7 +212,7 @@ Nothing new beyond `ExitCodesAndStatesAreNotSecrets` (§3.4) and the renamed tes
 - **Spec 060 §3.5** deletes `FailureModeProviderTests`, the only user in `Xping.Core.Tests` of `RealFailureSamples.cs`, which `Xping.Core.Tests.csproj` links from `Xping.Session.Tests`. A row now removes the link.
 - **Spec 063** gains the sdk-dotnet cleanup and the deletion of its two drafts once applied (§4.3).
 - **Not edited here:** Specs 056, 057, 058 and 061 (their drafts' deletion, §4.3; the rule is in `followups/README.md`) and the command specs (§4.2: edited once O1 is decided, by the spec that removes the last stub; Spec 042 §13's `VerboseIsAcceptedOnEveryCommand` note then changes too).
-- **Migration plan** follow-ups (Cloud-era comments, System.CommandLine) point here; `followups/README.md` states §4.3 and names Spec 063 for `sdk-dotnet-cleanup.md`.
+- **Migration plan**: the Cloud-era comments follow-up points here; the System.CommandLine deviation row is removed once the upgrade lands; `followups/README.md` states §4.3 and names Spec 063 for `sdk-dotnet-cleanup.md`.
 
 ## 9. Open points
 
