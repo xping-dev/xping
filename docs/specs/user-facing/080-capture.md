@@ -203,13 +203,12 @@ Each file is written as `<name>.tmp`, then renamed. A write that fails is one XP
   "firstRun": { "files": 3, "sessions": ["session-…json.gz"], "failedTests": 4 },
   "rerun": {
     "runner": "dotnetTestVSTest",
-    "unavailable": null,
     "selectedTests": 3,
     "attempts": [
-      { "number": 1, "session": "session-…json.gz", "durationMs": 21000,
+      { "number": 1, "sessions": ["session-…json.gz"], "durationMs": 21000,
         "invocations": [ { "scope": "method", "keys": 3, "state": "ran", "exitCode": 1, "durationMs": 21000 } ] }
     ],
-    "notReRun": [ { "key": "fqn:Acme.Tests.CartTests.Total", "target": "net10.0", "reason": "testCap" } ]
+    "notReRun": [ { "key": "fqn:Acme.Tests.CartTests.Total", "target": "net10.0", "assembly": "Acme.Tests", "reason": "testCap" } ]
   }
 }
 ```
@@ -224,10 +223,12 @@ Each file is written as `<name>.tmp`, then renamed. A write that fails is one XP
 | `command.program` | `argv[0]`'s file name only. Arguments are not recorded: they can hold secrets (`-p:Token=…`), and the artifact leaves the job. |
 | `command.exitCode` | `capture`'s exit code (§9). A signaled child and one that called `exit(128 + n)` look the same through `Process.ExitCode`, so no kind is recorded. A command that never started writes no group. |
 | `firstRun` | Files read, session file names, failed tests (§4.4). |
+| `rerun` | Absent when no re-run was planned (no failed test, a cap of 0, a cancelled first run). |
 | `rerun.runner` | Spec 081's `RerunRunner`, camelCase. |
-| `rerun.unavailable` | Spec 081's `RerunUnavailableReason` (camelCase), or `null`. |
+| `rerun.unavailable` | Spec 081's `RerunUnavailableReason` (camelCase). Absent when something can be re-run: writers never write `null` (`schema/README.md`). |
+| `rerun.attempts[].sessions` | The attempt's session files, one per first-run environment that read an execution (§4.7). |
 | `rerun.attempts[].invocations[]` | Per invocation: `scope` (`method`, `test`), key count, state (§4.5), exit code when `ran`. No argv (secrets, as above). |
-| `rerun.notReRun[]` | Selected tests without a re-run execution in some attempt, with the first reason: `testCap`, `timeCap`, `cancelled`, `notCmdSafe`, `notStarted`, `noResult`, `ambiguous`, `unavailable`, or Spec 081's skip reasons (`indistinct`, `customName`, `tooLong`, `noValue`). |
+| `rerun.notReRun[]` | Failed tests (`key`, `target`, `assembly`) without a re-run execution in some attempt, with the first reason: `testCap`, `timeCap`, `cancelled`, `notCmdSafe`, `notStarted`, `noResult`, `ambiguous`, `unavailable`, or Spec 081's skip reasons (`indistinct`, `customName`, `tooLong`, `noValue`). |
 
 `check` and `record` read only `schemaVersion`, `captureId`, `startedAt`, `endedAt`, `run`, `headCommit` and the session files (§6). The writer puts `schemaVersion` and `captureId` first. The rest is for people and for `--verbose`. A reader accepts major 1 and ignores unknown fields; a newer major makes the group unreadable (XPD033, §6.4). `capture.schema.json` follows Spec 001 §5's versioning.
 
@@ -250,6 +251,7 @@ Used wherever the capture folder itself is read (§6.3), never for a group named
 |---|---|
 | No `--results`, CI | The capture folder's selected groups. **When any is selected, config `results` and the store are not read:** `capture` already read them for this run, and reading them again would add files written outside the captured run (another step, an old file). When none is selected: config `results`, else the store, as before (Spec 023 §4.1). |
 | No `--results`, `check --local` | Config `results` is never read locally (Spec 039 §4.4). The chained groups §6.2 selects locally when the anchor's `endedAt` is at or after the start of the store's latest run (Spec 022 §7.2's `floor`), or the store has no run; otherwise the store's latest run. One, never both. |
+| No `--results`, no run, not `--local` (`check --provider none`) | Config `results` when there are any, as before; else as `check --local`. |
 | `--results` naming a group | That group, whole, without selection; only Spec 082 §5's attempt check applies, as to every session file. |
 | `--results` naming a capture folder (a directory named `capture` whose parent is named `.xping`) | §6.2's selection. |
 | A walk (Spec 023 §4.2.1) meeting a group | That group, whole; it is not entered as files. |
@@ -263,9 +265,9 @@ Reading a group and the result files it was built from in one call (`--results` 
 
 ### 6.4 Reader API (`Xping.Evidence`)
 
-- `ResultReader.ListAsync` takes the context's `RunContext?` (it needs it for §6.2 before deciding whether config `results` is read) and `captureGroups` (default `true`; `capture` passes `false`, §4.3). `ResultListing` gains `Groups` (group folders to read, in path order). Local mode lists the chained groups §6.2 selects and the store; `ImportAsync` applies §6.3's rule after store selection.
+- `ResultReader.ListAsync` takes the context's `RunContext?` (it needs it for §6.2 before deciding whether config `results` is read) and `captureGroups` (default `true`; `capture` passes `false`, §4.3). `ResultListing` gains `Groups` (`CaptureSelection`s: each named or walked group, then each capture folder's selection, with its groups in path order) and `NewerOfGroupsAndStore` (locally, §6.3's one-or-the-other rule). The reader takes a `GitRunner` for §6.2's HEAD check; `StoreSelection` gains `RunStart` (Spec 022 §7.2's `floor`). Local mode lists the chained groups §6.2 selects and the store; `ImportAsync` applies §6.3's rule after store selection.
 - `ImportAsync` reads each group's sessions after the listed files, in group order, then the store. They are stamped as any session file (Spec 008 §9: their own environment wins, the context's `run` fills in).
-- An unreadable `summary.json` or a newer major: the group is skipped with XPD033, which now names a store or a capture group. An unreadable session file in a group: XPD033, the rest of the group is read. Not errors, as for a store: `capture` wrote them, and one damaged file must not fail the check.
+- An unreadable `summary.json` or a newer major: the group is skipped with XPD033, which now names a store or a capture group. An unreadable session file in a group: XPD033, the rest of the group is read, and the file is `failed` in `inputs.results[]`. `backfill` skips the run, as for any file it can't read (Spec 052). Not errors, as for a store: `capture` wrote them, and one damaged file must not fail the check.
 - `inputs.results[]` (Spec 007) lists each group's session files, as files.
 
 ## 7. Output
@@ -351,8 +353,8 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 
 `Xping.Evidence.Tests/Capture`:
 
-- `AGroupIsRecognizedByItsSummary` / `ACoverageSummaryIsNotAGroup` / `AnEmptyGroupIsNeverSelected` / `ANewerMajorSkipsTheGroupWithXPD033`
-- `CiSelectsThisRunsGroups` / `ALaterAttemptReplacesOnlyTheProjectsItReRan` / `ALocalGroupFromAnotherBranchIsNotRead` / `LocallyChainedGroupsAreReadTogether` / `AnEmptyRunlessGroupAnchorsTheFallback` / `RunlessGroupsAreNotPrunedInCi` / `StoreSessionsInsideAGroupsSpanAreDropped` / `ReplacingConfigResultsIsXPD070` / `NamingXpingReadsTheStoreAndTheGroups` / `GroupsWithoutARunAreTheFallback` / `OtherRunsAreXPD034`
+- `AGroupIsRecognizedByItsSummary` / `ALongSummaryIsStillAGroup` / `ACoverageSummaryIsNotAGroup` / `AnEmptyGroupIsNeverSelected` / `ANewerMajorSkipsTheGroupWithXPD033`
+- `CiSelectsThisRunsGroups` / `ALaterAttemptReplacesOnlyTheProjectsItReRan` / `ALocalGroupFromAnotherBranchIsNotRead` / `LocallyChainedGroupsAreReadTogether` / `AnEmptyRunlessGroupAnchorsTheFallback` / `StoreSessionsInsideAGroupsSpanAreDropped` / `ReplacingConfigResultsIsXPD070` / `NamingXpingReadsTheStoreAndTheGroups` / `GroupsWithoutARunAreTheFallback` / `OtherRunsAreXPD034`
 - `SelectedGroupsReplaceConfigResultsAndTheStore` / `WithoutAGroupConfigResultsAreRead` / `ResultsOptionReplacesEverything` / `ANamedGroupIsReadWhole` / `AWalkReadsGroupsNotTheirFiles` / `AWalkOfXpingSelectsCaptureGroups`
 - `LocallyTheNewerOfGroupAndStoreIsRead` / `AFileAndItsGroupAreReadOnce`
 
@@ -361,8 +363,8 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 - `NoCommandIsAUsageError` / `CaptureOptionsAfterTheSeparatorGoToTheCommand` / `BadCapValuesAreUsageErrors`
 - `AnInvalidConfigWarnsAndStillRunsTheCommand` / `NoResultsIsXPD067`
 - `OnlyFilesWrittenDuringTheRunAreRead` / `TheTimeBudgetKillsTheRunningInvocation` / `NoInvocationStartsAfterTheBudget` / `ANonCmdSafeBatchFileIsNeverStarted` / `AnInPlaceTemplateRestoresTheFirstRunsFiles` / `RestoringHappensWhenAReRunFails` / `AFailedRestoreKeepsTheTempCopy`
-- `ARerunPhaseFailureKeepsTheExitCode` / `ACancelDuringReRunsKeepsTheExitCode` / `TheGroupIsWrittenBeforeReRuns` / `OtherRunsGroupsArePrunedInCi` / `ThisRunsGroupsAreNeverPruned` / `LocallyTenGroupsAreKept`
-- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `ReRunsFollowTheirFirstRunsEnvironment` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `ALongSummaryIsStillAGroup` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
+- `ARerunPhaseFailureKeepsTheExitCode` / `ACancelDuringReRunsKeepsTheExitCode` / `TheGroupIsWrittenBeforeReRuns` / `OtherRunsGroupsArePrunedInCi` / `ThisRunsGroupsAreNeverPruned` / `RunlessGroupsAreNotPrunedInCi` / `LocallyTenGroupsAreKept`
+- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `ReRunsFollowTheirFirstRunsEnvironment` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
 
 `Xping.Cli.IntegrationTests/Capture` (real processes; CI variables removed from the child's environment, as Spec 081 §13):
 

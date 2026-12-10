@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.0",
+  "producer": {
+    "name": "xping-import-trx",
+    "version": "0.0.0-test"
+  },
+  "sessionId": "3f2b0001-0000-4000-8000-000000000001",
+  "startedAt": "2026-12-02T10:15:01Z",
+  "endedAt": "2026-12-02T10:16:38Z",
+  "state": "complete",
+  "run": {
+    "provider": "gitHub",
+    "runId": "12345",
+    "runAttempt": 1
+  },
+  "environment": {
+    "key": "linux-x64/job:ci.yml:test",
+    "keySource": "auto",
+    "job": {
+      "name": "ci.yml:test"
+    }
+  },
+  "executions": [
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.CartTests.Adds",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CartTests.Adds",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "passed",
+      "durationMs": 12.0
+    },
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.CartTests.Total",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CartTests.Total",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 12.0,
+      "failure": {
+        "exceptionType": "Xunit.Sdk.EqualException",
+        "message": "Assert.Equal() Failure",
+        "site": "testBody"
+      }
+    },
+    {
+      "identity": {
+        "key": "fqn:Shop.Tests.CartTests.Empties",
+        "keyKind": "fqn",
+        "fullyQualifiedName": "Shop.Tests.CartTests.Empties",
+        "assembly": "Shop.Tests"
+      },
+      "target": "net10.0",
+      "attempt": {
+        "number": 1,
+        "origin": "initial"
+      },
+      "outcome": "failed",
+      "durationMs": 12.0,
+      "failure": {
+        "exceptionType": "Xunit.Sdk.EqualException",
+        "message": "Assert.Equal() Failure",
+        "site": "testBody"
+      }
+    }
+  ]
+}

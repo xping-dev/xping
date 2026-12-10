@@ -57,7 +57,7 @@ public sealed class ResultReaderTests : IDisposable
     private Task<ResultListing> ListAsync(params string[] patterns) => ListAsync(Reader(), patterns);
 
     private Task<ResultListing> ListAsync(ResultReader reader, params string[] patterns) =>
-        reader.ListAsync(new ResultPatterns(patterns, _root, FromCommandLine: true), _root, Path.Combine(_root, "no-store"), Ct);
+        reader.ListAsync(new ResultPatterns(patterns, _root, FromCommandLine: true), _root, Path.Combine(_root, "no-store"), null, Ct);
 
     private async Task<ResultRead> ReadAsync(params string[] patterns)
     {
@@ -291,6 +291,7 @@ public sealed class ResultReaderTests : IDisposable
             new ResultPatterns(["out/*.lines"], Path.Combine(_root, "repo"), FromCommandLine: false),
             Path.Combine(_root, "repo", "src"),
             null,
+            null,
             Ct);
 
         ListedFile file = Assert.Single(listing.Files);
@@ -309,6 +310,7 @@ public sealed class ResultReaderTests : IDisposable
             new ResultPatterns(["out/*.lines", "../out/a.lines"], Path.Combine(_root, "repo", "src"), FromCommandLine: true),
             Path.Combine(_root, "repo", "src"),
             null,
+            null,
             Ct);
 
         Assert.Equal(
@@ -324,7 +326,7 @@ public sealed class ResultReaderTests : IDisposable
         Assert.Null(ResultPatternSyntax.Validate(absolute));
 
         ResultListing listing = await Reader().ListAsync(
-            new ResultPatterns([absolute], Path.GetTempPath(), FromCommandLine: true), _root, null, Ct);
+            new ResultPatterns([absolute], Path.GetTempPath(), FromCommandLine: true), _root, null, null, Ct);
 
         Assert.Equal([Path.Combine(_root, "out", "a.lines")], listing.Files.Select(f => f.Path));
     }
@@ -463,7 +465,7 @@ public sealed class ResultReaderTests : IDisposable
         Write("out/a.lines", Lines);
         ResultReader reader = Reader();
 
-        ResultListing listing = await reader.ListAsync(new ResultPatterns([], _root, FromCommandLine: false), _root, store, Ct);
+        ResultListing listing = await reader.ListAsync(new ResultPatterns([], _root, FromCommandLine: false), _root, store, null, Ct);
         ResultRead read = await reader.ImportAsync(listing, StoreCases.Context("sequential-projects"), Ct);
 
         Assert.Empty(listing.Files);
@@ -478,7 +480,7 @@ public sealed class ResultReaderTests : IDisposable
         ResultReader reader = Reader();
 
         ResultListing listing = await reader.ListAsync(
-            new ResultPatterns([], _root, FromCommandLine: false), _root, Path.Combine(_root, "absent"), Ct);
+            new ResultPatterns([], _root, FromCommandLine: false), _root, Path.Combine(_root, "absent"), null, Ct);
         ResultRead read = await reader.ImportAsync(listing, Context(), Ct);
 
         Assert.Empty(read.Inputs);
@@ -530,6 +532,7 @@ public sealed class ResultReaderTests : IDisposable
                 samples,
                 FromCommandLine: false),
             samples,
+            null,
             null,
             Ct);
         ResultRead read = await reader.ImportAsync(listing, JUnitSamples.Context(repositoryRoot: samples), Ct);

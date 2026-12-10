@@ -68,7 +68,7 @@ public sealed class TriageSamplesTests
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         ResultListing listing = await Reader.ListAsync(
-            new ResultPatterns([report], Folder, FromCommandLine: false), Folder, null, ct);
+            new ResultPatterns([report], Folder, FromCommandLine: false), Folder, null, null, ct);
         ResultRead read = await Reader.ImportAsync(listing, JUnitSamples.Context(repositoryRoot: JUnitSamples.RepositoryRoot), ct);
         Assert.False(read.HasErrors, string.Join("; ", read.Diagnostics.Select(d => d.Message)));
         return read.Inputs;

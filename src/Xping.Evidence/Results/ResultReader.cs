@@ -5,9 +5,12 @@ using System.Security;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Xping.Core.Config;
 using Xping.Core.Diagnostics;
+using Xping.Core.Git;
 using Xping.Core.Runs;
+using Xping.Evidence.Capture;
 using Xping.Evidence.Sessions;
 using Xping.Session.Models;
+using Xping.Session.Models.Runs;
 
 namespace Xping.Evidence.Results;
 
@@ -24,16 +27,19 @@ public sealed class ResultReader
 
     private readonly IReadOnlyList<IEvidenceImporter> _importers;
     private readonly SessionStoreReader _stores;
+    private readonly GitRunner _git;
 
     /// <summary>Creates a reader.</summary>
     /// <param name="importers">Tried in this order by <c>CanRead</c>; the CLI passes session, TRX, JUnit.</param>
     /// <param name="stores">Selects a store's sessions (Spec 022 §7).</param>
-    public ResultReader(IReadOnlyList<IEvidenceImporter> importers, SessionStoreReader stores)
+    /// <param name="git">Says which capture groups are on HEAD's line of history (Spec 080 §6.2).</param>
+    public ResultReader(IReadOnlyList<IEvidenceImporter> importers, SessionStoreReader stores, GitRunner? git = null)
     {
         ArgumentNullException.ThrowIfNull(importers);
         ArgumentNullException.ThrowIfNull(stores);
         _importers = importers;
         _stores = stores;
+        _git = git ?? new GitRunner();
     }
 
     /// <summary>Expands the patterns, reads each file's head and picks its importer (§4.1–§4.3).</summary>
@@ -43,19 +49,48 @@ public sealed class ResultReader
     /// </param>
     /// <param name="startDirectory">As <see cref="SessionStores.Find(string, string?)"/>.</param>
     /// <param name="explicitStore">As <see cref="SessionStores.Find(string, string?)"/>.</param>
+    /// <param name="run">
+    /// The context's run; null locally. With one and no <c>--results</c>, this run's capture groups
+    /// replace config <c>results</c> and the store (Spec 080 §6.3).
+    /// </param>
     /// <param name="ct">Cancels the listing.</param>
-    /// <returns>The files in file order, the stores, and the listing's diagnostics.</returns>
+    /// <param name="captureGroups">
+    /// Whether the repository's capture folder is looked at when there is no <c>--results</c>.
+    /// <c>capture</c> itself passes <see langword="false"/> (Spec 080 §4.3).
+    /// </param>
+    /// <returns>The files in file order, the stores, the capture groups, and the listing's diagnostics.</returns>
     public async Task<ResultListing> ListAsync(
-        ResultPatterns patterns, string startDirectory, string? explicitStore, CancellationToken ct)
+        ResultPatterns patterns,
+        string startDirectory,
+        string? explicitStore,
+        RunContext? run,
+        CancellationToken ct,
+        bool captureGroups = true)
     {
         ArgumentNullException.ThrowIfNull(patterns);
         ArgumentException.ThrowIfNullOrEmpty(startDirectory);
 
-        var expansion = new Expansion(patterns);
-        if (patterns.Patterns.Count == 0)
+        var line = new CommitLine(_git, startDirectory, ct);
+        var expansion = new Expansion(patterns, run, line.Holds);
+        bool newer = false;
+        if (captureGroups && !patterns.FromCommandLine && ReadsCaptureFolder(expansion, run))
         {
-            // TODO(spec 080): in CI, this run's capture groups replace the store (§4.1); locally the
-            // newer of the chained groups and the store's latest run is read.
+            // Spec 080 §6.3: capture read config results and the store for this run already. Reading
+            // them again would add files written outside the captured run.
+            string? notRead = patterns.Patterns.Count == 0 ? SessionStores.Find(startDirectory, explicitStore) : null;
+            if (run is null)
+            {
+                newer = notRead is not null;
+                if (notRead is not null)
+                    expansion.Stores.Add(Path.GetFullPath(notRead));
+            }
+            else if (patterns.Patterns.Count > 0 || Directory.Exists(notRead))
+            {
+                expansion.Diagnostics.Add(ImportDiagnostics.ResultsFromCaptureOnly(patterns.Patterns, notRead));
+            }
+        }
+        else if (patterns.Patterns.Count == 0)
+        {
             if (SessionStores.Find(startDirectory, explicitStore) is { } store)
                 expansion.Stores.Add(Path.GetFullPath(store));
         }
@@ -91,7 +126,20 @@ public sealed class ResultReader
         return new ResultListing(
             files,
             [.. expansion.Stores.Order(StringComparer.Ordinal)],
-            expansion.Diagnostics);
+            expansion.Captures(),
+            expansion.Diagnostics)
+        {
+            NewerOfGroupsAndStore = newer,
+        };
+    }
+
+    // Selects from the repository's capture folder; whether any group is read. Without a run, config
+    // patterns (--provider none) are read as before: only check --local, which has none, reads groups.
+    private static bool ReadsCaptureFolder(Expansion expansion, RunContext? run)
+    {
+        ResultPatterns patterns = expansion.Patterns;
+        return (run is not null || patterns.Patterns.Count == 0)
+            && expansion.SelectCaptures(CaptureGroups.FolderOf(patterns.BaseDirectory));
     }
 
     /// <summary>Imports the listed files and runs store selection (§4.4).</summary>
@@ -146,9 +194,42 @@ public sealed class ResultReader
                 result.Sessions.Sum(s => s.Executions.Count)));
         }
 
+        List<(string Directory, StoreSelection Selection)> stores = [];
         foreach (string store in listing.Stores)
         {
             StoreSelection selection = await _stores.SelectAsync(store, context, ct).ConfigureAwait(false);
+            stores.Add((store, WithoutCaptured(store, selection, listing.Groups)));
+        }
+
+        IReadOnlyList<CaptureSelection> groups = listing.Groups;
+        if (listing.NewerOfGroupsAndStore)
+        {
+            // Spec 080 §6.3, one and never both: the groups when the newest ended at or after the
+            // store's latest run started, so it wrapped that run or came later.
+            DateTime? ended = CaptureGroups.Newest(groups.SelectMany(g => g.Groups))?.Summary.EndedAt;
+            if (stores.Exists(s => s.Selection.RunStart > ended))
+                groups = [];
+            else
+                stores = [];
+        }
+
+        foreach (CaptureSelection selection in groups)
+        {
+            CaptureRead read = await CaptureReader.ReadAsync(selection, context, ct).ConfigureAwait(false);
+            diagnostics.AddRange(read.Diagnostics);
+            inputs.AddRange(read.Sessions.Select(s => new RunInput(s.Session, s.File)));
+            files.AddRange(read.Sessions.Select(s => new ResultFile(
+                Display(s.File, context.RepositoryRoot),
+                EvidenceFormat.XpingSession,
+                ResultFileState.Imported,
+                1,
+                s.Session.Executions.Count)));
+            files.AddRange(read.FailedFiles.Select(f => new ResultFile(
+                Display(f, context.RepositoryRoot), EvidenceFormat.XpingSession, ResultFileState.Failed, 0, 0)));
+        }
+
+        foreach ((_, StoreSelection selection) in stores)
+        {
             diagnostics.AddRange(selection.Diagnostics);
             for (int i = 0; i < selection.Sessions.Count; i++)
             {
@@ -164,6 +245,35 @@ public sealed class ResultReader
         }
 
         return new ResultRead(inputs, files, diagnostics);
+    }
+
+    // Spec 080 §6.3: with `.xping` named, a store session that started while a selected group was
+    // captured is the first run's again (same id), or one a re-run wrote, which would read as a
+    // second run of the job.
+    private static StoreSelection WithoutCaptured(string store, StoreSelection selection, IReadOnlyList<CaptureSelection> groups)
+    {
+        string? home = Path.GetDirectoryName(store);
+        CaptureSummaryHead[] captured =
+        [
+            .. groups
+                .Where(g => g.Folder is not null && string.Equals(Path.GetDirectoryName(g.Folder), home, StringComparison.Ordinal))
+                .SelectMany(g => g.Groups)
+                .Select(g => g.Summary),
+        ];
+        if (captured.Length == 0)
+            return selection;
+
+        bool Captured(TestSession session) =>
+            (session.StartedAt ?? session.EndedAt) is { } start && captured.Any(g => start >= g.StartedAt && start <= g.EndedAt);
+
+        int[] kept = [.. Enumerable.Range(0, selection.Sessions.Count).Where(i => !Captured(selection.Sessions[i]))];
+        HashSet<string> dropped = new(selection.Files.Except(kept.Select(i => selection.Files[i])), StringComparer.Ordinal);
+        return selection with
+        {
+            Sessions = [.. kept.Select(i => selection.Sessions[i])],
+            Files = [.. kept.Select(i => selection.Files[i])],
+            Diagnostics = [.. selection.Diagnostics.Where(d => d.File is null || !dropped.Contains(d.File))],
+        };
     }
 
     // §4.3: the first importer that reads the head. Null when none does or the head can't be read,
@@ -260,9 +370,19 @@ public sealed class ResultReader
         public SortedSet<int> Patterns { get; } = [];
     }
 
-    // §4.2: the files and stores the patterns name.
-    private sealed class Expansion(ResultPatterns patterns)
+    // §4.2: the files, stores and capture groups the patterns name.
+    private sealed class Expansion(ResultPatterns patterns, RunContext? run, Func<string?, bool> isOnHeadsLine)
     {
+        // Every group named or walked into, by folder.
+        private readonly SortedDictionary<string, CaptureGroup> _groups = new(StringComparer.Ordinal);
+
+        // Every capture folder, with its selection. Read once, so its diagnostics come once.
+        private readonly SortedDictionary<string, CaptureSelection> _captures = new(StringComparer.Ordinal);
+
+        private readonly HashSet<string> _groupsRead = new(StringComparer.Ordinal);
+
+        public ResultPatterns Patterns => patterns;
+
         public Dictionary<string, Origins> Found { get; } = new(StringComparer.Ordinal);
 
         public HashSet<string> Stores { get; } = new(StringComparer.Ordinal);
@@ -295,10 +415,17 @@ public sealed class ResultReader
             string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(prefix, patterns.BaseDirectory));
             if (Directory.Exists(full))
             {
-                if (SessionStores.TryGetSessionsDirectory(full, out string? sessions))
+                // `.xping` is walked: its store and its capture folder are both read (Spec 080 §6.3).
+                var directory = new DirectoryInfo(full);
+                if (!string.Equals(directory.Name, ResultFileSystem.StoreDirectoryName, StringComparison.Ordinal)
+                    && SessionStores.TryGetSessionsDirectory(full, out string? sessions))
+                {
                     Stores.Add(sessions);
+                }
                 else
-                    Walk(index, new DirectoryInfo(full));
+                {
+                    Walk(index, directory);
+                }
             }
             else if (File.Exists(full))
             {
@@ -309,6 +436,24 @@ public sealed class ResultReader
                 Diagnostics.Add(ImportDiagnostics.Unreadable(full, "it doesn't exist."));
             }
         }
+
+        // Spec 080 §6.2. Whether any group is read.
+        public bool SelectCaptures(string folder)
+        {
+            if (!_captures.TryGetValue(folder, out CaptureSelection? selection))
+                _captures[folder] = selection = CaptureGroups.Select(folder, run, isOnHeadsLine, Diagnostics);
+            return selection.Groups.Count > 0;
+        }
+
+        // A group read whole is not also read through a selection, which may drop some of it.
+        public IReadOnlyList<CaptureSelection> Captures() =>
+        [
+            .. _groups.Values.Select(g => new CaptureSelection(
+                null, CaptureSelectionMode.Whole, [g], new Dictionary<SessionSkipReason, int>())),
+            .. _captures.Values
+                .Select(s => s with { Groups = [.. s.Groups.Where(g => !_groups.ContainsKey(g.Directory))] })
+                .Where(s => s.Groups.Count > 0 || s.NotSelected.Count > 0),
+        ];
 
         private void Glob(int index, string pattern, string directory, string glob)
         {
@@ -339,12 +484,24 @@ public sealed class ResultReader
                 if (Directory.Exists(sessions))
                     Stores.Add(sessions);
 
-                // TODO(spec 080): `.xping/capture/` goes through Spec 080 §6.2's group selection.
+                SelectCaptures(Path.Combine(directory.FullName, CaptureGroups.FolderName));
                 return;
             }
 
-            // TODO(spec 080): a directory holding a capture summary.json is read as one group, not
-            // as files.
+            if (CaptureGroups.IsCaptureFolder(directory))
+            {
+                SelectCaptures(directory.FullName);
+                return;
+            }
+
+            if (CaptureGroups.IsGroup(directory.FullName))
+            {
+                string group = Path.TrimEndingDirectorySeparator(directory.FullName);
+                if (_groupsRead.Add(group) && CaptureGroups.Read(group, Diagnostics) is { IsEmpty: false } read)
+                    _groups[group] = read;
+                return;
+            }
+
             foreach (FileSystemInfo entry in ResultFileSystem.List(directory))
             {
                 if (entry is DirectoryInfo child)

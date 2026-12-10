@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0",
+  "captureId": "5b8e01aa-0000-4000-8000-000000000001",
+  "producer": {
+    "name": "xping-capture",
+    "version": "0.0.0-test"
+  },
+  "state": "cancelled",
+  "startedAt": "2026-12-02T12:00:00Z",
+  "endedAt": "2026-12-02T12:00:09Z",
+  "run": {
+    "provider": "gitHub",
+    "runId": "12345",
+    "runAttempt": 1
+  },
+  "headCommit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+  "environmentKey": "linux-x64/job:ci.yml:test",
+  "command": {
+    "program": "dotnet",
+    "exitCode": 143,
+    "durationMs": 9000
+  },
+  "firstRun": {
+    "files": 0,
+    "sessions": [],
+    "failedTests": 0
+  }
+}

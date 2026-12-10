@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:xping:schema:capture:v1",
+  "x-xping-version": "1.0",
+  "title": "Xping capture summary",
+  "description": "`summary.json` of one capture group, `.xping/capture/<group>/` (Spec 080 §5.2): one `xping capture` call, beside the session files it wrote. Describes exactly what this version writes; readers ignore unknown properties and read any minor of major 1. Writers never write null. The command's arguments are never recorded: they may hold secrets, and the folder leaves the job.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "captureId",
+    "producer",
+    "state",
+    "startedAt",
+    "endedAt",
+    "command",
+    "firstRun"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0",
+      "description": "\"major.minor\". Written first: readers look for it and captureId at the start of the file."
+    },
+    "captureId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The call's id. Written second."
+    },
+    "producer": {
+      "type": "object",
+      "description": "What wrote the group.",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "xping-capture",
+          "description": "Always xping-capture."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The CLI's version."
+        }
+      },
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "rerunning",
+        "complete",
+        "cancelled"
+      ],
+      "description": "rerunning: the first run is written; still there later means capture was killed. complete: everything ran. cancelled: a signal or Ctrl+C stopped it."
+    },
+    "startedAt": {
+      "$ref": "#/$defs/timestamp",
+      "description": "When capture started."
+    },
+    "endedAt": {
+      "$ref": "#/$defs/timestamp",
+      "description": "When this file was last written."
+    },
+    "run": {
+      "type": "object",
+      "description": "The CI run. Absent outside CI, or when the CI variables didn't reach the command.",
+      "required": [
+        "provider"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "gitHub",
+            "gitLab",
+            "azureDevOps"
+          ],
+          "description": "The CI provider."
+        },
+        "runId": {
+          "type": "string",
+          "description": "The provider's pipeline or workflow run id."
+        },
+        "runAttempt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "CI-level re-run number. GitHub only."
+        }
+      },
+      "additionalProperties": false
+    },
+    "headCommit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+      "description": "HEAD when capture started. Absent outside git or on an unborn branch."
+    },
+    "environmentKey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The first run's environment key, after --env."
+    },
+    "command": {
+      "type": "object",
+      "description": "The test command's run.",
+      "required": [
+        "program",
+        "exitCode",
+        "durationMs"
+      ],
+      "properties": {
+        "program": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its program's file name. Never its arguments."
+        },
+        "exitCode": {
+          "type": "integer",
+          "description": "Its exit code, and capture's."
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Its wall time."
+        }
+      },
+      "additionalProperties": false
+    },
+    "firstRun": {
+      "type": "object",
+      "description": "What the first run gave.",
+      "required": [
+        "files",
+        "sessions",
+        "failedTests"
+      ],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Result files read."
+        },
+        "sessions": {
+          "type": "array",
+          "description": "The session files holding the first run.",
+          "items": {
+            "$ref": "#/$defs/sessionFile"
+          }
+        },
+        "failedTests": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tests that failed."
+        }
+      },
+      "additionalProperties": false
+    },
+    "rerun": {
+      "type": "object",
+      "description": "The re-runs. Absent when none was planned.",
+      "required": [
+        "runner",
+        "selectedTests",
+        "attempts",
+        "notReRun"
+      ],
+      "properties": {
+        "runner": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "template",
+            "dotnetTestVSTest",
+            "dotnetTestMtp",
+            "pytest",
+            "maven",
+            "gradle",
+            "jest",
+            "vitest"
+          ],
+          "description": "How the tests are re-run (Spec 081)."
+        },
+        "unavailable": {
+          "type": "string",
+          "enum": [
+            "unknownRunner",
+            "notBuilt",
+            "emptyCommand",
+            "invalidTemplate"
+          ],
+          "description": "Why nothing can be re-run (Spec 081). Absent when something can."
+        },
+        "selectedTests": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Failed tests picked to re-run."
+        },
+        "attempts": {
+          "type": "array",
+          "description": "The attempts, in order.",
+          "items": {
+            "type": "object",
+            "description": "One pass over the selected tests.",
+            "required": [
+              "number",
+              "sessions",
+              "durationMs",
+              "invocations"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "From 1."
+              },
+              "sessions": {
+                "type": "array",
+                "description": "The session files it wrote: one per first-run environment with a result.",
+                "items": {
+                  "$ref": "#/$defs/sessionFile"
+                }
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Its wall time."
+              },
+              "invocations": {
+                "type": "array",
+                "description": "Its processes, in order.",
+                "items": {
+                  "type": "object",
+                  "description": "One process.",
+                  "required": [
+                    "scope",
+                    "keys",
+                    "state"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "method",
+                        "test"
+                      ],
+                      "description": "What its filter selects: a whole method, or one test."
+                    },
+                    "keys": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "How many selected tests it covers."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ran",
+                        "notCmdSafe",
+                        "notStarted",
+                        "timedOut",
+                        "cancelled"
+                      ],
+                      "description": "What happened to it."
+                    },
+                    "exitCode": {
+                      "type": "integer",
+                      "description": "Only when it ran. Never evidence: a test that fails again exits non-zero."
+                    },
+                    "durationMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Its wall time. Absent when it was never started."
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "notReRun": {
+          "type": "array",
+          "description": "Failed tests without a re-run in some attempt.",
+          "items": {
+            "type": "object",
+            "description": "One test.",
+            "required": [
+              "key",
+              "reason"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Its identity key."
+              },
+              "target": {
+                "type": "string",
+                "description": "Its target. Absent when the first run recorded none."
+              },
+              "assembly": {
+                "type": "string",
+                "description": "Its assembly. Absent when the first run recorded none."
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "testCap",
+                  "timeCap",
+                  "cancelled",
+                  "notCmdSafe",
+                  "notStarted",
+                  "noResult",
+                  "ambiguous",
+                  "unavailable",
+                  "indistinct",
+                  "customName",
+                  "tooLong",
+                  "noValue"
+                ],
+                "description": "The first reason."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "ISO 8601, UTC, Z suffix."
+    },
+    "sessionFile": {
+      "type": "string",
+      "pattern": "^session-.+\\.json\\.gz$",
+      "description": "A session file's name in the group's folder."
+    }
+  }
+}

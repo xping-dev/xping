@@ -738,7 +738,7 @@ internal sealed partial class BackfillPipeline
 
             // A literal folder: a walk (Spec 023 §4.2.1), no patterns, no identity scan.
             ResultListing listing = await pipeline._results
-                .ListAsync(new ResultPatterns([directory], directory, FromCommandLine: true), directory, null, cancellationToken)
+                .ListAsync(new ResultPatterns([directory], directory, FromCommandLine: true), directory, null, block, cancellationToken)
                 .ConfigureAwait(false);
             ImportContext import = new(block, built, setup.Root, pipeline._time, Fingerprints: null);
             ResultRead read = await pipeline._results.ImportAsync(listing, import, cancellationToken).ConfigureAwait(false);
@@ -754,10 +754,10 @@ internal sealed partial class BackfillPipeline
             }
 
             // A walk turns a broken file into a warning (XPD041); here it costs the run, so a
-            // truncated report never becomes a partial run.
+            // truncated report never becomes a partial run. So does a damaged capture group (XPD033).
             if (read.HasErrors
                 || read.Files.Any(file => file.State == Evidence.Results.ResultFileState.Failed)
-                || read.Diagnostics.Any(diagnostic => diagnostic.Code == DiagnosticCodes.ResultFileSkipped))
+                || read.Diagnostics.Any(diagnostic => diagnostic.Code is DiagnosticCodes.ResultFileSkipped or DiagnosticCodes.StoredSessionUnreadable))
             {
                 return ([], RunImport.Skip(SkipReason.ImportFailed, $"job {job.JobAttempt} has a result file that couldn't be imported"));
             }
