@@ -249,6 +249,73 @@ public sealed class DotnetTestPlansTests
             i => Assert.Equal([i.ResultsDirectory!, "--", "--parallel", "none"], i.Argv.TakeLast(4)));
 
     [Fact]
+    public void MtpOptionsAfterTheSeparatorAreReplacedToo() =>
+        Assert.All(
+            Mtp(
+                ["--", "--results-directory", "/out", "--filter-class", "N.A", "N.B", "--report-trx", "--parallel", "none"],
+                Test()).Invocations,
+            i => Assert.Equal([i.ResultsDirectory!, "--", "--parallel", "none"], i.Argv.TakeLast(4)));
+
+    [Theory]
+    [InlineData("--results-directory", "/out", "tests/A")]
+    [InlineData("--results-directory=/out", "tests/A")]
+    [InlineData("--filter", "X", "tests/A")]
+    [InlineData("--report-trx", "tests/A")]
+    [InlineData("--report-trx-filename", "r.trx", "tests/A")]
+    public void AProjectAfterARemovedMtpOptionIsKept(params string[] arguments) =>
+        Assert.Equal(["dotnet", "test", "tests/A", "--no-build"], Mtp(arguments, Test()).Invocations[0].Argv.Take(4));
+
+    [Theory]
+    [InlineData("-p:CollectCoverage=true")]
+    [InlineData("--property:CoverletOutput=/out/c.xml")]
+    [InlineData("/p:coverletoutputformat=cobertura")]
+    [InlineData("-p", "CollectCoverage=true")]
+    [InlineData("-p:CollectCoverage=true;CoverletOutput=/out/")]
+    public void CoveragePropertiesAreDropped(params string[] options) =>
+        Assert.Equal(
+            ["dotnet", "test", "A.sln", "--no-build"],
+            Only(Plan(["dotnet", "test", .. options, "A.sln"], [Test()])).Argv.Take(4));
+
+    [Theory]
+    [InlineData("-p:Version=1")]
+    [InlineData("--property", "Version=1")]
+    [InlineData("-p")]
+    public void OtherPropertiesAreKept(params string[] options) =>
+        Assert.Equal(
+            ["dotnet", "test", .. options, "--no-build"],
+            Only(Plan(["dotnet", "test", .. options], [Test()])).Argv.TakeWhile(a => a != "--filter"));
+
+    [Fact]
+    public void OnlyTheCoverageOfAPropertyListIsDropped() =>
+        Assert.Equal("-p:Version=1", Only(Plan(["dotnet", "test", "-p:CollectCoverage=true;Version=1"], [Test()])).Argv[2]);
+
+    [Fact]
+    public void MtpCoverageOptionsAreDropped() =>
+        Assert.Equal(
+            ["dotnet", "test", "tests/A", "--no-build"],
+            Mtp(
+                ["--coverage", "--coverage-output", "/out/c.xml", "--coverage-output-format=xml", "--coverlet", "tests/A"],
+                Test()).Invocations[0].Argv.Take(4));
+
+    [Theory]
+    [InlineData("-e", @"CHROME_BIN=C:\chrome\chrome.exe")]
+    [InlineData("--diag", "log.dll")]
+    public void AnOptionsValueIsNoTestBinary(params string[] options) =>
+        Assert.Contains("--no-build", Only(Plan(["dotnet", "test", .. options], [Test()])).Argv);
+
+    [Theory]
+    [InlineData("N.C.Loads appsettings.json", null)]
+    [InlineData("N.Base.Loads appsettings.json", "N.SqlCart")]
+    public void ACustomNameWithADotIsSkipped(string name, string? concreteClass) =>
+        Assert.Equal(
+            RerunSkipReason.CustomName, Assert.Single(VSTest(Test(name, concreteClass: concreteClass)).Skipped).Reason);
+
+    [Theory]
+    [InlineData("N.F<Int32, String>.M")]
+    [InlineData("N.Fixture(1, \"a b\").M")]
+    public void FixtureArgumentsMayHoldSpaces(string name) => Assert.Empty(VSTest(Test(name)).Skipped);
+
+    [Fact]
     public void TestModulesGetNoNoBuild() =>
         Assert.All(
             Mtp(["--test-modules", "**/*Tests.dll"], Test()).Invocations,

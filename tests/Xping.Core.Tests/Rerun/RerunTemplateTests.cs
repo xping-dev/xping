@@ -51,6 +51,7 @@ public sealed class RerunTemplateTests
     {
         Assert.Equal(RerunSkipReason.NoValue, Assert.Single(Template(template, Test("cart adds one item")).Skipped).Reason);
         Assert.Equal(RerunSkipReason.NoValue, Assert.Single(Template(template, Test("adds")).Skipped).Reason);
+        Assert.Equal(RerunSkipReason.NoValue, Assert.Single(Template(template, Test("N.C.Loads appsettings.json")).Skipped).Reason);
     }
 
     [Fact]
@@ -152,7 +153,7 @@ public sealed class RerunTemplateTests
 
     [Theory]
     [InlineData("npm test -- -t {name}")]
-    [InlineData("pytest {file}::{name} --junitxml={results}/r.xml")]
+    [InlineData("pytest -k {name} --junitxml={results}/r.xml")]
     [InlineData("jest -t ^{name:regex}$")]
     public void ValidTemplatesHaveNoErrors(string template) => Assert.Empty(RerunTemplate.Validate(template));
 }

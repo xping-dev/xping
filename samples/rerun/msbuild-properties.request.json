@@ -1,0 +1,17 @@
+{
+  "command": [
+    "dotnet",
+    "test",
+    "-p:CollectCoverage=true;Version=1",
+    "-p:CoverletOutput=/out/c.xml",
+    "-e",
+    "BROWSER=/opt/chrome.exe"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

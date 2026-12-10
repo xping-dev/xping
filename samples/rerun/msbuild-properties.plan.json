@@ -1,0 +1,28 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "-p:Version=1",
+        "-e",
+        "BROWSER=/opt/chrome.exe",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<",
+        "--logger",
+        "trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem"
+      ],
+      "cmdSafe": false
+    }
+  ],
+  "skipped": []
+}
