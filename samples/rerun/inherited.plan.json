@@ -7,7 +7,7 @@
         "test",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.SqlCartTests.Saves|FullyQualifiedName~Acme.Shop.Tests.SqlCartTests.Saves\\(|FullyQualifiedName~Acme.Shop.Tests.SqlCartTests.Saves<",
+        "FullyQualifiedName=Acme.Shop.Tests.SqlCartTests.Saves",
         "--logger",
         "trx",
         "--results-directory",
@@ -18,7 +18,7 @@
       "keys": [
         "fqn:Acme.Shop.Tests.SqlCartTests.Saves"
       ],
-      "cmdSafe": false
+      "cmdSafe": true
     }
   ],
   "skipped": []

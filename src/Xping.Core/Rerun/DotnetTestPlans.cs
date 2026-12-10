@@ -85,20 +85,21 @@ internal static class DotnetTestPlans
     /// <summary>The filter selecting every case of each run name (Spec 081 §5.1).</summary>
     /// <param name="runNames">The run names.</param>
     /// <param name="throughMsBuild">
-    /// Whether the filter reaches the runner as an MSBuild property, which splits at <c>,</c> and <c>;</c>.
+    /// Whether the filter reaches the runner as an MSBuild property, which reads <c>,</c>, <c>;</c> and
+    /// <c>"</c> as syntax.
     /// </param>
     /// <returns>The filter.</returns>
     public static string Filter(IReadOnlyList<string> runNames, bool throughMsBuild) =>
         string.Join('|', runNames.Select(runName =>
         {
-            string m = Escape(runName);
-            string clauses = $@"FullyQualifiedName={m}|FullyQualifiedName~{m}\(|FullyQualifiedName~{m}<";
+            string clause = "FullyQualifiedName=" + Escape(runName);
             return throughMsBuild
-                ? clauses
+                ? clause
                     .Replace("%", "%25", StringComparison.Ordinal)
                     .Replace(",", "%2C", StringComparison.Ordinal)
                     .Replace(";", "%3B", StringComparison.Ordinal)
-                : clauses;
+                    .Replace("\"", "%22", StringComparison.Ordinal)
+                : clause;
         }));
 
     private static string Escape(string runName)

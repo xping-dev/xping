@@ -7,7 +7,7 @@
         "test",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem|FullyQualifiedName~Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem<",
+        "FullyQualifiedName=Acme\\(1\\)\\&\\|\\=\\!\\~%25%3B\\\\Tests.CartTests.AddsItem",
         "--logger",
         "trx",
         "--results-directory",

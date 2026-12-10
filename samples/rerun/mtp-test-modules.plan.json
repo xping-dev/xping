@@ -8,7 +8,7 @@
         "--test-modules",
         "**/bin/**/*Tests.dll",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem",
         "--report-trx",
         "--results-directory",
         "/r/1"
@@ -18,7 +18,7 @@
       "keys": [
         "fqn:Acme.Shop.Tests.CartTests.AddsItem"
       ],
-      "cmdSafe": false
+      "cmdSafe": true
     },
     {
       "argv": [

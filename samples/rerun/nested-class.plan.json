@@ -7,7 +7,7 @@
         "test",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.Outer+Inner.Works|FullyQualifiedName~Acme.Shop.Tests.Outer+Inner.Works\\(|FullyQualifiedName~Acme.Shop.Tests.Outer+Inner.Works<",
+        "FullyQualifiedName=Acme.Shop.Tests.Outer+Inner.Works",
         "--logger",
         "trx",
         "--results-directory",
@@ -18,7 +18,7 @@
       "keys": [
         "fqn:Acme.Shop.Tests.Outer+Inner.Works"
       ],
-      "cmdSafe": false
+      "cmdSafe": true
     }
   ],
   "skipped": []

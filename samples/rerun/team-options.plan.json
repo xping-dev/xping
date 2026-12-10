@@ -14,7 +14,7 @@
         "5m",
         "--no-build",
         "--filter",
-        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<|FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds\\(|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds<",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds",
         "--logger",
         "trx",
         "--results-directory",
