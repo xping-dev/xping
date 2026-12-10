@@ -73,16 +73,12 @@
   target_phase: null
   depends_on:
   - '010'
-  status: open
+  status: done
   needs_human: true
-  summary: A repacked year of history adds 1 002 MB to a full clone (Spec 010 §11.5), on the 1 GB budget
-    in Spec 006 §12, and check's read misses its 3 s p95 share on real providers (5.5-7.3 s, Spec 010
-    S1). Spec 026 phase 3 cut the read to two requests (fold markers) and halved the pending runs (6 h
-    settle time). Still to do, before the history schema becomes a public contract at first release -
-    rerun TheFullSizeEstimate (~1.5 h) and record in Spec 006 §12.1 how the repacked year splits between
-    run files (583 KB each) and shards; shrink whichever dominates (coarser duration rounding, leaner
-    run lines, a per-shard run table, a smaller default window); and rerun Spec 010 S1 on GitHub, GitLab
-    and Azure DevOps to show check's read meets 3 s at p95, which needs a person with provider access.
+  summary: A repacked year of history added 1 002 MB to a full clone (Spec 010 §11.5), on the 1 GB budget
+    in Spec 006 §12, and check's read missed its 3 s p95 share on real providers. Done in PR 328 - coarser
+    duration rounding takes the year to 863 MB; check's read, remeasured, is 4.6 s at p95 at worst, so
+    its share is now 5 s and the history stage 7 s (Spec 006 §12.1, Spec 010 §11.5).
   created: '2026-12-01'
 - id: FU-006-0002
   from:

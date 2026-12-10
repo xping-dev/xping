@@ -1,0 +1,31 @@
+# FU-006-0001: Spec 010's read and size measures again, in a fresh project. Started by hand.
+# In the test repo this is .gitlab-ci.yml.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"
+
+default:
+  image: debian:trixie-slim
+  before_script:
+    - apt-get update -qq >/dev/null && apt-get install -y -qq git ca-certificates python3 perl >/dev/null
+
+stages: [measure, alone]
+
+measure:
+  stage: measure
+  timeout: 60m
+  parallel: 20
+  script:
+    - >-
+      HR_URL="$CI_SERVER_URL/$CI_PROJECT_PATH.git" HR_AUTH=basic HR_USER=gitlab-ci-token HR_SECRET="$CI_JOB_TOKEN"
+      M_JOB="$CI_NODE_INDEX" bash scripts/measure.sh all
+
+# check's read alone, 20 times in a row, after the 20 jobs so nothing shares the server.
+measure-alone:
+  stage: alone
+  when: always
+  timeout: 30m
+  script:
+    - >-
+      HR_URL="$CI_SERVER_URL/$CI_PROJECT_PATH.git" HR_AUTH=basic HR_USER=gitlab-ci-token HR_SECRET="$CI_JOB_TOKEN"
+      M_JOB=alone M_REPEAT=20 bash scripts/measure.sh m4

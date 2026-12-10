@@ -1,0 +1,41 @@
+# FU-006-0001: Spec 010's read and size measures again, in a fresh project. Started by hand.
+# In the test repo this is azure-pipelines.yml. The free tier runs one job at a time.
+trigger: none
+pr: none
+
+pool:
+  vmImage: ubuntu-24.04
+
+jobs:
+  - job: measure
+    timeoutInMinutes: 60
+    strategy:
+      parallel: 20
+    steps:
+      - checkout: self
+        fetchDepth: 1
+      - bash: bash scripts/measure.sh all
+        displayName: measure
+        env:
+          HR_URL: $(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)
+          HR_AUTH: basic
+          HR_USER: build
+          HR_SECRET: $(System.AccessToken)
+          M_JOB: $(System.JobPositionInPhase)
+  # check's read alone, 20 times in a row, after the 20 jobs so nothing shares the server.
+  - job: alone
+    dependsOn: measure
+    condition: always()
+    timeoutInMinutes: 30
+    steps:
+      - checkout: self
+        fetchDepth: 1
+      - bash: bash scripts/measure.sh m4
+        displayName: measure alone
+        env:
+          HR_URL: $(System.CollectionUri)$(System.TeamProject)/_git/$(Build.Repository.Name)
+          HR_AUTH: basic
+          HR_USER: build
+          HR_SECRET: $(System.AccessToken)
+          M_JOB: alone
+          M_REPEAT: 20

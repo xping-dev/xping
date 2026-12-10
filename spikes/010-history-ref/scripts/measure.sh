@@ -208,8 +208,10 @@ m3() {
   rm -rf "$g"
 }
 
-# check's read sequence (Spec 006 §9.1): blobless depth-1 fetch, list the tree, state.json,
-# then one batch of 20 declarations' shards and the pending runs at their worst (~60).
+# check's read sequence (Spec 006 §9.1, Spec 026 phase 3): blobless depth-1 fetch, list the tree,
+# then one batch of state.json, 20 declarations' shards and every run file without a fold marker
+# (Spec 006 §6.4). Two requests. With the 6 h settle time the pending runs at their worst are one
+# day's (FU-006-0001); the generator's tip is a Monday with that day's 30 runs pending.
 m4() {
   local g=$work/m4.git t0 t ok=true
   bare "$g" promisor
@@ -227,52 +229,50 @@ m4() {
 
   t=$(now_ms)
   git -C "$g" ls-tree -r refs/xping/tip >"$work/tree"
-  local ms2=$(( $(now_ms) - t ))
-
-  local state_oid
-  state_oid=$(awk '$4 == "stats/state.json" {print $3}' "$work/tree")
-  t=$(now_ms)
-  # One blob by id, as git's own lazy fetch asks for it: without the noop negotiation the client
-  # sends the tip as a "have", and the server leaves out every blob reachable from it.
-  printf '%s\n' "$state_oid" | git -C "$g" -c fetch.negotiationAlgorithm=noop fetch -q "${fetch_flags[@]}" --filter=blob:none --stdin origin 2>"$work/e" || ok=false
-  local ms3=$(( $(now_ms) - t )) b3
-  b3=$(( $(pack_bytes "$g") - b1 ))
-
-  # 20 shards spread over the 256, plus the pending runs; the generator's tip is a Monday, so it
-  # has one day pending (30): the 30 newest folded runs stand in for the second day (§9.2 M4).
-  git -C "$g" cat-file blob "$state_oid" >"$work/state.json" 2>>"$work/e" || ok=false
-  python3 - "$work/tree" "$work/state.json" >"$work/want" <<'PY'
-import json, sys
+  # The batch from the listing alone: no state.json read first.
+  python3 - "$work/tree" >"$work/want" <<'PY'
+import sys
 tree = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]
 oid = {path: meta.split()[2] for meta, path in tree}
 shards = sorted(p for p in oid if p.startswith("stats/tests/"))
 pick = [shards[i * len(shards) // 20] for i in range(20)] if len(shards) >= 20 else shards
-state = json.load(open(sys.argv[2]))
-folded = {f["path"]: f["startedAt"] for f in state["folded"]}
-runs = [p for p in oid if p.startswith("runs/")]
-pending = [p for p in runs if p not in folded]
-newest = sorted((p for p in runs if p in folded), key=lambda p: (folded[p], p), reverse=True)
-runs_read = pending + newest[: max(0, 60 - len(pending))]
-print(f"# shards={len(pick)} pending={len(pending)} runs={len(runs_read)} retained={len(runs)}")
-for p in pick + runs_read:
+runs = sorted(p for p in oid if p.startswith("runs/"))
+marked = {p[len("stats/folded/"):] for p in oid if p.startswith("stats/folded/")}
+unmarked = [p for p in runs if p[len("runs/"):] not in marked]
+print(f"# shards={len(pick)} unmarked={len(unmarked)} retained={len(runs)} markers={len(marked)}")
+for p in ["stats/state.json"] + pick + unmarked:
     print(oid[p])
 PY
-  local summary
+  local ms2=$(( $(now_ms) - t )) summary
   summary=$(head -n 1 "$work/want")
+
   t=$(now_ms)
   tail -n +2 "$work/want" | git -C "$g" -c fetch.negotiationAlgorithm=noop fetch -q "${fetch_flags[@]}" --filter=blob:none --stdin origin 2>"$work/e" || ok=false
   local ms4=$(( $(now_ms) - t )) total=$(( $(now_ms) - t0 )) b4
-  b4=$(( $(pack_bytes "$g") - b1 - b3 ))
+  b4=$(( $(pack_bytes "$g") - b1 ))
   local missing=0 o
   for o in $(tail -n +2 "$work/want"); do
     git -C "$g" cat-file -e "$o" 2>/dev/null || missing=$((missing + 1))
   done
   [ "$missing" = 0 ] || ok=false
+
+  # state.folded decides (Spec 006 §6.4): pending runs the markers hid would cost a third request.
+  local hidden
+  git -C "$g" cat-file blob "$(awk '$4 == "stats/state.json" {print $3}' "$work/tree")" >"$work/state.json" 2>>"$work/e" || ok=false
+  hidden=$(python3 - "$work/tree" "$work/state.json" <<'PY'
+import json, sys
+tree = [l.rstrip("\n").split("\t") for l in open(sys.argv[1])]
+paths = {path for _, path in tree}
+folded = {f["path"] for f in json.load(open(sys.argv[2]))["folded"]}
+marked = {p[len("stats/folded/"):] for p in paths if p.startswith("stats/folded/")}
+print(sum(1 for p in paths if p.startswith("runs/") and p not in folded and p[len("runs/"):] in marked))
+PY
+)
   emit F1 "depth1${M4_TAG:-}" "ok=$(has_ref "$g" refs/xping/tip)"
   emit F3 "batch${M4_TAG:-}" "ok=$ok" "objects=$(( $(wc -l <"$work/want") - 1 ))" "missing=$missing" "fetches=1" "ms=$ms4" "bytes=$b4"
-  emit M4 "sequence${M4_TAG:-}" "ok=$ok" "ms=$total" "bytes=$(pack_bytes "$g")" "fetches=3" \
-    "bloblessMs=$ms1" "bloblessBytes=$b1" "treeMs=$ms2" "stateMs=$ms3" "stateBytes=$b3" \
-    "batchMs=$ms4" "batchBytes=$b4" "plan=${summary#\# }" "error=$(err "$work/e")"
+  emit M4 "sequence${M4_TAG:-}" "ok=$ok" "ms=$total" "bytes=$(pack_bytes "$g")" "fetches=2" \
+    "bloblessMs=$ms1" "bloblessBytes=$b1" "treeMs=$ms2" \
+    "batchMs=$ms4" "batchBytes=$b4" "hiddenPending=$hidden" "plan=${summary#\# }" "error=$(err "$work/e")"
 
   if [ "${M_EXTRA:-0}" = 1 ]; then
     # F3's other method: lazy fetch through cat-file, one request per missing blob.
@@ -309,7 +309,7 @@ folded = {f["path"]: f["startedAt"] for f in json.load(open(sys.argv[2]))["folde
 runs = [p for p in oid if p.startswith("runs/")]
 pending = [p for p in runs if p not in folded]
 newest = sorted((p for p in runs if p in folded), key=lambda p: (folded[p], p), reverse=True)
-pick = [shards[i * len(shards) // 20] for i in range(20)] if sys.argv[3] == "shards" else pending + newest[: max(0, 60 - len(pending))]
+pick = [shards[i * len(shards) // 20] for i in range(20)] if sys.argv[3] == "shards" else pending
 for p in pick:
     print(oid[p])
 PY2

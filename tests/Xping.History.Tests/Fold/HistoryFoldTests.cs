@@ -65,7 +65,7 @@ public sealed class HistoryFoldTests
         history.Add(Day(1), Flaky(Key));
         history.Add(Day(2), Fail(Key));
         history.Add(Day(3), Pass(Key));
-        history.Add(Day(4), Pass(Key, 12.5));
+        history.Add(Day(4), Pass(Key, 8.5));
 
         await history.CompactAsync(After(Day(4)));
 
@@ -82,7 +82,7 @@ public sealed class HistoryFoldTests
                 new WindowSample(Day(1), RunOutcome.Flaky, 20, 2, HistoryModels.Signature),
                 new WindowSample(Day(2), RunOutcome.Fail, null, 1, HistoryModels.Signature),
                 new WindowSample(Day(3), RunOutcome.Pass, 10, 1),
-                new WindowSample(Day(4), RunOutcome.Pass, 12.5, 1),
+                new WindowSample(Day(4), RunOutcome.Pass, 8.5, 1),
             ],
             entry.Window);
     }

@@ -56,22 +56,41 @@ public sealed class HistoryJsonTests
         Assert.Contains("\"attempts\":[{\"number\":1,\"origin\":\"initial\",\"outcome\":\"timeout\",\"durationMs\":5001,", lines[6], StringComparison.Ordinal);
 
         string shardText = Encoding.UTF8.GetString(HistoryJson.Write(shard, 100));
-        Assert.Contains("\"window\":[\n[1795860000000,\"pass\",38.75,1],\n", shardText, StringComparison.Ordinal);
+        Assert.Contains("\"window\":[\n[1795860000000,\"pass\",39,1],\n", shardText, StringComparison.Ordinal);
         Assert.Contains("[1796032800000,\"fail\",null,1,{\"version\":1,\"hash\":\"9c1e8d4a4f6b9a0c\",\"dialect\":\"dotnet\",\"quality\":\"full\",\"exceptionType\":\"System.TimeoutException\",\"site\":\"testBody\"}],\n", shardText, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(1.005, "1.01")]
-    [InlineData(12.344999, "12.34")]
-    [InlineData(0.125, "0.13")]
+    [InlineData(1.05, "1.1")]
+    [InlineData(0.125, "0.1")]
+    [InlineData(9.94, "9.9")]
+    [InlineData(9.95, "10")]
+    [InlineData(12.344999, "12")]
+    [InlineData(12.5, "13")]
+    [InlineData(40.1, "40")]
     [InlineData(5000, "5000")]
-    [InlineData(40.1, "40.1")]
-    [InlineData(0.004, "0")]
-    public void DurationsAreRoundedHalfAwayFromZeroToAHundredthOfAMillisecond(double durationMs, string written)
+    [InlineData(0.04, "0")]
+    public void DurationsKeepATenthOfAMillisecondBelowTenAndWholeMillisecondsAbove(double durationMs, string written)
     {
         RunFile run = HistoryModels.Run() with { Tests = [new RunTest { Key = "fp:x", Outcome = RunOutcome.Pass, DurationMs = durationMs }] };
 
         Assert.Contains($"\"durationMs\":{written}}}", Encoding.UTF8.GetString(HistoryJson.Write(run)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ADeclaredTimeoutBudgetKeepsAHundredthOfAMillisecond()
+    {
+        RunTest test = new()
+        {
+            Key = "fp:x",
+            Outcome = RunOutcome.Pass,
+            DurationMs = 40.1,
+            TimeoutBudget = TimeoutBudget.Declared(TimeSpan.FromTicks(123_456)),
+        };
+
+        string text = Encoding.UTF8.GetString(HistoryJson.Write(HistoryModels.Run() with { Tests = [test] }));
+
+        Assert.Contains("\"durationMs\":40,\"timeoutBudget\":{\"kind\":\"declared\",\"ms\":12.35}", text, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -99,7 +99,7 @@
       "type": "number",
       "minimum": 0,
       "maximum": 100000000000000,
-      "description": "Milliseconds, rounded half away from zero to 0.01 ms. At most 1e14 (about 3 170 years), so every reader and writer holds it as a decimal and a TimeSpan."
+      "description": "Milliseconds, rounded half away from zero: a measured duration to 0.1 ms below 10 ms and to whole milliseconds from there (decided on the value rounded to 0.1 ms), a declared timeout budget to 0.01 ms. At most 1e14 (about 3 170 years), so every reader and writer holds it as a decimal and a TimeSpan."
     },
     "testKey": {
       "type": "string",

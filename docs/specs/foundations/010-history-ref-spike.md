@@ -17,7 +17,7 @@ Q15 decided the history ref: the orphan branch `xping-history`. Q7 decided how i
 1. **Trust.** Which writer credential, set up how, keeps every PR job, every non-default-branch pipeline and every fork off the history ref (§5, §6)? This picks token or deploy key per provider (Spec 008 §7).
 2. **CI triggers.** Does a history push start a pipeline, and what stops it (§7)?
 3. **Read path.** Do `--depth=1`, a blobless fetch (`--filter=blob:none`) and one batched fetch of named blobs work on each provider (Spec 006 §11, §12)? Which credential does a PR job have to read the ref (§8)?
-4. **Size.** What does a year of history add to a fresh developer clone, does a negative refspec keep it out, and does the read path fit the 5 s history stage (Q24, Spec 038; §9)?
+4. **Size.** What does a year of history add to a fresh developer clone, does a negative refspec keep it out, and does the read path fit the 7 s history stage (Q24, Spec 038; §9)?
 5. **Permissions.** The least each job needs, per provider (§10). Spec 043 prints it; the docs explain it.
 
 ## 2. What the spike does not do
@@ -140,7 +140,7 @@ Each timed at least 20 times from the provider's hosted runner (p50, p95), bytes
 
 | ID | Measure | Bar |
 |---|---|---|
-| S1 | M4 on each measured provider (M3 where F2 shows no partial clone) | p95 ≤ 3 s and ≤ 20 MB downloaded (the 5 s history stage, Spec 038, less the 2 s loading ceiling of Spec 006 §12) |
+| S1 | M4 on each measured provider (M3 where F2 shows no partial clone) | p95 ≤ 5 s and ≤ 20 MB downloaded (the 7 s history stage, Spec 038, less the 2 s loading ceiling of Spec 006 §12). It was 3 s, of a 5 s stage, until 2026-12-10 (§11.5) |
 | S2 | M1 growth | ≤ 1 GB for the year (Spec 006 §12) |
 | S3 | M1 with the negative refspec | The history branch adds less than 1 MB |
 
@@ -273,7 +273,7 @@ Each measure from 20 jobs (§11.4; M4 also 20 times in a row in one job, "alone"
 
 Where M4's time goes (five runs each, from a fresh blobless clone): GitHub sends 20 shards (0.68 MB) in 1.2 s and 60 run files (3.4 MB) in 5.9 s, and a one-request `--filter=blob:limit=300k` fetch of every shard (8.9 MB) in 7.3 s. It serves these packs at about 1 MB/s (M3 too), while a full clone reuses its stored pack. GitLab takes about 0.8 s per request whatever the size (`state.json`, 63 KB: 0.8 s); its floor for three requests is ~2.9 s. Azure DevOps is fast (20 shards 0.2 s, 60 run files 0.5 s) but four of the 20 jobs took 4.5–5.7 s; its jobs ran one at a time, so this is the server, not other jobs. It refuses `--filter=blob:limit=…` with HTTP 400: only `blob:none` works there.
 
-**Pass bar (§9.3):**
+**Pass bar (§9.3), as it was on 2026-12-07:**
 
 | | GitHub | GitLab | Azure DevOps |
 |---|---|---|---|
@@ -288,6 +288,22 @@ Where M4's time goes (five runs each, from a fresh blobless clone): GitHub sends
 - S2: the year lands on the 1 GB line. FU-006-0001's shrink, already planned, takes it under; developer clones keep the branch out (S3) and CI reads blobless, so nobody downloads it by default.
 - S3: Spec 043's hint must be the `init` form or the existing-clone form, never `git clone -c`, which every tested git (2.47, 2.50, 2.56) ignores for the initial fetch. Dropping a history branch already downloaded needs the three commands above.
 - M5 (no bar): `history verify` downloads the whole gigabyte, 44–106 s on hosted runners.
+
+**Remeasured (FU-006-0001, 2026-12-10).** The same scenario in the format after Spec 026 phase 3 (fold markers, so two requests; a 6 h settle time) and FU-006-0001's coarser durations (Spec 006 §12.1): 8 131 commits, tip `771336e1faf5`, a Monday with its 30 runs pending. The `xping-spike` organizations were deleted after this spec, so it ran in fresh private repositories (`results/fu006-runbook.md`), started by hand: 20 jobs with a shallow checkout, then M4 20 times in a row in one job. GitHub's was public the first time. Every read succeeded, and no pending run was hidden by a marker (one would cost a third request). Raw samples: `results/fu006-*.json`. p50 / p95:
+
+| ID | Measure | GitHub | GitLab | Azure DevOps |
+|---|---|---|---|---|
+| M1 | Full clone with the history branch | 863.3 MB, 54 / 76 s | 863.3 MB, 86 / 88 s | 864.7 MB, 75 / 95 s |
+| M3 | `--depth=1` fetch | 102.1 MB, 7.1 / 178 s | 102.6 MB, 42 / 50 s | 109.5 MB, 13 / 17 s |
+| M4 | `check`'s read: blobless depth-1, tree, one batch (`state.json`, 20 shards, 30 run files) | 2.2 MB, **3.5 / 4.2 s** | 2.2 MB, **1.9 / 3.4 s** | 2.4 MB, **0.9 / 4.3 s** |
+| M4 | … alone | **4.3 / 4.6 s** | **2.0 / 2.4 s** | **0.7 / 0.9 s** |
+| M4 | … its steps in the 20 jobs, p50: blobless / batch | 0.4 / 3.0 s | 1.0 / 0.9 s | 0.2 / 0.5 s |
+| M5 | Full fetch of the ref | 863.3 MB, 59 / 79 s | 863.3 MB, 87 / 91 s | 864.7 MB, 78 / 102 s |
+| | **S1** p95 ≤ 5 s and ≤ 20 MB (≤ 3 s before) | **passes** (3 s: fails) | **passes** (3 s: fails in the 20 jobs, passes alone) | **passes** (3 s: fails in the 20 jobs, passes alone) |
+| | **S2** growth ≤ 1 GB | **passes** | **passes** | **passes** |
+
+- **GitHub is slow on nearly every read**, so it sets the bar: 17 of the 20 jobs and all 20 reads alone took over 3 s. In the 20 jobs, GitLab and Azure DevOps miss 3 s on outliers (2 and 3 of 20); the other reads took at most 2.1 s and 1.1 s.
+- **Decision (the maintainer's, 2026-12-10): raise the bar, don't shrink more.** S1 is now p95 ≤ 5 s and Spec 038's history stage 7 s, so the stage targets sum to 29 s of the 30. The lever left is compacting more often, for fewer pending runs. Each compaction rewrites nearly every shard, already over half of the year, so it risks the 1 GB of S2; and it would not obviously help Azure DevOps, whose misses are stalls. Going over the budget never fails a check (Spec 038 §7.2).
 
 ### 11.6 Permissions
 
@@ -327,7 +343,7 @@ Written in the same PR as this record:
 | Where history is read from | The repository Spec 008 names, as a clone URL Spec 026 builds per provider from the context (on Azure DevOps `{collection}{project}/_git/{repo}`, project and repo percent-encoded), not the checkout's `origin`: a GitLab fork pipeline's `origin` is the fork (P2). Spec 026 updated. |
 | CI trigger exclusion | Proposed: `[skip ci]` in every history commit message, plus the orphan branch carrying no pipeline file; R1–R3 confirm it. |
 | Where the decision record lives | In this file (§11), as for Spec 009: AGENTS.md puts each spec's file in its section folder. |
-| Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). Result: S1 fails on latency (GitHub, GitLab, and Azure DevOps at p95), S2 lands on the bar, S3 passes with the `init` form (§11.5). The maintainer chose to record it and hand the fix to FU-006-0001 (Spec 026 phase 3), keeping Spec 038's and Spec 006's budgets. |
+| Pass bar | S1 from the history stage target (Spec 038), S2 from Spec 006 §12's 1 GB threshold (§9.3). Result: S1 fails on latency (GitHub, GitLab, and Azure DevOps at p95), S2 lands on the bar, S3 passes with the `init` form (§11.5). The maintainer chose to record it and hand the fix to FU-006-0001 (Spec 026 phase 3), keeping Spec 038's and Spec 006's budgets. After FU-006-0001's remeasure (2026-12-10) they raised S1 to 5 s; every bar now passes. |
 | Time box order | Trust (§6) first, then triggers and the read path (§7, §8), then size (§9). If time runs out, the size items in §11 are marked `TODO(spec)`, with Spec 006 phase 4's local numbers if it has run and Spec 006 §12's estimate if not, and Spec 026 keeps the provisional read path until they are measured. |
 
 ## 13. Risks

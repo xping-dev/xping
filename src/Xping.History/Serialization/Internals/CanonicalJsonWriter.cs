@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Xping.History.Model;
 
 namespace Xping.History.Serialization.Internals;
 
@@ -84,16 +85,20 @@ internal sealed class CanonicalJsonWriter
         _text.Append("null");
     }
 
-    /// <summary>Milliseconds, rounded half away from zero to 0.01 ms (Spec 006 §2).</summary>
+    /// <summary>A measured duration in milliseconds, at <see cref="HistoryDuration"/>'s precision (Spec 006 §2).</summary>
     /// <exception cref="OverflowException">The value is not finite or too large.</exception>
-    public void Duration(double milliseconds) => Duration((decimal)milliseconds);
-
-    /// <summary>Milliseconds, rounded half away from zero to 0.01 ms (Spec 006 §2).</summary>
-    public void Duration(decimal milliseconds)
+    public void Duration(double milliseconds)
     {
         BeforeValue();
 
-        // Through decimal: double rounding would turn 1.005 into 1.00.
+        // Through decimal: double rounding would turn 1.05 into 1.0.
+        _text.Append(HistoryDuration.Round((decimal)milliseconds).ToString("0.#", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>A declared timeout budget in milliseconds, rounded half away from zero to 0.01 ms (Spec 006 §2).</summary>
+    public void Budget(decimal milliseconds)
+    {
+        BeforeValue();
         decimal rounded = Math.Round(milliseconds, 2, MidpointRounding.AwayFromZero);
         _text.Append(rounded.ToString("0.##", CultureInfo.InvariantCulture));
     }
