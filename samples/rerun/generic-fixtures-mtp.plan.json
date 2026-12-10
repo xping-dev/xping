@@ -1,0 +1,42 @@
+{
+  "runner": "dotnetTestMtp",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32,String>.Works|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32,String>.Works\\(|FullyQualifiedName~Acme.Shop.Tests.GenericFixture<Int32,String>.Works<",
+        "--report-trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.GenericFixture<Int32,String>.Works"
+      ],
+      "cmdSafe": false
+    },
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter-method",
+        "Acme.Shop.Tests.GenericFixture<Int32,String>.Works",
+        "--report-xunit-junit",
+        "--results-directory",
+        "/r/2"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.GenericFixture<Int32,String>.Works"
+      ],
+      "cmdSafe": false
+    }
+  ],
+  "skipped": []
+}

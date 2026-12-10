@@ -1,0 +1,9 @@
+{
+  "runner": "unknown",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "emptyCommand",
+    "templateErrors": []
+  }
+}

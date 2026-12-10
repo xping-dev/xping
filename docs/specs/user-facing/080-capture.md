@@ -389,6 +389,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 - **Two `capture` calls at once in one workspace** may read each other's result files (written during both runs). Rare in CI; locally, run them one after the other.
 - **Containers without CI variables** write groups without `run`; CI selection falls back to the newest such group (XPD035). Passing the variables into the container, or `--env`, fixes the key (Spec 008 §15).
 - **Signal forwarding** (§4.2) is documented behaviour, not yet captured on each provider. Phase 2 checks a cancelled GitHub run.
+- **Demoted theory cases share one key** (open; found reviewing Spec 081, settle before phase 2). Spec 002 §7 step 3 gives every case of a demoted method the method key without marking it `indistinct`, so §4.4 doesn't skip it and §4.6 would keep all its cases' re-run executions as one test's attempts: one case that always fails beside two that pass would read as flaky. Candidate fix: a selected test with several first-run executions in one attempt slot is `Indistinct`.
 
 ## 14. Conflicts found while writing this spec
 

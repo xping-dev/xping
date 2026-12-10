@@ -24,7 +24,7 @@ public sealed class FailureTriageFailingTests
 
     [Fact]
     public void ACapturePassStillFails() =>
-        Assert.Single(Run(Initial(Fail()), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2))));
+        Assert.Single(Run(Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2))));
 
     [Fact]
     public void AnEarlierCiFailureThatPassedInRIsNoFinding() =>
@@ -71,7 +71,7 @@ public sealed class FailureTriageFailingTests
     [Fact]
     public void IndistinctAttemptsGiveIndistinct()
     {
-        Finding finding = One(Initial(Exec(TestOutcome.Failed, indistinct: true)), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
+        Finding finding = One(Initial(Exec(TestOutcome.Failed, indistinct: true)), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
 
         Assert.Equal("insufficientEvidence/indistinct/none", Verdict(finding));
         Assert.Equal("Not enough evidence: this run has results under this name that can't be told apart.", finding.Message);
@@ -120,7 +120,7 @@ public sealed class FailureTriageFailingTests
     {
         Finding finding = One(
             Initial(Exec(TestOutcome.Failed), Exec(TestOutcome.Passed, assembly: "Shop.Tests.Legacy")),
-            Rerun(5, Exec(TestOutcome.Passed, AttemptOrigin.XpingRerun, 2)));
+            CaptureRerun(5, Exec(TestOutcome.Passed, AttemptOrigin.XpingRerun, 2)));
 
         Assert.Equal("orderDependent/passedAlone/capture", Verdict(finding));
         Assert.Equal("Shop.Tests", Item(finding, "testFailed").Data["assembly"].TextValue);

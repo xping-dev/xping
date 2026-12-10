@@ -1,0 +1,20 @@
+{
+  "command": [
+    "npm",
+    "test"
+  ],
+  "template": "run {class} {method}",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:cart adds one item",
+      "fullyQualifiedName": "cart adds one item",
+      "displayName": "adds one item",
+      "sourceFile": "web/src/cart.test.ts"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

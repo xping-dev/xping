@@ -1,0 +1,23 @@
+{
+  "command": [
+    "npm",
+    "test"
+  ],
+  "template": "run --n={name} --f={fqn} --c={class} --m={method} {file} {results}",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.GenericFixture<Int32>.Works",
+      "fullyQualifiedName": "Acme.Shop.Tests.GenericFixture<Int32>.Works",
+      "displayName": "Works",
+      "sourceFile": "tests/Fixture.cs"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.SqlCartTests.Saves",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTestsBase.Saves",
+      "concreteClass": "Acme.Shop.Tests.SqlCartTests",
+      "displayName": "Saves",
+      "sourceFile": "tests/Base.cs"
+    }
+  ]
+}

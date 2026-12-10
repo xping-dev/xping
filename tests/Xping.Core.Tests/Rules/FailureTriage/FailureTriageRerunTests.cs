@@ -18,8 +18,8 @@ public sealed class FailureTriageRerunTests
     {
         Finding finding = One(
             Initial(Fail()),
-            Rerun(5, Fail(AttemptOrigin.XpingRerun, 2)),
-            Rerun(6, Pass(AttemptOrigin.XpingRerun, 3)));
+            CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2)),
+            CaptureRerun(6, Pass(AttemptOrigin.XpingRerun, 3)));
 
         Assert.Equal("rerun/passedOnRerun/capture", Verdict(finding));
         Evidence reruns = Item(finding, "rerunAttempts");
@@ -130,7 +130,7 @@ public sealed class FailureTriageRerunTests
             alone.Message);
 
         Finding passedOver = Assert.Single(
-            Run(Initial(Fail(), Exec(TestOutcome.Failed, fqn: "Shop.Tests.CheckoutTests.Totals_Order")), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2))),
+            Run(Initial(Fail(), Exec(TestOutcome.Failed, fqn: "Shop.Tests.CheckoutTests.Totals_Order")), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2))),
             f => Name(f).EndsWith("Totals_Order", StringComparison.Ordinal));
         Assert.Equal("Not enough evidence: `xping capture` didn't re-run it, and no history.", passedOver.Message);
     }
@@ -179,6 +179,6 @@ public sealed class FailureTriageRerunTests
             Item(One(Job(Sdk, 1, 0, Fail(), Fail(AttemptOrigin.FrameworkRetry, 2))), "rerunAttempts").Text);
         Assert.Equal(
             "Re-run alone by `xping capture` once: 1 passed.",
-            Item(One(Initial(Fail()), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2))), "rerunAttempts").Text);
+            Item(One(Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2))), "rerunAttempts").Text);
     }
 }

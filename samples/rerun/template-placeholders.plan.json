@@ -1,0 +1,40 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "run",
+        "--n=Works",
+        "--f=Acme.Shop.Tests.GenericFixture<Int32>.Works",
+        "--c=Acme.Shop.Tests.GenericFixture<Int32>",
+        "--m=Works",
+        "tests/Fixture.cs",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "test",
+      "keys": [
+        "fqn:Acme.Shop.Tests.GenericFixture<Int32>.Works"
+      ],
+      "cmdSafe": false
+    },
+    {
+      "argv": [
+        "run",
+        "--n=Saves",
+        "--f=Acme.Shop.Tests.SqlCartTests.Saves",
+        "--c=Acme.Shop.Tests.SqlCartTests",
+        "--m=Saves",
+        "tests/Base.cs",
+        "/r/2"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "test",
+      "keys": [
+        "fqn:Acme.Shop.Tests.SqlCartTests.Saves"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

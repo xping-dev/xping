@@ -1,0 +1,35 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "Acme.sln",
+        "-c",
+        "Release",
+        "--logger",
+        "console;verbosity=normal",
+        "--blame-hang-timeout",
+        "5m",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem\\(|FullyQualifiedName~Acme.Shop.Tests.CartTests.AddsItem<|FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds\\(|FullyQualifiedName~Acme.Shop.Tests.PriceTests.Rounds<",
+        "--logger",
+        "trx",
+        "--results-directory",
+        "/r/1",
+        "--",
+        "RunConfiguration.TreatNoTestsAsError=true"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+        "fqn:Acme.Shop.Tests.PriceTests.Rounds#2"
+      ],
+      "cmdSafe": false
+    }
+  ],
+  "skipped": []
+}

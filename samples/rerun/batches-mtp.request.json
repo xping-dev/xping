@@ -1,0 +1,250 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "dotnetMode": "mtp",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_001",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_001"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_002",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_002"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_003",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_003"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_004",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_004"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_005",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_005"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_006",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_006"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_007",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_007"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_008",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_008"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_009",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_009"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_010",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_010"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_011",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_011"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_012",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_012"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_013",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_013"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_014",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_014"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_015",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_015"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_016",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_016"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_017",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_017"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_018",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_018"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_019",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_019"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_020",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_020"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_021",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_021"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_022",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_022"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_023",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_023"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_024",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_024"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_025",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_025"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_026",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_026"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_027",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_027"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_028",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_028"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_029",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_029"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_030",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_030"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_031",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_031"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_032",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_032"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_033",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_033"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_034",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_034"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_035",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_035"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_036",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_036"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_037",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_037"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_038",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_038"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_039",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_039"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_040",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_040"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_041",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_041"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_042",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_042"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_043",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_043"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_044",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_044"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_045",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_045"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_046",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_046"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_047",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_047"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_048",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_048"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_049",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_049"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_050",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_050"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_051",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_051"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_052",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_052"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_053",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_053"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_054",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_054"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_055",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_055"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_056",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_056"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_057",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_057"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_058",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_058"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_059",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_059"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Adds_item_number_060",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Adds_item_number_060"
+    }
+  ]
+}

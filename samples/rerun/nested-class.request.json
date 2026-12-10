@@ -1,0 +1,13 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.Outer+Inner.Works",
+      "fullyQualifiedName": "Acme.Shop.Tests.Outer+Inner.Works"
+    }
+  ]
+}
