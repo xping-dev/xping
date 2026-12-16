@@ -29,7 +29,8 @@ public sealed class ProgramLookupTests : IDisposable
     [Fact]
     public void PathExtIsTriedOnWindows()
     {
-        string cmd = Place("bin", "runner.cmd");
+        // Named as PATHEXT spells it: Windows' file system ignores case, Linux's doesn't.
+        string cmd = Place("bin", "runner.CMD");
 
         ProgramLookupResult found = ProgramLookup.Find("runner", Path.Combine(_root, "work"), PathOf("bin"), ".EXE;.CMD", windows: true);
 
@@ -51,8 +52,8 @@ public sealed class ProgramLookupTests : IDisposable
     [Fact]
     public void TheWorkingDirectoryIsSearchedFirstOnWindows()
     {
-        string local = Place("work", "runner.exe");
-        _ = Place("bin", "runner.exe");
+        string local = Place("work", "runner.EXE");
+        _ = Place("bin", "runner.EXE");
 
         Assert.Equal(local, ProgramLookup.Find("runner", Path.Combine(_root, "work"), PathOf("bin"), null, windows: true).Path, ignoreCase: true);
     }

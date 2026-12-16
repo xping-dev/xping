@@ -13,6 +13,9 @@
     <Project Path="src/Xping.Reporters/Xping.Reporters.csproj" />
     <Project Path="src/Xping.Session/Xping.Session.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/capture/fake-runner/FakeRunner.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Xping.Analyzers.CSharp.Tests/Xping.Analyzers.CSharp.Tests.csproj" />
     <Project Path="tests/Xping.Analyzers.TreeSitter.Tests/Xping.Analyzers.TreeSitter.Tests.csproj" />

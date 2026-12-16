@@ -338,7 +338,7 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 
 | Path | Content |
 |---|---|
-| `samples/capture/fake-runner/` | A small console app, `FakeRunner`, built by `Xping.Cli.IntegrationTests` (a project reference that doesn't reference the assembly). Reads a scenario file: tests with an outcome per run number (a counter file next to it, no sleeps), `--only <fqn>` to run one, `--results <dir>`, `--exit <n>`, `--kill-self <signal>` (Unix). Writes JUnit (Spec 020's generic shape) with timestamps. |
+| `samples/capture/fake-runner/` | A small console app, `FakeRunner`, built by `Xping.Cli.IntegrationTests` (a project reference that doesn't reference the assembly) and listed in `Xping.slnx`, so a solution build gives it the tests' configuration. Reads a scenario file: tests with an outcome per run number (a counter file next to it, no sleeps), `--only <fqn>` to run one, `--results <dir>`, `--exit <n>`, `--kill-self <signal>` (Unix). Writes JUnit (Spec 020's generic shape) with timestamps. |
 | `samples/capture/scenarios/*.json` | `fail-first-run-only`, `fail-always`, `exit-5`, `no-results`, `twelve-failures`, `sigterm`. |
 | `samples/capture/groups/` | Hand-built groups for the reader tests: complete, `rerunning`, cancelled (empty), a coverage `Summary.json` (not a group), a newer major, other runs and attempts for §6.2. |
 

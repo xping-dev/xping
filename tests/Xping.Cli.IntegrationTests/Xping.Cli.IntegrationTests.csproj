@@ -2,7 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Xping.Cli\Xping.Cli.csproj" />
-    <!-- Built, not referenced: capture's tests run it as a test command (Spec 080 §11). -->
+    <!-- Built, not referenced: capture's tests run it as a test command (Spec 080 §11). It is in the
+         solution, so a solution build gives it the tests' configuration: they look for it there. -->
     <ProjectReference Include="..\..\samples\capture\fake-runner\FakeRunner.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
