@@ -1,0 +1,46 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "pullRequest",
+  "runId": "48531890509",
+  "runAttempt": 1,
+  "jobAttempt": "1",
+  "commitSha": "b89d81637403980c70713c867dc8bee809bd7347",
+  "branch": "feature/login",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 1,
+    "baseBranch": "main",
+    "headBranch": "feature/login",
+    "headSha": "d71c4a96847327f5880226fd768c59a9fb0d5e05",
+    "isFork": false,
+    "title": "Add the login form",
+    "description": "Adds the login form.\n\nCloses #12.",
+    "author": {
+      "login": "maintainer",
+      "isBot": false
+    }
+  },
+  "diffBase": {
+    "sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000012"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

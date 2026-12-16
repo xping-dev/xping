@@ -1,0 +1,46 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "pullRequest",
+  "runId": "48535919601",
+  "runAttempt": 2,
+  "jobAttempt": "2",
+  "commitSha": "a86bd1c5fff3c90f65ebcf58758c85d76d3f2c58",
+  "branch": "fix-readme",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 3,
+    "baseBranch": "main",
+    "headBranch": "fix-readme",
+    "headSha": "8023cc341e6028518208f6906a42a309bf6d0228",
+    "isFork": true,
+    "title": "Update README.md",
+    "description": "Fixes the readme.",
+    "author": {
+      "login": "contributor",
+      "isBot": false
+    }
+  },
+  "diffBase": {
+    "sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000019"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

@@ -1,0 +1,7 @@
+{
+  "key": "linux-x64/job:ci.yml:container",
+  "keySource": "auto",
+  "runnerClass": { "os": "linux", "arch": "x64" },
+  "job": { "name": "ci.yml:container" },
+  "runner": { "name": "GitHub Actions 1000000003", "type": "hosted", "cpuCount": 4 }
+}

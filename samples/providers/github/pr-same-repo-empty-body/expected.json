@@ -1,0 +1,45 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "pullRequest",
+  "runId": "48531897026",
+  "runAttempt": 1,
+  "jobAttempt": "1",
+  "commitSha": "da7ad8d87ed52c14f33df482d640f5084a2f886f",
+  "branch": "feature/empty-body",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 2,
+    "baseBranch": "main",
+    "headBranch": "feature/empty-body",
+    "headSha": "0d3c048a45fcb17db9c56833fbc9cf3f88455696",
+    "isFork": false,
+    "title": "Add a file",
+    "author": {
+      "login": "maintainer",
+      "isBot": false
+    }
+  },
+  "diffBase": {
+    "sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000014"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

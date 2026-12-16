@@ -25,7 +25,7 @@ public sealed class EnvironmentCaptureTests
         SessionEnvironment captured = Capture(provider, fixture);
 
         JsonNode expected = JsonNode.Parse(File.ReadAllText(
-            RepositoryPaths.Combine("samples", "providers", provider, fixture + ".environment.json")))!;
+            Path.Combine(Folder(provider), FixtureFile(provider, fixture, "environment.json"))))!;
         JsonNode actual = JsonSerializer.SerializeToNode(captured, XpingSerializerOptions.FileOptions)!;
         Assert.True(JsonNode.DeepEquals(expected, actual), $"Expected {expected.ToJsonString()}, got {actual.ToJsonString()}.");
     }
@@ -35,9 +35,10 @@ public sealed class EnvironmentCaptureTests
         Assert.Equal(["azure-devops", "github", "gitlab"], FixtureFiles().Select(f => f.Provider).Distinct().Order(StringComparer.Ordinal));
 
     private static IEnumerable<(string Provider, string Fixture)> FixtureFiles() =>
-        Directory.GetFiles(RepositoryPaths.Combine("samples", "providers"), "*.environment.json", SearchOption.AllDirectories)
+        Directory.GetFiles(RepositoryPaths.Combine("samples", "providers"), "*environment.json", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal)
-            .Select(file => (Path.GetFileName(Path.GetDirectoryName(file)!), Path.GetFileName(file)[..^".environment.json".Length]));
+            .Select(file => Path.GetRelativePath(RepositoryPaths.Combine("samples", "providers"), file).Replace('\\', '/').Split('/'))
+            .Select(path => (path[0], path.Length == 3 ? path[1] : path[1][..^".environment.json".Length]));
 
     [Fact]
     public void HostedVmsOfOneImageShareAKey()
@@ -82,9 +83,9 @@ public sealed class EnvironmentCaptureTests
     [Fact]
     public void ImageVersionNeverEntersTheKey()
     {
-        // push-hosted sets ImageVersion; pr-same-repo doesn't. Same workflow, job and image.
-        Assert.Equal(Capture("github", "pr-same-repo").Key, Capture("github", "push-hosted").Key);
-        Assert.DoesNotContain("20261201", Capture("github", "push-hosted").Key, StringComparison.Ordinal);
+        // Recorded on two versions of one image. Same workflow, job and image.
+        Assert.NotEqual(Fixture("github", "pr-same-repo")("ImageVersion"), Fixture("github", "pr-copilot")("ImageVersion"));
+        Assert.Equal(Capture("github", "pr-same-repo").Key, Capture("github", "pr-copilot").Key);
     }
 
     [Fact]
@@ -175,7 +176,7 @@ public sealed class EnvironmentCaptureTests
 
     [Fact]
     public void APullRequestAndAPushShareTheJobName() =>
-        Assert.Equal(Capture("github", "pr-same-repo").Key, Capture("github", "push-hosted").Key);
+        Assert.Equal(Capture("github", "pr-same-repo").Key, Capture("github", "push-default").Key);
 
     [Theory]
     [InlineData("acme/widgets/.github/workflows/ci.yml@refs/heads/main", "ci.yml")]
@@ -280,11 +281,17 @@ public sealed class EnvironmentCaptureTests
         _ => throw new ArgumentOutOfRangeException(nameof(directory), directory, "No such provider fixture directory."),
     };
 
-    // samples/providers/<provider>/<case>.env: KEY=value lines, blank lines and # comments skipped.
+    private static string Folder(string provider) => RepositoryPaths.Combine("samples", "providers", provider);
+
+    // A recorded fixture is a folder (Spec 047 §3.1), a hand-written one <case>.env and its neighbours.
+    private static string FixtureFile(string provider, string fixture, string file) =>
+        Directory.Exists(Path.Combine(Folder(provider), fixture)) ? Path.Combine(fixture, file) : fixture + "." + file;
+
+    // KEY=value lines, blank lines and # comments skipped.
     private static Func<string, string?> Fixture(string provider, string fixture)
     {
         var variables = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (string line in File.ReadLines(RepositoryPaths.Combine("samples", "providers", provider, fixture + ".env")))
+        foreach (string line in File.ReadLines(Path.Combine(Folder(provider), FixtureFile(provider, fixture, "env"))))
         {
             if (line.Length == 0 || line.StartsWith('#'))
                 continue;
