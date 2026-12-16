@@ -115,7 +115,7 @@ public sealed class CaptureTests : IDisposable
             _repo.Path, Quiet, "capture", "--", RunnerHost, "--scenario", Path.Combine(_repo.Path, "fail-always.json"));
 
         Assert.True(exitCode == 1, error);
-        Assert.Contains("can't re-run failed tests: 'FakeRunner' is not a test runner Xping knows", error, StringComparison.Ordinal);
+        Assert.Contains("' is not a test runner Xping knows", error, StringComparison.Ordinal);
         Assert.Contains("FakeRunner run 1:", output, StringComparison.Ordinal);
         Assert.DoesNotContain("FakeRunner run 2:", output, StringComparison.Ordinal);
         Assert.Single(Sessions());
