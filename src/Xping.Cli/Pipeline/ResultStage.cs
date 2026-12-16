@@ -26,7 +26,7 @@ namespace Xping.Cli.Pipeline;
 /// <param name="git">Lists the test files for the identity scan.</param>
 internal sealed class ResultStage(CliContext cli, GitRunner git)
 {
-    private readonly ResultReader _reader = cli.Results.Reader();
+    private readonly ResultReader _reader = cli.Results.Reader(git);
 
     /// <summary>Reads the results.</summary>
     /// <param name="request">What to read and how to stamp it.</param>
@@ -46,7 +46,7 @@ internal sealed class ResultStage(CliContext cli, GitRunner git)
 
         ResultListing listing = await clock.RunAsync(
                 CheckStages.Import,
-                () => _reader.ListAsync(request.Patterns, request.StartDirectory, request.ExplicitStore, cancellationToken))
+                () => _reader.ListAsync(request.Patterns, request.StartDirectory, request.ExplicitStore, request.Run, cancellationToken))
             .ConfigureAwait(false);
         AddAll(diagnostics, listing.Diagnostics);
 

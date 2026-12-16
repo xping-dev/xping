@@ -256,6 +256,20 @@ public sealed class BackfillTests : IDisposable
     }
 
     [Fact]
+    public async Task ADamagedCaptureGroupSkipsTheWholeRun()
+    {
+        FakeBackfillSource source = new FakeBackfillSource().Add(
+            Run(1),
+            FakeJob.WithJUnit(Job("unit")),
+            new FakeJob(Job("integration"), BackfillFetchState.Fetched, ("summary.json", """{"schemaVersion":"2.0","captureId":"x"}""")));
+
+        BackfillRunResult run = await BackfillAsync(source);
+
+        Assert.Empty(RunFiles());
+        Assert.Contains("(import failed)", run.Single(DiagnosticCodes.RunsNotBackfilled).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AJobWithoutResultsLeavesTheRestOfTheRun()
     {
         FakeBackfillSource source = new FakeBackfillSource().Add(

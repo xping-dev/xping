@@ -183,7 +183,8 @@ public sealed class SessionStoreReader
         return selected;
     }
 
-    private static SessionSkipReason? Mismatch(RunContext own, RunContext run)
+    /// <summary>Why a session's or capture group's run is not the context's (§7.1 rules 2–3); null when it is.</summary>
+    internal static SessionSkipReason? Mismatch(RunContext own, RunContext run)
     {
         if (own.Provider != run.Provider
             || own.RunId is null

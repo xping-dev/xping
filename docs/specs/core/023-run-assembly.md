@@ -72,15 +72,17 @@ public sealed record RunAssembly(TestRun Run, IReadOnlyList<Diagnostic> Diagnost
 public sealed class ResultReader
 {
     // importers: tried in this order by CanRead (§4.3). The CLI passes session, TRX, JUnit.
-    public ResultReader(IReadOnlyList<IEvidenceImporter> importers, SessionStoreReader stores);
+    // git: which capture groups are on HEAD's line of history (Spec 080 §6.2).
+    public ResultReader(IReadOnlyList<IEvidenceImporter> importers, SessionStoreReader stores, GitRunner? git = null);
 
     // Two calls, so the command can build the fingerprint lookup only when a JUnit or TRX file is
     // listed (Spec 012 §9.1, Spec 038 §4.4).
     // patterns: ConfigPrecedence.Results (Spec 005 §9). No patterns: default discovery (§4.1).
     // startDirectory, explicitStore: as SessionStores.Find (Spec 022 §6).
     // §4.1–§4.3: expands patterns, reads each file's head and picks its importer. No import, no context.
+    // run: the context's; null locally. captureGroups: false only in `capture` itself (Spec 080 §4.3).
     public Task<ResultListing> ListAsync(ResultPatterns patterns, string startDirectory, string? explicitStore,
-        CancellationToken ct);
+        RunContext? run, CancellationToken ct, bool captureGroups = true);
 
     // §4.4: imports the listed files and runs store selection with the context. The ResultRead holds the
     // listing's diagnostics first, so HasErrors covers both calls.
@@ -90,8 +92,10 @@ public sealed class ResultReader
 public sealed record ResultListing(
     IReadOnlyList<ListedFile> Files,              // file order (§4.2)
     IReadOnlyList<string> Stores,                 // sessions directories for store selection (§4.1, §4.2)
-    IReadOnlyList<Diagnostic> Diagnostics)        // XPD001, XPD002, XPD009, XPD036, XPD037, XPD041 from listing
+    IReadOnlyList<CaptureSelection> Groups,       // capture groups to read, and how (Spec 080 §6.4)
+    IReadOnlyList<Diagnostic> Diagnostics)        // XPD001, XPD002, XPD009, XPD033, XPD036, XPD037, XPD041, XPD070 from listing
 {
+    public bool NewerOfGroupsAndStore { get; }    // locally: only one of the two is read (Spec 080 §6.3)
     public bool HasJUnitOrTrx { get; }            // any listed file whose importer is JUnit or TRX
 }
 
@@ -125,7 +129,7 @@ public static class ResultPatternSyntax
 
 - **Patterns given** (`--results`, else config `results`; Spec 005 §9): each pattern is expanded (§4.2). The files of all patterns are one set.
 - **No patterns** (no `--results` and config `results: []`): the store `SessionStores.Find(startDirectory, explicitStore)` gives, through `SessionStoreReader.SelectAsync` (Spec 022 §8). No store: no results and no diagnostic; what a command does without results is its own (Specs 038, 039). JUnit and TRX files are never discovered.
-- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other. Not built yet: Spec 080 is on hold, so the reader marks capture groups `TODO(spec 080)` (default discovery, `.xping/capture/` in a walk, a folder with a capture `summary.json`) and `ListAsync` has no `RunContext?` parameter until then.
+- `.xping/capture/` groups (Spec 080 §6.3). With no `--results` in CI, the capture folder's selected groups replace config `results` and the store; locally the chained groups Spec 080 §6.2 selects or the store's latest run, the newer, is read. `ListAsync` takes the context's `RunContext?` for that selection. Their sessions are assembled like any other.
 
 ### 4.2 Patterns
 

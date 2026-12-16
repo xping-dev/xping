@@ -1,0 +1,10 @@
+{
+  "summary": {
+    "generatedon": "2026-12-02T10:20:00Z",
+    "parser": "Cobertura",
+    "linecoverage": 81.2
+  },
+  "coverage": {
+    "assemblies": []
+  }
+}

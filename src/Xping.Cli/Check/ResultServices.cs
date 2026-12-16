@@ -3,6 +3,7 @@
 
 using Xping.Analyzers.CSharp;
 using Xping.Core.Facts;
+using Xping.Core.Git;
 using Xping.Evidence;
 using Xping.Evidence.JUnit;
 using Xping.Evidence.Results;
@@ -28,7 +29,8 @@ internal sealed record ResultServices(IReadOnlyList<IEvidenceImporter> Importers
         [new CSharpIdentityScanner()]);
 
     /// <summary>A reader over <see cref="Importers"/>, with the session store reader.</summary>
+    /// <param name="git">Runs git for the capture groups' commits (Spec 080 §6.2); the default runner without one.</param>
     /// <returns>The reader.</returns>
-    public ResultReader Reader() =>
-        new(Importers, new SessionStoreReader(Importers.OfType<SessionImporter>().FirstOrDefault() ?? Sessions));
+    public ResultReader Reader(GitRunner? git = null) =>
+        new(Importers, new SessionStoreReader(Importers.OfType<SessionImporter>().FirstOrDefault() ?? Sessions), git);
 }
