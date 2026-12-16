@@ -325,6 +325,28 @@ public sealed class RunAssemblerTests
     }
 
     [Fact]
+    public void DemotedCasesOfOneSessionShareTheirKey()
+    {
+        RunAssembly assembly = Assemble(
+            At(Session(1, SessionProducer.SdkDotnet, Execution(TestOutcome.Passed), Execution(TestOutcome.Passed), Execution(TestOutcome.Failed)), 0, 1),
+            At(InRunAttempt(Session(2, SessionProducer.SdkDotnet, Execution(TestOutcome.Passed)), 2), 4, 5));
+
+        Assert.Equal(
+            [(1, false, true), (1, false, true), (1, false, true), (2, false, false)],
+            Single(assembly).Attempts.Select(a => (a.RunAttempt ?? 0, a.Indistinct, a.SharedKey)));
+        Assert.Empty(assembly.Diagnostics);
+    }
+
+    [Fact]
+    public void RetriesInOneSessionDoNotShareTheirKey()
+    {
+        TestExecution retry = Execution(TestOutcome.Passed) with { Attempt = new Attempt { Number = 2, Origin = AttemptOrigin.FrameworkRetry } };
+        RunAssembly assembly = Assemble(At(Session(1, SessionProducer.SdkDotnet, Execution(TestOutcome.Failed), retry), 0, 1));
+
+        Assert.All(Single(assembly).Attempts, a => Assert.False(a.SharedKey));
+    }
+
+    [Fact]
     public void ACollisionInAnEarlierRunAttemptLeavesTheLaterOneClean()
     {
         RunAssembly assembly = Assemble(

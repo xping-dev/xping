@@ -93,7 +93,7 @@ A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.
 
 From R1, per environment, the tests that **fail** by Spec 032 §4.1: the last step attempt failed (`failed` or `timeout`); a test with an `Indistinct` attempt fails when any step attempt failed. A test that passed on a framework retry is not selected: the step saw it pass.
 
-- Each failed test gives a `RerunTest` (Spec 081 §3) from its failure attempt's execution, with `Indistinct` set when the identity says so **or** any of its attempts is `Indistinct` in R1. Spec 081 skips those (XPD049).
+- Each failed test gives a `RerunTest` (Spec 081 §3) from its failure attempt's execution, with `Indistinct` set when the identity says so **or** any of its attempts is `Indistinct` or `SharedKey` in R1 (Spec 023 §5.5). Spec 081 skips those (XPD049).
 - **Cap**, on runnable tests only. `RerunPlanner.Plan` is pure, so `capture` plans once with every failed test, drops the keys the plan skipped (any `RerunSkipReason`, reported once as XPD049), takes the remaining keys in ordinal order up to `--max-tests`, and plans again with those. The rest are not re-run, reason `testCap`. So tests Spec 081 can't re-run never use up the cap.
 - One key in several targets or assemblies is one `RerunTest` (Spec 081 dedupes by key) and several **selected tests** `(key, target, assembly)`: the filter re-runs the method in every target, and §4.6 keeps each target's execution.
 - `--max-tests 0`, `--reruns 0`, or no failed test: no re-runs. The group holds the first run only.
@@ -332,6 +332,7 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 | Command arguments in `summary.json` | Not recorded: they may hold secrets and the artifact leaves the job (§5.2). |
 | Re-run output | Passed through (§7). |
 | Ctrl+C forwarding | Not in a terminal, where the process group already delivers it (§4.2). |
+- **Demoted theory cases share one key** (settled before phase 2). Spec 002 §7 step 3 gives every case of a demoted method the method key without `identity.indistinct`, so §4.4 would re-run it and §4.6 would read its cases' executions as one test's attempts: one case that fails beside two that pass reads as flaky, or the failure is missed. It happened without `capture` too (`check` on a truncated-name theory). Fixed in run assembly: one session with several executions of a test in one slot sets `SharedKey` on its attempts (Spec 023 §5.5); XP005 and §4.4 treat it as `Indistinct`. History still keeps one method-level record (Spec 002 §7). Cost: demoted theories get no re-run evidence. Not `Indistinct` itself: Spec 006's projection drops those.
 
 ## 11. Fixtures
 
@@ -389,7 +390,6 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 - **Two `capture` calls at once in one workspace** may read each other's result files (written during both runs). Rare in CI; locally, run them one after the other.
 - **Containers without CI variables** write groups without `run`; CI selection falls back to the newest such group (XPD035). Passing the variables into the container, or `--env`, fixes the key (Spec 008 §15).
 - **Signal forwarding** (§4.2) is documented behaviour, not yet captured on each provider. Phase 2 checks a cancelled GitHub run.
-- **Demoted theory cases share one key** (open; found reviewing Spec 081, settle before phase 2). Spec 002 §7 step 3 gives every case of a demoted method the method key without marking it `indistinct`, so §4.4 doesn't skip it and §4.6 would keep all its cases' re-run executions as one test's attempts: one case that always fails beside two that pass would read as flaky. Candidate fix: a selected test with several first-run executions in one attempt slot is `Indistinct`.
 
 ## 14. Conflicts found while writing this spec
 

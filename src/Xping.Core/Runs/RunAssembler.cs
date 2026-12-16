@@ -207,6 +207,7 @@ public static class RunAssembler
     private static AssembledTest Test(Item[] executions, List<(Item[] Attempts, SortedSet<string> Files)> collisions)
     {
         var indistinct = new HashSet<int?>();
+        var shared = new HashSet<int?>();
         var collided = new SortedSet<string>(StringComparer.Ordinal);
         bool anyCollision = false;
         foreach (IGrouping<int?, Item> runAttempt in executions.GroupBy(i => i.Source.Session.Run?.RunAttempt))
@@ -219,6 +220,11 @@ public static class RunAssembler
                 {
                     Item x = attempts[a];
                     Item y = attempts[b];
+
+                    // One session, one slot: its producer demoted several cases to one key (Spec 002 §7).
+                    if (x.Source == y.Source && SameSlot(x, y))
+                        shared.Add(runAttempt.Key);
+
                     if (x.Source == y.Source || !SameSlot(x, y) || IsRerun(x, y))
                         continue;
 
@@ -243,7 +249,7 @@ public static class RunAssembler
         {
             int? runAttempt = ordered[i].Source.Session.Run?.RunAttempt;
             number = i > 0 && ordered[i - 1].Source.Session.Run?.RunAttempt == runAttempt ? number + 1 : 1;
-            attemptsOut[i] = new AssembledAttempt(ordered[i].Source.Session, ordered[i].Execution, number, indistinct.Contains(runAttempt));
+            attemptsOut[i] = new AssembledAttempt(ordered[i].Source.Session, ordered[i].Execution, number, indistinct.Contains(runAttempt), shared.Contains(runAttempt));
         }
 
         TestExecution first = ordered[0].Execution;

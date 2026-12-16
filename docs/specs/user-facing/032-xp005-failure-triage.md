@@ -63,7 +63,7 @@ XP005 reads `context.Results.Environments` in order and, in each, the groups in 
 
 ### 4.1 Which groups fail
 
-- A test **fails** when its last step attempt failed. A test with any `Indistinct` attempt in R fails when any of its step attempts in R failed: its outcomes belong to different tests, so "last" means nothing.
+- A test **fails** when its last step attempt failed. Here and below, an attempt with `SharedKey` (demoted cases, Spec 023 §5.5) counts as `Indistinct`. A test with any `Indistinct` attempt in R fails when any of its step attempts in R failed: its outcomes belong to different tests, so "last" means nothing.
 - A group fails when at least one of its tests fails. A test with no step attempt in R doesn't fail.
 
 So a test that a framework retry rescued in R passed, and gets no finding: the step saw it pass. A test that failed and then passed under `capture` still fails: `capture` never changes the step's result (Q30). A test that failed in an earlier CI attempt and passed in R gets no finding.
@@ -245,7 +245,7 @@ One sentence (Spec 004 §4.3), the test not named (as Spec 030 §9.3). `<history
 
 | Reason | Message |
 |---|---|
-| `indistinct` | ``Not enough evidence: this run has results under this name that can't be told apart.`` (two tests, two legs on one key, or a rerun Spec 023 §5.5 couldn't prove) |
+| `indistinct` | ``Not enough evidence: this run has results under this name that can't be told apart.`` (two tests, two legs on one key, demoted cases, or a rerun Spec 023 §5.5 couldn't prove) |
 | `newlyFlaky` | ``Failed, but passed on <retry>; it never failed in <runs> runs on `main`: this change may have made it flaky.`` |
 | `passedOnRerun` | ``Failed, but passed on <retry>: flaky, re-run.`` ("but", not "then": the pass may have come first) |
 | `passedAloneFlakyOnMain` | ``Passed when re-run alone and flaky on `main` (<rate>): re-run.`` |
@@ -331,7 +331,7 @@ Built in code: sessions with every origin, producer, run attempt and outcome; `I
 ## 14. Tests
 
 - Failing: `ALastStepAttemptFailureFails` / `AFrameworkRescueIsNoFinding` / `ACapturePassStillFails` / `AnEarlierCiFailureThatPassedInRIsNoFinding` / `NoneOutcomesAreIgnored` / `TimeoutsFail` / `OneFindingPerEnvironmentAndTarget`
-- Ambiguous: `IndistinctAttemptsGiveIndistinct` / `TwoFailingAssembliesWithOneKeyAreIndistinct` / `OneFailingAssemblyKeepsItsReRunsButNoHistory` / `ARescuedAssemblyBesideAPassingOneIsNoFinding` / `AnIndistinctGroupHasOneTestFailedPerFailingTest` / `AnIndistinctGroupCitesNoHistory`
+- Ambiguous: `IndistinctAttemptsGiveIndistinct` / `DemotedCasesSharingOneKeyAreIndistinct` / `TwoFailingAssembliesWithOneKeyAreIndistinct` / `OneFailingAssemblyKeepsItsReRunsButNoHistory` / `ARescuedAssemblyBesideAPassingOneIsNoFinding` / `AnIndistinctGroupHasOneTestFailedPerFailingTest` / `AnIndistinctGroupCitesNoHistory`
 - Re-runs: `AMixedCaptureResultIsFlaky` / `UnsignedFailuresOfOneOutcomeAreTheSame` / `CapturesFirstRunRetriesAreFrameworkRetries` / `ACollidedEarlierAttemptIsNoReRun` / `ASecondInitialInTheJobIsAJobRerun` / `SourcesFollowOriginRunAttemptAndProducer` / `SourcesAreInStrengthOrder` / `AnEarlierPassInTheJobCounts` / `HistoryMatchingNeedsASignature` / `NotCapturedNeedsCaptureElsewhere`
 - History: `TheOwnEnvironmentWins` / `ALocalRunCitesACiEnvironment` / `AFailingEnvironmentIsNeverHiddenByACleanOne` / `BelowTheFloorFailuresCiteNothing` / `AMissingTargetMatchesAnyTarget` / `FlakyNeedsTheRateAndARecentRecovery` / `TrailingFinalFailuresAreMainBroken` / `OldFinalFailuresAreFailsOnMain` / `SignaturesCompareOnlyWhenComparable`
 - Link: `AChangedTestIsLinked` / `AChangedClassIsLinked` / `AnUnchangedTestInAChangedFileIsLinked` / `ASourceFileInTheDiffIsLinked` / `ATestClassNameMatchesAProductionFile` (`FeeCalculatorTests`, `FeeCalculatorTest`, `FeeCalculatorSpec`, `FeeCalculatorTests+WhenNegative`, `FeeCalculatorTests<System.Int32>`; not `FeeCalculatorTestsHelper`, not `Tests`) / `TheNameMatchNeverOverrulesTheFlag` / `AnUnknownFlagIsNoLink` / `MissingInputsLeaveTheLinkUnknown` / `TheLinkDoesNotDependOnChangeOrder`

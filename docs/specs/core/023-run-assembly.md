@@ -53,10 +53,12 @@ public sealed record AssembledTest(
     string Key, string? Target, string? Assembly, // assembly as the first attempt spells it
     IReadOnlyList<AssembledAttempt> Attempts);    // in order (§5.6), never empty
 
-public sealed record AssembledAttempt(TestSession Session, TestExecution Execution, int Number, bool Indistinct)
+public sealed record AssembledAttempt(TestSession Session, TestExecution Execution, int Number, bool Indistinct,
+    bool SharedKey)
 {
     // Indistinct: §5.5. Set on every attempt of the test in the same run attempt when any of them is
     // in a collision or has identity.indistinct; attempts of other run attempts are not affected.
+    // SharedKey: §5.5, demoted cases. Set the same way; history keeps these attempts.
     public int? RunAttempt => Session.Run?.RunAttempt;
 }
 
@@ -238,6 +240,8 @@ Two same-slot executions from different sessions that are not duplicates are a *
 3. **One after the other, proven.** Both sessions' time ranges (§2) are known and disjoint. One test can't be retried while its first run is still going, and without times the order of the two runs, and so which one was last (Q16), would be a guess.
 
 Otherwise they are a **collision**: every attempt of the test in that run attempt is `Indistinct`. Slots include the run attempt, so a collision never reaches across run attempts. All attempts are kept, so rules and reports still see the outcomes; Spec 006 keeps no history for it, as for Spec 002 §7's indistinct executions. One XPD038 (warning) per environment gives the count and the first five tests with their files.
+
+**Demoted cases.** Two executions of one session in one slot are not a collision: the producer resolved its own session (Spec 002 §7), and a session's executions are never each other's duplicates or reruns. They are the cases of a method Spec 002 §7 step 3 demoted to the method's key. Every attempt of the test in that run attempt gets `SharedKey`. History keeps them, as the method-level history Spec 002 §7 promises; rules and re-runs can't tell which case an attempt ran, so XP005 (Spec 032 §4) and `capture` (Spec 080 §4.4) treat `SharedKey` as `Indistinct`. Without it, one case that fails beside two that pass reads as "failed, passed on re-run" or "passed, then failed", depending on order.
 
 A collision costs a test its history for this run. A false rerun reads two different tests, or two legs, as "failed, then passed": XP005 would say "flaky, re-run" about a real failure. So the default, when nothing proves a rerun, is a collision.
 
