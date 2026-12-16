@@ -9,6 +9,7 @@ Exit codes are listed in [exit-codes.md](exit-codes.md). Text output is for peop
 |---|---|
 | [xping check](#xping-check) | Check a pull/merge request (or the working tree with --local) for weakened tests. |
 | [xping record](#xping-record) | Append this default-branch run to execution history. |
+| [xping capture](#xping-capture) | Run the test command, re-run its failed tests and keep every attempt as evidence. Exits with the test command's code. |
 | [xping compact](#xping-compact) | Verify the history branch, fold settled runs into stats and delete runs past retention, in one commit. Runs once a day in a scheduled default-branch job, with the writer credential. |
 | [xping history](#xping-history) | Check and repair the history branch. |
 | [xping backfill](#xping-backfill) | Import past default-branch test results from the CI provider into history. Runs once, in a manual default-branch job with the writer credential, followed by compact. |
@@ -61,6 +62,27 @@ xping record [options]
 | `--env` | `<value>` | | Matrix leg this job runs, for example "windows-pg16": every matrix value except a shard. Default: the leg the CI provider names, if any. |
 | `--fan-in` | | | Record every job's results found, one run file per environment, not only this job's. For one record job over sessions other jobs uploaded, such as shards. |
 | `--sarif` | `<value>` | | Write an empty SARIF log to this file: the default branch's code-scanning baseline. |
+
+## xping capture
+
+Run the test command, re-run its failed tests and keep every attempt as evidence. Exits with the test command's code.
+
+```text
+xping capture [<command>...] [options]
+```
+
+| Argument | Arity | Description |
+|---|---|---|
+| `<command>` | zero or more | The test command and its arguments, after --. |
+
+| Option | Value | Default | Description |
+|---|---|---|---|
+| `--results` | `<value>` | | Test result files or glob patterns: JUnit XML, TRX or Xping session files. Repeatable. |
+| `--env` | `<value>` | | Matrix leg this job runs, for example "windows-pg16": every matrix value except a shard. Default: the leg the CI provider names, if any. |
+| `--provider` | `auto`, `azure-devops`, `github`, `gitlab`, `none` | `auto` | CI provider: auto (detect), github, gitlab, azure-devops, or none (run as on a laptop). Default: auto. |
+| `--max-tests` | `<value>` | `10` | Most failed tests re-run, 0–1000. 0: no re-runs. Default: 10. |
+| `--reruns` | `<value>` | `2` | Re-run attempts, 0–10. Default: 2. |
+| `--rerun-timeout` | `<value>` | | Seconds for all re-run attempts together, 1–86400. Default: the first run's wall time, at least 60. |
 
 ## xping compact
 

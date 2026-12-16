@@ -1,0 +1,76 @@
+{
+  "tests": [
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails01",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails02",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails03",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails04",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails05",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails06",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails07",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails08",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails09",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails10",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails11",
+      "outcomes": [
+        "failed"
+      ]
+    },
+    {
+      "fqn": "Acme.Tests.ManyTests.Fails12",
+      "outcomes": [
+        "failed"
+      ]
+    }
+  ]
+}

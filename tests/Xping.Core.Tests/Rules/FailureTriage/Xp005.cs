@@ -23,7 +23,7 @@ internal static class Xp005
 {
     public const string Env = "linux-x64/test";
     public const string Fqn = "Shop.Tests.CheckoutTests.Applies_Voucher";
-    public const string Capture = "xping-capture";
+    public const string CaptureProducer = "xping-capture";
     public const string Trx = SessionProducer.ImportTrx;
     public const string Sdk = SessionProducer.SdkDotnet;
 
@@ -110,10 +110,10 @@ internal static class Xp005
     }
 
     /// <summary>One <c>initial</c> session of run attempt 1 at minute 0.</summary>
-    public static TestSession Initial(params TestExecution[] executions) => Job(Capture, 1, 0, executions);
+    public static TestSession Initial(params TestExecution[] executions) => Job(CaptureProducer, 1, 0, executions);
 
     /// <summary>A <c>capture</c> re-run session of run attempt 1.</summary>
-    public static TestSession CaptureRerun(int minute, params TestExecution[] executions) => Job(Capture, 1, minute, executions);
+    public static TestSession CaptureRerun(int minute, params TestExecution[] executions) => Job(CaptureProducer, 1, minute, executions);
 
     public static RuleInputs Inputs(
         IEnumerable<TestSession> sessions,

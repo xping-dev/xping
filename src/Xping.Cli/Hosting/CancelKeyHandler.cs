@@ -18,6 +18,7 @@ namespace Xping.Cli.Hosting;
 internal sealed class CancelKeyHandler(CancellationTokenSource cancellation)
 {
     private int _cooperative;
+    private Action? _held;
 
     /// <summary>
     /// Gets the token cancelled by Ctrl+C while a cooperative command runs.
@@ -35,6 +36,20 @@ internal sealed class CancelKeyHandler(CancellationTokenSource cancellation)
     }
 
     /// <summary>
+    /// Keeps the process alive on every Ctrl+C until the result is disposed, and calls
+    /// <paramref name="onPress"/> instead of cancelling (Spec 080 §4.2: <c>capture</c> outlives its
+    /// child, and always exits with the child's code).
+    /// </summary>
+    /// <param name="onPress">Called on each press.</param>
+    /// <returns>Ends the hold.</returns>
+    public IDisposable Hold(Action onPress)
+    {
+        ArgumentNullException.ThrowIfNull(onPress);
+        Volatile.Write(ref _held, onPress);
+        return new Release(this);
+    }
+
+    /// <summary>
     /// Handles one Ctrl+C.
     /// </summary>
     /// <returns>
@@ -43,11 +58,22 @@ internal sealed class CancelKeyHandler(CancellationTokenSource cancellation)
     /// </returns>
     public bool OnCancelKeyPress()
     {
+        if (Volatile.Read(ref _held) is { } held)
+        {
+            held();
+            return true;
+        }
+
         if (Volatile.Read(ref _cooperative) == 0 || cancellation.IsCancellationRequested)
             return false;
 
         cancellation.Cancel();
         return true;
+    }
+
+    private sealed class Release(CancelKeyHandler owner) : IDisposable
+    {
+        public void Dispose() => Volatile.Write(ref owner._held, null);
     }
 
     private sealed class Exit(CancelKeyHandler owner) : IDisposable

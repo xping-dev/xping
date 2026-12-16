@@ -1,0 +1,4 @@
+{
+  "tests": [ { "fqn": "Acme.Tests.CartTests.Total", "outcomes": ["failed"] } ],
+  "writesResults": false
+}

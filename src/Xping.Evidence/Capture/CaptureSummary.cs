@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Xping.Core.Capture;
 using Xping.Core.Rerun;
 using Xping.Session.Models;
 using Xping.Session.Models.Runs;
@@ -24,7 +25,7 @@ public sealed record CaptureSummary
     public const string CurrentSchemaVersion = "1.0";
 
     /// <summary>The producer name of everything <c>capture</c> writes.</summary>
-    public const string ProducerName = "xping-capture";
+    public const string ProducerName = CaptureAttemptSession.ProducerName;
 
     /// <summary>Gets the schema version. First in the file, so a reader's head read finds it (§6.1).</summary>
     [JsonPropertyOrder(-2)]
@@ -141,68 +142,9 @@ public sealed record CaptureAttempt(
 public sealed record CaptureInvocation(
     RerunScope Scope, int Keys, CaptureInvocationState State, int? ExitCode, long? DurationMs);
 
-/// <summary>What happened to a re-run invocation (§4.5).</summary>
-public enum CaptureInvocationState
-{
-    /// <summary>It exited, whatever the code.</summary>
-    Ran,
-
-    /// <summary>A batch file with an argument <c>cmd.exe</c> would misread. Never started.</summary>
-    NotCmdSafe,
-
-    /// <summary>The program couldn't be started.</summary>
-    NotStarted,
-
-    /// <summary>The time budget ran out while it ran.</summary>
-    TimedOut,
-
-    /// <summary>A signal or Ctrl+C stopped it.</summary>
-    Cancelled,
-}
-
 /// <summary>A failed test without a re-run in some attempt.</summary>
 /// <param name="Key">Its identity key.</param>
 /// <param name="Target">Its target; null when it has none.</param>
 /// <param name="Assembly">Its assembly; null when it has none.</param>
 /// <param name="Reason">The first reason.</param>
 public sealed record CaptureNotReRun(string Key, string? Target, string? Assembly, CaptureNotReRunReason Reason);
-
-/// <summary>Why a failed test was not re-run. The last four are Spec 081's skip reasons.</summary>
-public enum CaptureNotReRunReason
-{
-    /// <summary>Past <c>--max-tests</c>.</summary>
-    TestCap,
-
-    /// <summary>The time budget ran out.</summary>
-    TimeCap,
-
-    /// <summary>The capture was cancelled.</summary>
-    Cancelled,
-
-    /// <summary>Its invocation wasn't safe for a batch file.</summary>
-    NotCmdSafe,
-
-    /// <summary>Its invocation's program couldn't be started.</summary>
-    NotStarted,
-
-    /// <summary>Its invocation ran but reported no result for it.</summary>
-    NoResult,
-
-    /// <summary>Two tests matched it.</summary>
-    Ambiguous,
-
-    /// <summary>Nothing can be re-run.</summary>
-    Unavailable,
-
-    /// <summary>Its key stands for several tests.</summary>
-    Indistinct,
-
-    /// <summary>The result carried a custom display name.</summary>
-    CustomName,
-
-    /// <summary>Its command line would be too long.</summary>
-    TooLong,
-
-    /// <summary>The result has no value for a placeholder of the template.</summary>
-    NoValue,
-}
