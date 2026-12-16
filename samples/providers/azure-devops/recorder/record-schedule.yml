@@ -1,0 +1,19 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixture schedule. Delete the pipeline once it is recorded: it uses up the free minutes.
+trigger: none
+pr: none
+schedules:
+  - cron: "*/15 * * * *"
+    displayName: Every 15 minutes
+    branches:
+      include: [main]
+    always: true
+
+stages:
+  - stage: Test
+    jobs:
+      - job: unit
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml

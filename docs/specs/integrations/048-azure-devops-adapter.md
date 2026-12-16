@@ -31,7 +31,7 @@ Values that enter a URL: project and repository names (set by the organization's
 
 ### 3.1 What is recorded
 
-Recorded on Azure DevOps Services in a throwaway organization (one project with an Azure Repos repo and a fork of it in the same project, plus a second project for `cross-project`; their real names differ from §3.2's placeholders, so `scrub.sh --check` can look for them), with a throwaway "contributor" account. A new organization has no Microsoft-hosted parallel job until its free grant is approved; the maintainer requests it, or buys one parallel job for the recording month. **The organization, and the GitHub repo of `github-repo-pr`, are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
+Recorded on Azure DevOps Services in throwaway projects of the maintainer's test organization (one project with an Azure Repos repo and a fork of it in the same project, plus a second project for `cross-project`; their real names differ from §3.2's placeholders, so `scrub.sh --check` can look for them), with a throwaway "contributor" account. A new organization has one free Microsoft-hosted parallel job right away, within limits (1 800 minutes a month); no grant request is needed. **The two projects, the agent pool, and the GitHub repo and service connection of `github-repo-pr` are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. The organization itself stays, since it holds other work: its name is scrubbed like the others. So kept ids and SHAs point nowhere once anything is public (§3.2).
 
 | Fixture | Trigger | Checks |
 |---|---|---|
@@ -50,29 +50,29 @@ Recorded on Azure DevOps Services in a throwaway organization (one project with 
 | `parallel` | a job with `strategy: parallel: 2` | `SYSTEM_JOBPOSITIONINPHASE`, `SYSTEM_TOTALJOBSINPHASE` (undocumented) and the slice's `SYSTEM_JOBNAME`; the slice is dropped from the key |
 | `retry` | `ci-default` with its job retried after a forced failure | `SYSTEM_JOBATTEMPT=2`; whether `SYSTEM_JOBID` changes from attempt 1 (§10, item 3) |
 | `windows`, `macos-arm64` | `ci-default` on `windows-latest` and `macOS-15` | `AGENT_OS`, `AGENT_OSARCHITECTURE` (the docs list `X86`, `X64`, `ARM`; what an Arm64 Mac reports), `ImageOS` |
-| `self-hosted` | `ci-default` on a self-hosted agent in pool `fixture-pool` (a container agent on the maintainer's machine, removed with the organization) | candidates for `Runner.Pool` and `Runner.Type` (§3.3) |
+| `self-hosted` | `ci-default` on a self-hosted agent in pool `fixture-pool` (a container agent on the maintainer's machine, removed once this is recorded) | candidates for `Runner.Pool` and `Runner.Type` (§3.3) |
 | `github-repo-pr` | a pipeline in the organization building a throwaway GitHub repo through a GitHub service connection, PR trigger | `BUILD_REPOSITORY_PROVIDER=GitHub` (the same rule covers `GitHubEnterprise`, hand-written) → `RepositoryOnProvider: false`; PR number from `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (§9) |
 
 Each fixture is two files in `samples/providers/azure-devops/<fixture>/`: `env` (`KEY=value` lines, Spec 008 §12.2's format) and `expected.json`, the `ProviderContext` the reader must produce, written as Spec 047 §3.1 says (camelCase, absent for `null`, `Tokens` as presence only, no `Capabilities`). Matrix and parallel fixtures hold one folder per leg (`matrix-leg1`, …). These replace Spec 008's hand-written Azure DevOps fixtures. Hand-written ones stay only for what a real run can't produce: the visualstudio.com and Server collection URIs (Spec 008 §13's `TheOrgComesFromEveryCollectionUriShape`), a malformed SHA, PR id or job id.
 
 ### 3.2 The recorder and the scrubber
 
-`samples/providers/azure-devops/recorder/record-context.yml`, a pipeline added to the test project for each trigger in §3.1 (Azure DevOps creates no pipeline from a file; the `README` lists them). One step per job:
+`samples/providers/azure-devops/recorder/record-*.yml`, copied to `/recorder` in the test repo, with one pipeline created for each file (Azure DevOps creates none from a file). A comment in each says which fixtures it records: `record-context` (branches, tags, pull requests, by hand), `record-schedule`, `record-jobs` (matrix, parallel, retry, Windows, macOS), `record-batched`, `record-no-stages`, `record-resource`, `record-self-hosted`. Each job runs the steps of `record-steps.yml`:
 
 ```sh
 env | grep -E '^(SYSTEM_|BUILD_|AGENT_|PIPELINE_|RESOURCES_|TF_BUILD=|ImageOS=|ImageVersion=)' | grep -vE '^SYSTEM_ACCESSTOKEN=' | sort > env
 ```
 
-The step is a `bash:` task (Git Bash on Windows agents), so one script runs on every image. Then `PublishPipelineArtifact` named `<fixture>-$(System.JobName)-$(System.JobAttempt)`: a retried job publishes under a new name, which Azure Pipelines requires (an artifact name can't be reused in one run). `record-api.yml` names its artifacts the same way. `System.AccessToken` is mapped into no step of that pipeline, so it can't be in `env`; the `grep -v` is a second guard. Secret pipeline variables never reach env unless mapped.
+The step is a `bash:` task (Git Bash on Windows agents), so one script runs on every image. Then `PublishPipelineArtifact` named `context-$(Build.Reason)-$(System.JobName)-$(System.JobAttempt)`: a retried job publishes under a new name, which Azure Pipelines requires (an artifact name can't be reused in one run). `record-api.yml` names its artifacts the same way. `System.AccessToken` is mapped into no step of that pipeline, so it can't be in `env`; the `grep -v` is a second guard. Secret pipeline variables never reach env unless mapped.
 
-A maintainer downloads the artifacts and runs `samples/providers/azure-devops/recorder/scrub.sh <dir>` (`jq` and `sed` only), shared in shape with Spec 047's:
+A maintainer downloads the artifacts and runs `samples/providers/azure-devops/recorder/scrub.sh <dir> <names-file>` (`jq` only), shared in shape with Spec 047's:
 
 - names, each to its own placeholder: organization → `xping-fixtures`, project → `ContextFixtures`, second project → `OpsFixtures`, repository → `context-fixtures`, fork → `context-fixtures-fork`, the GitHub owner and repo of `github-repo-pr` → `fixtures-owner` and `context-fixtures-gh`, maintainer → `maintainer`, contributor → `contributor` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
 - every email → `<login>@example.com` (`BUILD_REQUESTEDFOREMAIL`, `uniqueName` in responses); display names (every variable whose name contains `REQUESTEDFOR`, `QUEUEDBY` or `AUTHOR`, `RESOURCES_PIPELINE_*` included, and `displayName` in responses) → the login; `imageUrl` and avatar links → empty strings;
-- **every GUID** → `00000000-0000-0000-0000-<n, 12 digits>` in order of first appearance, keyed on the lowercased GUID (Azure DevOps writes some upper case), **with one map across all env and response files of a run of the scrubber**, so `SYSTEM_JOBID` still equals its timeline record's `id` (§8). Identity ids may outlive the organization; one rule for all GUIDs is simpler than sorting them. Identity descriptors (`aad.…`, `msa.…`, `vssgp.…`) → `D_<n>` likewise;
+- **every GUID** → `00000000-0000-0000-0000-<n, 12 digits>` in order of first appearance, keyed on the lowercased GUID (Azure DevOps writes some upper case), **with one map across all env and response files of a run of the scrubber**, so `SYSTEM_JOBID` still equals its timeline record's `id` (§8). Identity ids outlive the projects; one rule for all GUIDs is simpler than sorting them. Identity descriptors (`aad.…`, `msa.…`, `vssgp.…`, `svc.…`) → `D_<n>` likewise. Placeholders already there are kept and the count goes on after them; the empty GUID stays;
 - the self-hosted agent: `AGENT_MACHINENAME`, `AGENT_NAME` → `agent-1`, its home directory and paths under it → `/agent`. Microsoft-hosted agent names (`Azure Pipelines 3`) and paths are kept.
 
-Build ids, PR ids and SHAs are kept: they belong to the deleted organization and the deleted GitHub repo (GitHub commit search no longer finds them). `scrub.sh --check <dir> <names-file>` is Spec 047 §3.2's check against names the maintainer keeps outside the repo.
+Build ids, PR ids and SHAs are kept: they belong to the deleted projects and the deleted GitHub repo (GitHub commit search no longer finds them). `scrub.sh --check <dir> <names-file>` is Spec 047 §3.2's check against names the maintainer keeps outside the repo.
 
 ### 3.3 Pool and runner type
 
@@ -270,7 +270,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers this client (whichever 
 - **Repository protection settings.** "Protect access to repositories in YAML pipelines" limits the token to repos the job checks out. Spec 043's `check` and `record` check out `self`; a team that adds `checkout: none` loses the lookups (XPD021, 401/403). Check 8.
 - **Fork builds.** If Azure Repos withholds the token from fork PR builds, those PRs get no PR text: XP003's PR-description claims (Q28) see only commit messages. The finding's level doesn't depend on a claim, so nothing is blocked wrongly.
 - **Recorded env goes stale.** A renamed variable reads as `null` with XPD020, the safe failure; re-recording is a few pipeline runs.
-- **Fixtures in a public repo.** Names, emails, GUIDs and descriptors are scrubbed, `x-vss-userdata` dropped, `scrub.sh --check` and `TheFixturesAreScrubbed` guard it, and the organization is deleted.
+- **Fixtures in a public repo.** Names, emails, GUIDs and descriptors are scrubbed, `x-vss-userdata` dropped, `scrub.sh --check` and `TheFixturesAreScrubbed` guard it, and the projects are deleted.
 
 ## 16. Results
 

@@ -1,0 +1,53 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixtures matrix, parallel, retry, windows and macos-arm64: runs on a push that changes jobs/.
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [jobs]
+pr: none
+
+stages:
+  - stage: Test
+    jobs:
+      - job: matrix
+        strategy:
+          matrix:
+            leg1:
+              leg: 1
+            leg2:
+              leg: 2
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml
+      - job: shards
+        strategy:
+          parallel: 2
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml
+      - job: windows
+        pool:
+          vmImage: windows-latest
+        steps:
+          - template: record-steps.yml
+      - job: macos
+        pool:
+          vmImage: macOS-15
+        steps:
+          - template: record-steps.yml
+
+  # Fails on its first attempt, so that "Rerun failed jobs" runs it again.
+  - stage: Retry
+    dependsOn: []
+    jobs:
+      - job: unit
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml
+          - bash: exit 1
+            displayName: Fail the first attempt
+            condition: and(succeeded(), eq(variables['System.JobAttempt'], '1'))

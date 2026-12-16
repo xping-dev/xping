@@ -157,6 +157,37 @@ public sealed class AzureDevOpsContextReaderTests
             Assert.Empty(read.Diagnostics);
     }
 
+    [Theory]
+    [InlineData("https://dev.azure.com/acme/", "https://acme@dev.azure.com/acme/_git/Shop")]
+    [InlineData("https://acme.visualstudio.com/", "https://acme.visualstudio.com/_git/Shop")]
+    [InlineData("https://tfs.example.com/tfs/acme/", "https://tfs.example.com/tfs/acme/_git/Shop")]
+    public void ARepoNamedLikeItsProjectHasAShortUri(string collection, string repository)
+    {
+        ProviderContextRead read = _adapter.ReadContext(Fixture("pr").With(
+            ("SYSTEM_COLLECTIONURI", collection),
+            ("SYSTEM_TEAMPROJECT", "Pipelines"),
+            ("BUILD_REPOSITORY_NAME", "Shop"),
+            ("BUILD_REPOSITORY_URI", repository)));
+
+        Assert.Equal("acme/Shop/Shop", read.Context.Repository);
+        Assert.Equal("Pipelines", read.Context.RunProject);
+        Assert.Empty(read.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData("https://dev.azure.com/acme/Online%20Shop/_git/web", "Online Shop")]
+    [InlineData("https://elsewhere.example.com/acme/Other/_git/web", "Shop")]
+    [InlineData("http://dev.azure.com/acme/Other/_git/web", "Shop")]
+    [InlineData("https://dev.azure.com/contoso/Other/_git/web", "Shop")]
+    [InlineData("https://dev.azure.com/acme/Other/more/_git/web", "Shop")]
+    [InlineData("https://dev.azure.com/acme/Other/_git/web/more", "Shop")]
+    [InlineData("not a url", "Shop")]
+    [InlineData(null, "Shop")]
+    public void OnlyARepoUriInTheCollectionNamesItsProject(string? repository, string project) =>
+        Assert.Equal(
+            "acme/" + project + "/web",
+            _adapter.ReadContext(Fixture("pr").With(("BUILD_REPOSITORY_URI", repository))).Context.Repository);
+
     [Fact]
     public void AMalformedCollectionUriIsXPD020()
     {

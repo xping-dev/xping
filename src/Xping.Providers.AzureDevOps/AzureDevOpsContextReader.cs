@@ -117,22 +117,26 @@ internal static class AzureDevOpsContextReader
         return project is null || name is null ? null : organization + "/" + project + "/" + name;
     }
 
-    // https://dev.azure.com/org/project/_git/repo → project. The short form <collection>/_git/<repo>
-    // means the project has the repo's name (Spec 048 §9).
+    // <collection>/<project>/_git/<repo> → project. In the short form <collection>/_git/<repo> the
+    // project has the repo's name. Any other shape or another host says nothing about it (Spec 048 §9).
     private static string? ProjectOfRepository(string? repositoryUri, Uri collection)
     {
-        if (ProviderEnvironment.HttpUrl(repositoryUri) is not { } uri)
+        if (ProviderEnvironment.HttpUrl(repositoryUri) is not { } uri
+            || uri.Scheme != collection.Scheme
+            || !string.Equals(uri.Host, collection.Host, StringComparison.OrdinalIgnoreCase))
             return null;
 
         string[] segments = Segments(uri.AbsolutePath);
-        int git = Array.IndexOf(segments, "_git");
-        if (git < 0 || git == segments.Length - 1)
+        string[] collectionPath = Segments(collection.AbsolutePath);
+        if (!segments.Take(collectionPath.Length).SequenceEqual(collectionPath, StringComparer.OrdinalIgnoreCase))
             return null;
 
-        string[] before = segments[..git];
-        string[] collectionPath = Segments(collection.AbsolutePath);
-        bool shortForm = before.SequenceEqual(collectionPath, StringComparer.OrdinalIgnoreCase);
-        return shortForm ? segments[git + 1] : before.Length == 0 ? null : before[^1];
+        return segments[collectionPath.Length..] switch
+        {
+            ["_git", var repository] => repository,
+            [var project, "_git", _] => project,
+            _ => null,
+        };
     }
 
     private static ProviderContext WithPullRequest(ProviderContext context, ProviderEnvironment env, string? repositoryProvider)
