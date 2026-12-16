@@ -63,7 +63,7 @@ Each fixture is two files in `samples/providers/azure-devops/<fixture>/`: `env` 
 env | grep -E '^(SYSTEM_|BUILD_|AGENT_|PIPELINE_|RESOURCES_|TF_BUILD=|ImageOS=|ImageVersion=)' | grep -vE '^SYSTEM_ACCESSTOKEN=' | sort > env
 ```
 
-The step is a `bash:` task (Git Bash on Windows agents), so one script runs on every image. Then `PublishPipelineArtifact` named `context-$(Build.Reason)-$(System.JobName)-$(System.JobAttempt)`: a retried job publishes under a new name, which Azure Pipelines requires (an artifact name can't be reused in one run). `record-api.yml` names its artifacts the same way. `System.AccessToken` is mapped into no step of that pipeline, so it can't be in `env`; the `grep -v` is a second guard. Secret pipeline variables never reach env unless mapped.
+The step is a `bash:` task (Git Bash on Windows agents), so one script runs on every image. Then `PublishPipelineArtifact` named `context-$(Build.Reason)-$(System.StageName)-$(System.PhaseName)-$(System.JobName)-$(System.JobAttempt)`: every job and attempt publishes under its own name, which Azure Pipelines requires (a plain job's `System.JobName` is `__default`, and an artifact name can't be reused in one run). `record-api.yml` names its artifacts the same way. `System.AccessToken` is mapped into no step of that pipeline, so it can't be in `env`; the `grep -v` is a second guard. Secret pipeline variables never reach env unless mapped.
 
 A maintainer downloads the artifacts and runs `samples/providers/azure-devops/recorder/scrub.sh <dir> <names-file>` (`jq` only), shared in shape with Spec 047's:
 

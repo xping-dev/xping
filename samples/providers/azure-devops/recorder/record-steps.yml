@@ -13,4 +13,4 @@ steps:
     displayName: Publish
     inputs:
       targetPath: recorded
-      artifact: context-$(Build.Reason)-$(System.JobName)-$(System.JobAttempt)
+      artifact: context-$(Build.Reason)-$(System.StageName)-$(System.PhaseName)-$(System.JobName)-$(System.JobAttempt)
