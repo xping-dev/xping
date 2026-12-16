@@ -41,7 +41,7 @@ One fixture per row, recorded on github.com hosted runners in a dedicated throwa
 | `push-default` | `push` to `main` | default-branch run, `DefaultBranch` from `repository.default_branch` |
 | `push-branch` | `push` to another branch | `IsDefaultBranchRun: false` |
 | `push-tag` | `push` of a tag | `Other`, `Branch: null` |
-| `schedule` | `schedule` | the payload has no `repository`: `DefaultBranch` from `Branch` |
+| `schedule` | `schedule` | `Scheduled`, a default-branch run. The payload has `repository` after all (2026-12-16), so `DefaultBranch` comes from it; the reader's fallback to `Branch` stays for a payload without it |
 | `dispatch` | `workflow_dispatch` | `Manual` |
 | `merge-group` | `merge_group` (merge queue on `main`) | `MergeQueue`, `DiffBase` from `merge_group.base_sha`, no PR |
 | `workflow-run-pr` | `workflow_run` after `pr-same-repo` | PR from `workflow_run.pull_requests[0]` |
@@ -307,7 +307,7 @@ Run on 2026-12-10 on GitHub-hosted `ubuntu-latest` runners, with an `xping` buil
 | 2 | Pass. Posted in Xping's own escaping, no mention, issue reference, URL, `www.` name, email or emoji shortcode linked or notified; the same text without it did. The backslash is needed too: `www.` with the joiner alone still links. | PR comment |
 | 3 | Pass. `GET /user` gives 403 to `GITHUB_TOKEN`, and the comment's author is `github-actions[bot]`, `type: "Bot"`. | 48575747285 |
 | 4 | Pass. The recorded `startedAt` is each job's own `started_at` for all 4 legs, and for the failed leg's re-run, whose attempt lists the other 3 legs as completed. | 48575720505, attempts 1 and 2 |
-| 5 | Pass: `check` on a same-repo PR makes 0 lookups, `record` on a default-branch push makes 2 (both `actions: read`). Every recorded event has `repository.default_branch`; `schedule` didn't fire, and needs no lookup (§5.1). | 48575747285, 48575720505 |
+| 5 | Pass: `check` on a same-repo PR makes 0 lookups, `record` on a default-branch push makes 2 (both `actions: read`). Every recorded event has `repository.default_branch`, `schedule` included. | 48575747285, 48575720505, 49800992397 |
 | 6 | Call 1 never finds a fork PR: `[]` for the test repo's, and for 19 open fork PRs in four public repos. Dropped (§6.1). | `record-api` |
 | 7 | `reusable`: both callers see the inner job ID and the caller's workflow file, so they share a key; `--env` separates them. `container`: no `ImageOS` or `ImageVersion`, so the key has no image. | the §3 recordings |
 | 8 | Pass. With `permissions` as Spec 043 §7.2's `check`, Dependabot's token has `pull-requests: write`, and the comment is posted. Its secrets are Dependabot's own, so `XPING_HISTORY_TOKEN` would be absent; `check` doesn't use it. | 48579882993 |

@@ -193,6 +193,15 @@ public sealed class GitHubContextReaderTests : IDisposable
         ProviderContext context = Read("schedule").Context;
 
         Assert.Equal(RunEvent.Scheduled, context.Event);
+        Assert.Equal("main", context.DefaultBranch);
+        Assert.True(context.IsDefaultBranchRun);
+    }
+
+    [Fact]
+    public void AScheduleWithoutRepositoryTakesItsBranch()
+    {
+        ProviderContext context = Read("schedule-no-repository").Context;
+
         Assert.Equal("trunk", context.DefaultBranch);
         Assert.True(context.IsDefaultBranchRun);
     }
