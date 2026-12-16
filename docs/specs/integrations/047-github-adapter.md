@@ -303,7 +303,7 @@ Run on 2026-12-10 on GitHub-hosted `ubuntu-latest` runners, with an `xping` buil
 
 | # | Result | Run |
 |---|---|---|
-| 1 | Open. | 48575747285 |
+| 1 | Pass. The report starts as its own heading after a summary written with and without a final newline, `<details>` folds the info findings, and no `<sub>` or other tag shows as text. | 48575747285 |
 | 2 | Pass. Posted in Xping's own escaping, no mention, issue reference, URL, `www.` name, email or emoji shortcode linked or notified; the same text without it did. The backslash is needed too: `www.` with the joiner alone still links. | PR comment |
 | 3 | Pass. `GET /user` gives 403 to `GITHUB_TOKEN`, and the comment's author is `github-actions[bot]`, `type: "Bot"`. | 48575747285 |
 | 4 | Pass. The recorded `startedAt` is each job's own `started_at` for all 4 legs, and for the failed leg's re-run, whose attempt lists the other 3 legs as completed. | 48575720505, attempts 1 and 2 |
