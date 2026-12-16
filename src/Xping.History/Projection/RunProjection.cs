@@ -100,7 +100,9 @@ public static class RunProjection
             if (counted.Length == 0 || !written.Add((test.Key, test.Target)))
                 continue;
 
-            tests.Add(Test(test.Key, test.Target, counted, options.FailureMessages));
+            tests.Add(counted.Any(a => a.SharedKey)
+                ? SharedTest(test.Key, test.Target, counted, options.FailureMessages)
+                : Test(test.Key, test.Target, counted, options.FailureMessages));
             foreach (AssembledAttempt attempt in counted)
             {
                 if (IdentityAliases.Of(attempt.Execution.Identity) is ({ } from, { } to)
@@ -145,6 +147,20 @@ public static class RunProjection
             DurationMs = outcome == RunOutcome.Fail ? null : last.DurationMs,
             TimeoutBudget = counted[^1].Execution.TimeoutBudget,
             Attempts = once ? [] : attempts,
+        };
+    }
+
+    // Step 2: demoted cases (Spec 023 §5.5) are one method-level run, not one test's retries: it
+    // failed when any case did, never flaky. No duration: each case took its own time.
+    private static RunTest SharedTest(string key, string? target, AssembledAttempt[] counted, FailureMessages failureMessages)
+    {
+        AssembledAttempt? failed = counted.FirstOrDefault(a => AttemptOutcomeOf(a.Execution.Outcome) != AttemptOutcome.Pass);
+        return new RunTest
+        {
+            Key = key,
+            Target = target,
+            Outcome = failed is null ? RunOutcome.Pass : RunOutcome.Fail,
+            Attempts = failed is null ? [] : [Attempt(failed, failureMessages) with { Number = 1, Origin = AttemptOrigin.Initial, DurationMs = null }],
         };
     }
 

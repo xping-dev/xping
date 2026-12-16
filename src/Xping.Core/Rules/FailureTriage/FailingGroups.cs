@@ -115,7 +115,7 @@ internal static class FailingGroups
             AssembledAttempt attempt = test.Attempts[i];
             if (attempt.RunAttempt != r)
                 continue;
-            indistinct |= attempt.Indistinct;
+            indistinct |= attempt.Indistinct || attempt.SharedKey;
 
             OutcomeClass outcome = Class(attempt.Execution.Outcome);
             if (!IsStepOrigin(attempt) || outcome == OutcomeClass.None)
