@@ -1,0 +1,14 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.SqlCartTests.Saves",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTestsBase.Saves",
+      "concreteClass": "Acme.Shop.Tests.SqlCartTests"
+    }
+  ]
+}

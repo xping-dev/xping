@@ -1,0 +1,12 @@
+{
+  "command": [
+    "./scripts/test.sh"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "command": [
+    "dotnet",
+    "test",
+    "--project",
+    "tests/Acme.Shop.Tests",
+    "--filter",
+    "Category!=Slow",
+    "--filter-class",
+    "Acme.A",
+    "Acme.B",
+    "--treenode-filter=/*/*/*",
+    "--results-directory",
+    "/out",
+    "--report-trx",
+    "--report-trx-filename",
+    "r.trx",
+    "--report-xunit-junit",
+    "--minimum-expected-tests",
+    "1",
+    "--",
+    "--parallel",
+    "none"
+  ],
+  "dotnetMode": "mtp",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    },
+    {
+      "key": "fqn:Acme.Shop.Tests.Outer+Inner.Works",
+      "fullyQualifiedName": "Acme.Shop.Tests.Outer+Inner.Works"
+    }
+  ]
+}

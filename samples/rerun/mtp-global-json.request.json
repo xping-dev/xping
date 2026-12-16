@@ -1,0 +1,14 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "globalJson": "{\n  // Pinned.\n  \"sdk\": { \"version\": \"10.0.404\" },\n  /* MTP */ \"test\": { \"runner\": \"Microsoft.Testing.Platform\", },\n}\n",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

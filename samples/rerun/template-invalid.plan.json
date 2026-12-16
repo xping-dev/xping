@@ -1,0 +1,13 @@
+{
+  "runner": "template",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "invalidTemplate",
+    "templateErrors": [
+      "unknown placeholder '{nme}'; use name, fqn, class, method, file or results",
+      "shell syntax '&&' does nothing: there is no shell; quote it to pass it on",
+      "'$' is not expanded: there is no shell; write a literal $ inside '…'"
+    ]
+  }
+}

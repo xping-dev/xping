@@ -1,0 +1,10 @@
+{
+  "runner": "maven",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "notBuilt",
+    "program": "mvnw.cmd",
+    "templateErrors": []
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "run",
+        "Acme.Shop.Tests.CartTests.AddsItem"
+      ],
+      "scope": "test",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

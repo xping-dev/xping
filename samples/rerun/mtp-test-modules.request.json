@@ -1,0 +1,16 @@
+{
+  "command": [
+    "dotnet",
+    "test",
+    "--test-modules",
+    "**/bin/**/*Tests.dll"
+  ],
+  "dotnetMode": "mtp",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

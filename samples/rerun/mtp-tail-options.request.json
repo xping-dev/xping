@@ -1,0 +1,28 @@
+{
+  "command": [
+    "dotnet",
+    "test",
+    "--results-directory",
+    "/out",
+    "tests/Acme.Shop.Tests",
+    "--coverage",
+    "--coverage-output",
+    "/out/c.xml",
+    "--",
+    "--results-directory",
+    "/out",
+    "--filter-class",
+    "Acme.A",
+    "Acme.B",
+    "--parallel",
+    "none"
+  ],
+  "dotnetMode": "mtp",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

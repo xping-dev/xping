@@ -1,0 +1,13 @@
+{
+  "command": [
+    "dotnet",
+    "test"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Loads appsettings.json",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Loads appsettings.json"
+    }
+  ]
+}
