@@ -130,22 +130,11 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
                 return Failed<PullRequestRef>([field], "the triggering run's head is unknown");
             }
 
-            (List<PullRequestRef>? found, Failure? failure) = await GetAsync(
-                $"commits/{headSha}/pulls?per_page={PageSize}",
-                json => Pulls(json, pull => Match(pull, headSha, headRepository, run))?.Matches,
-                ct).ConfigureAwait(false);
-
-            // 404 and 422: GitHub doesn't index the fork's commit in the base repository (§6.1).
-            if (failure is not null && failure.Status is not (404 or 422))
-                return new ApiLookup<PullRequestRef>(null, ApiLookupStatus.Failed, [Gap(field, failure, PullRequestsRead + " and contents: read")]);
-
-            bool complete = true;
-            if (found is not { Count: > 0 })
-            {
-                (found, complete, failure) = await OpenPullsAsync(pull => Match(pull, headSha, headRepository, run), ct).ConfigureAwait(false);
-                if (failure is not null)
-                    return new ApiLookup<PullRequestRef>(null, ApiLookupStatus.Failed, [Gap(field, failure, PullRequestsRead)]);
-            }
+            // Not GET commits/{sha}/pulls: GitHub lists no fork's pull request there (§6.1).
+            (List<PullRequestRef>? found, bool complete, Failure? failure) =
+                await OpenPullsAsync(pull => Match(pull, headSha, headRepository, run), ct).ConfigureAwait(false);
+            if (failure is not null)
+                return new ApiLookup<PullRequestRef>(null, ApiLookupStatus.Failed, [Gap(field, failure, PullRequestsRead)]);
 
             // One match in a cut-off list is taken (§6.2): a second one is only another pull request from
             // the same commit. The list is sorted by update time, so a pull request can move between two pages and be read twice.

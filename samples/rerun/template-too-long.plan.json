@@ -1,0 +1,10 @@
+{
+  "runner": "template",
+  "invocations": [],
+  "skipped": [
+    {
+      "key": "fqn:a.b",
+      "reason": "tooLong"
+    }
+  ]
+}

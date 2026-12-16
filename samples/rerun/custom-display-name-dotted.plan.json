@@ -1,0 +1,10 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [],
+  "skipped": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.Loads appsettings.json",
+      "reason": "customName"
+    }
+  ]
+}

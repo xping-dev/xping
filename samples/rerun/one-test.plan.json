@@ -1,0 +1,26 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "Acme.sln",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem",
+        "--logger",
+        "trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

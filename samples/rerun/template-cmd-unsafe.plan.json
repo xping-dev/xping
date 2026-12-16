@@ -1,0 +1,51 @@
+{
+  "runner": "template",
+  "invocations": [
+    {
+      "argv": [
+        "npx",
+        "jest",
+        "-t",
+        "x & calc",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "test",
+      "keys": [
+        "fqn:cart x & calc"
+      ],
+      "cmdSafe": false
+    },
+    {
+      "argv": [
+        "npx",
+        "jest",
+        "-t",
+        "line\nbreak",
+        "/r/2"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "test",
+      "keys": [
+        "fqn:cart y"
+      ],
+      "cmdSafe": false
+    },
+    {
+      "argv": [
+        "npx",
+        "jest",
+        "-t",
+        "plain name",
+        "/r/3"
+      ],
+      "resultsDirectory": "/r/3",
+      "scope": "test",
+      "keys": [
+        "fqn:cart z"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

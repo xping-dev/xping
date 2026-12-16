@@ -25,7 +25,6 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     private const string Run = "GET " + Attempt;
     private const string Jobs = "GET " + Attempt + "/jobs?per_page=100&page=";
     private const string ForkSha = "8023cc341e6028518208f6906a42a309bf6d0228";
-    private const string CommitPulls = "GET " + Repo + "/commits/" + ForkSha + "/pulls?per_page=100";
     private const string OpenPulls = "GET " + Repo + "/pulls?state=open&sort=updated&direction=desc&per_page=100&page=";
     private const string Runner = "GitHub Actions 1000000024";
 
@@ -283,7 +282,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task APullRequestFoundByTheLookupCanHaveItsTextRead()
     {
-        _api.Serve("commit-pulls-fork").Serve("pulls-open").Serve("pull", "GET " + Repo + "/pulls/3");
+        _api.Serve("pulls-open").Serve("pull", "GET " + Repo + "/pulls/3");
 
         (ProviderContext completed, IReadOnlyList<Diagnostic> diagnostics) = await ProviderContextLookups.CompleteAsync(
             ForkRelay, ContextNeeds.PullRequestOfRun | ContextNeeds.PullRequestText, Api(ForkRelay), Ct);
@@ -297,7 +296,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task AForkWorkflowRunFindsItsPullRequest()
     {
-        _api.Serve("pulls-open", CommitPulls);
+        _api.Serve("pulls-open");
 
         ApiLookup<PullRequestRef> lookup = await Api(ForkRelay).GetPullRequestOfRunAsync(Ct);
 
@@ -309,34 +308,14 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     }
 
     [Fact]
-    public async Task TheOpenListIsTriedWhenTheCommitEndpointFindsNothing()
+    public async Task AForbiddenPullListNamesPullRequestsRead()
     {
-        // As GitHub answers: the commit endpoint lists nothing for a fork's commit.
-        _api.Serve("commit-pulls-fork").Serve("pulls-open");
-
-        Assert.Equal(3, (await Api(ForkRelay).GetPullRequestOfRunAsync(Ct)).Value!.Number);
-    }
-
-    [Theory]
-    [InlineData(404)]
-    [InlineData(422)]
-    public async Task TheOpenListIsTriedWhenTheCommitIsUnknown(int status)
-    {
-        _api.On(CommitPulls, status).Serve("pulls-open");
-
-        Assert.Equal(3, (await Api(ForkRelay).GetPullRequestOfRunAsync(Ct)).Value!.Number);
-    }
-
-    [Fact]
-    public async Task AForbiddenCommitCallFailsTheLookup()
-    {
-        _api.On(CommitPulls, 403);
+        _api.On(OpenPulls + "1", 403);
 
         ApiLookup<PullRequestRef> lookup = await Api(ForkRelay).GetPullRequestOfRunAsync(Ct);
 
         Assert.Equal(ApiLookupStatus.Failed, lookup.Status);
-        Assert.Equal(
-            new LookupGap("PullRequest", 403, "forbidden", "pull-requests: read and contents: read"), Assert.Single(lookup.Gaps));
+        Assert.Equal(new LookupGap("PullRequest", 403, "forbidden", "pull-requests: read"), Assert.Single(lookup.Gaps));
         Assert.Single(_api.Requests);
     }
 
@@ -362,7 +341,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task RepositoryNamesMatchInAnyCase()
     {
-        _api.On(CommitPulls, 200, OpenList(pull => pull["head"]!["repo"]!["full_name"] = "Contributor/Context-Fixtures"));
+        _api.On(OpenPulls + "1", 200, OpenList(pull => pull["head"]!["repo"]!["full_name"] = "Contributor/Context-Fixtures"));
 
         Assert.Equal(3, (await Api(ForkRelay).GetPullRequestOfRunAsync(Ct)).Value!.Number);
     }
@@ -374,7 +353,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
         JsonNode second = ForkPull(pulls).DeepClone();
         second["number"] = 9;
         pulls.Add(second);
-        _api.Serve("commit-pulls-fork").On(OpenPulls + "1", 200, pulls.ToJsonString());
+        _api.On(OpenPulls + "1", 200, pulls.ToJsonString());
 
         ApiLookup<PullRequestRef> lookup = await Api(ForkRelay).GetPullRequestOfRunAsync(Ct);
 
@@ -387,7 +366,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     {
         JsonNode fork = ForkPull(RecordedApi.Body("pulls-open").AsArray());
         JsonArray full = [.. Enumerable.Range(0, 100).Select(_ => fork.DeepClone())];
-        _api.Serve("commit-pulls-fork").On(OpenPulls + "1", 200, full.ToJsonString()).Serve("pulls-open", OpenPulls + "2");
+        _api.On(OpenPulls + "1", 200, full.ToJsonString()).Serve("pulls-open", OpenPulls + "2");
 
         Assert.Equal(3, (await Api(ForkRelay).GetPullRequestOfRunAsync(Ct)).Value!.Number);
     }
@@ -396,14 +375,14 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     public async Task TheOpenListStopsAtThreePages()
     {
         string full = "[" + string.Join(',', Enumerable.Repeat("{}", 100)) + "]";
-        _api.Serve("commit-pulls-fork").On(OpenPulls + "1", 200, full).On(OpenPulls + "2", 200, full).On(OpenPulls + "3", 200, full);
+        _api.On(OpenPulls + "1", 200, full).On(OpenPulls + "2", 200, full).On(OpenPulls + "3", 200, full);
 
         ApiLookup<PullRequestRef> lookup = await Api(ForkRelay).GetPullRequestOfRunAsync(Ct);
 
         Assert.Equal(ApiLookupStatus.NotFound, lookup.Status);
         Assert.Equal(
             "no pull request with this head in the 300 most recently updated open ones", Assert.Single(lookup.Gaps).Reason);
-        Assert.Equal(4, _api.Requests.Count);
+        Assert.Equal(3, _api.Requests.Count);
     }
 
     [Fact]
@@ -411,7 +390,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     {
         JsonArray pulls = [ForkPull(RecordedApi.Body("pulls-open").AsArray()).DeepClone(), .. Enumerable.Range(0, 99).Select(_ => new JsonObject())];
         string full = "[" + string.Join(',', Enumerable.Repeat("{}", 100)) + "]";
-        _api.Serve("commit-pulls-fork").On(OpenPulls + "1", 200, full).On(OpenPulls + "2", 200, pulls.ToJsonString()).On(OpenPulls + "3", 200, full);
+        _api.On(OpenPulls + "1", 200, full).On(OpenPulls + "2", 200, pulls.ToJsonString()).On(OpenPulls + "3", 200, full);
 
         Assert.Equal(3, (await Api(ForkRelay).GetPullRequestOfRunAsync(Ct)).Value!.Number);
     }
@@ -420,7 +399,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     public async Task HeadShaAndForkComeFromThePayload()
     {
         ProviderContext relay = ForkRelay with { TriggeringRun = ForkRelay.TriggeringRun! with { IsFork = false } };
-        _api.Serve("pulls-open", CommitPulls);
+        _api.Serve("pulls-open");
 
         PullRequestRef pull = (await Api(relay).GetPullRequestOfRunAsync(Ct)).Value!;
 
@@ -436,7 +415,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
             Branch = hostile,
             TriggeringRun = ForkRelay.TriggeringRun! with { HeadRepository = hostile },
         };
-        _api.Serve("commit-pulls-fork").On(OpenPulls + "1", 200, OpenList(pull =>
+        _api.On(OpenPulls + "1", 200, OpenList(pull =>
         {
             pull["head"]!["repo"]!["full_name"] = hostile;
             pull["head"]!["ref"] = hostile;
@@ -651,7 +630,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     {
         string echo = JsonSerializer.Serialize(new { message = "bad token " + Token });
         ProviderContext context = ForkRelay with { RunId = "48536118121", DefaultBranch = null };
-        _api.On(Run, 401, echo).On(Jobs + "1", 401, echo).On("GET " + Repo, 403, echo).On(CommitPulls, 403, echo);
+        _api.On(Run, 401, echo).On(Jobs + "1", 401, echo).On("GET " + Repo, 403, echo).On(OpenPulls + "1", 403, echo);
 
         (_, IReadOnlyList<Diagnostic> diagnostics) = await ProviderContextLookups.CompleteAsync(
             context, ContextNeeds.JobTimes | ContextNeeds.DefaultBranch | ContextNeeds.PullRequestOfRun, Api(context), Ct);
@@ -672,7 +651,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     private async Task FindsNoneAsync(Action<JsonNode> change)
     {
         string pulls = OpenList(change);
-        _api.On(CommitPulls, 200, pulls).On(OpenPulls + "1", 200, pulls);
+        _api.On(OpenPulls + "1", 200, pulls);
 
         ApiLookup<PullRequestRef> lookup = await Api(ForkRelay).GetPullRequestOfRunAsync(Ct);
 
@@ -708,6 +687,6 @@ public sealed partial class GitHubProviderApiTests : IDisposable
         throw new InvalidOperationException("Unreachable.");
     }
 
-    [GeneratedRegex(@"^GET https://api\.github\.com/repos/xping-fixtures/context-fixtures/(?:commits/[0-9a-f]{40}/pulls\?per_page=100|pulls\?state=open&sort=updated&direction=desc&per_page=100&page=[1-3])$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^GET https://api\.github\.com/repos/xping-fixtures/context-fixtures/pulls\?state=open&sort=updated&direction=desc&per_page=100&page=[1-3]$", RegexOptions.CultureInvariant)]
     private static partial Regex AllowedRequest();
 }

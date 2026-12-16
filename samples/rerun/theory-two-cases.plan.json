@@ -1,0 +1,26 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.PriceTests.Rounds",
+        "--logger",
+        "trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.PriceTests.Rounds#1",
+        "fqn:Acme.Shop.Tests.PriceTests.Rounds#2"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}

@@ -1,0 +1,10 @@
+{
+  "runner": "template",
+  "invocations": [],
+  "skipped": [
+    {
+      "key": "fqn:cart adds one item",
+      "reason": "indistinct"
+    }
+  ]
+}

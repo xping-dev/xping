@@ -1,0 +1,10 @@
+{
+  "runner": "unknown",
+  "invocations": [],
+  "skipped": [],
+  "unavailable": {
+    "reason": "unknownRunner",
+    "program": "dotnet",
+    "templateErrors": []
+  }
+}

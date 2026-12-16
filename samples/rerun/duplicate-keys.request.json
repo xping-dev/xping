@@ -1,0 +1,33 @@
+{
+  "command": [
+    "npm",
+    "test"
+  ],
+  "template": "run {name} {results}",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fp:cart-adds",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem",
+      "displayName": "net9",
+      "sourceFile": "tests/Cart.cs"
+    },
+    {
+      "key": "fp:cart-adds",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem",
+      "displayName": "net8",
+      "sourceFile": "tests/Cart.cs"
+    },
+    {
+      "key": "fp:cart-copies",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Copies",
+      "displayName": "a"
+    },
+    {
+      "key": "fp:cart-copies",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.Copies",
+      "displayName": "b",
+      "indistinct": true
+    }
+  ]
+}

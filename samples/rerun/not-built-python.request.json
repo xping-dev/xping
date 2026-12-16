@@ -1,0 +1,14 @@
+{
+  "command": [
+    "/usr/bin/python3.12",
+    "-m",
+    "pytest"
+  ],
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+      "fullyQualifiedName": "Acme.Shop.Tests.CartTests.AddsItem"
+    }
+  ]
+}

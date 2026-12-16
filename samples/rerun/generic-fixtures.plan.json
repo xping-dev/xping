@@ -1,0 +1,26 @@
+{
+  "runner": "dotnetTestVSTest",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32%2CString>.Works|FullyQualifiedName=Acme.Shop.Tests.GenericFixture<Int32>.Works",
+        "--logger",
+        "trx",
+        "--results-directory",
+        "/r/1"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.GenericFixture<Int32,String>.Works",
+        "fqn:Acme.Shop.Tests.GenericFixture<Int32>.Works"
+      ],
+      "cmdSafe": false
+    }
+  ],
+  "skipped": []
+}

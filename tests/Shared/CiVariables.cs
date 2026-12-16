@@ -15,7 +15,7 @@ internal static class CiVariables
         ["GITHUB_", "RUNNER_", "GITLAB_", "CI_", "TF_BUILD", "SYSTEM_", "BUILD_", "AGENT_", "XPING_"];
 
     /// <summary>Whole names outside the prefixes.</summary>
-    public static IReadOnlyList<string> Names { get; } = ["ImageOS"];
+    public static IReadOnlyList<string> Names { get; } = ["CI", "ImageOS"];
 
     /// <summary>Whether <paramref name="name"/> is a CI or Xping variable.</summary>
     /// <param name="name">A variable name.</param>

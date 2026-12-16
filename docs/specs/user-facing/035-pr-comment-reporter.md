@@ -277,7 +277,7 @@ A comment counts as Xping's only when **its body starts with the marker** and **
 
 | Provider | Own identity | Matched on |
 |---|---|---|
-| GitHub | `GET /user` → `login`. An installation token (`GITHUB_TOKEN`, an app token) gets 403 there: then any author with `type: "Bot"`. A person can't be a bot account. | `user.login`, or `user.type` |
+| GitHub | `GET /user` → `login`. An installation token (`GITHUB_TOKEN`, an app token) gets 403 there (confirmed, Spec 047 §15): then any author with `type: "Bot"`. A person can't be a bot account. | `user.login`, or `user.type` |
 | GitLab | `GET /user` → `id` (project access tokens and personal tokens both answer) | `author.id`; system notes skipped (as today) |
 | Azure DevOps | `GET _apis/connectionData` → `authenticatedUser.id` | the thread's first comment's `author.id`; deleted threads skipped (as today) |
 
@@ -446,7 +446,7 @@ Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verif
 
 ## 17. Risks
 
-- **The word joiner is not a documented escape.** It relies on mentions, references and autolinks needing the next character to be a name or path character, which holds on all three providers today. A provider that strips U+2060 before linking would bring mentions back outside code spans. Plain text outside code spans is only the rules' own wording (Spec 004 §2), so the exposure is a forged result in Spec 051. Spec 047–049 recorded fixtures check it once per provider.
+- **The word joiner is not a documented escape.** It relies on mentions, references and autolinks needing the next character to be a name or path character, which holds on all three providers today. A provider that strips U+2060 before linking would bring mentions back outside code spans. Plain text outside code spans is only the rules' own wording (Spec 004 §2), so the exposure is a forged result in Spec 051. Spec 047–049 check it once per provider. GitHub: nothing links or notifies (Spec 047 §15, 2026-12-10), given the backslash before it.
 - **A stale run can overwrite a newer report.** A slow or re-run job for an older push updates the comment after the newer push's run did. The header names the head SHA, so a reviewer can tell; the workflow templates (`init`, Spec 043 §7.2) set a concurrency group that cancels older runs of the same PR. Comparing with the PR's current head would need one more API call per run; added if users hit it.
 - **Bare commit SHAs** in plain text (7–40 hex digits) still autolink on GitHub and GitLab. They link to a commit of the same repository, so nothing leaves it; not neutralized.
 - **Two `check` jobs on one PR** (two workflows in a monorepo) share one marker and overwrite each other's comment. Spec 038 §8 supports one `check` per PR, which may read the results of several jobs (a fan-in job); a per-job marker key is added if users run separate checks.

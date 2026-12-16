@@ -1,0 +1,15 @@
+<Project>
+  <!-- Found before the repository's, so that one is not imported: its targets would add xunit.v3 twice,
+       coverage and tests/Shared, and a sample that fails on purpose doesn't meet its analyzers
+       (Spec 081 §12). Central package versions still apply. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The integration tests restore this project offline; an audit would call nuget.org. -->
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>

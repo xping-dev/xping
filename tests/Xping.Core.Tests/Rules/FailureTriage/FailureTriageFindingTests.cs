@@ -112,10 +112,10 @@ public sealed class FailureTriageFindingTests
     {
         Assert.Equal(
             "Failed all 3 runs on this commit, the same way: investigate.",
-            One(Initial(Fail()), Rerun(5, Fail(AttemptOrigin.XpingRerun, 2)), Rerun(6, Fail(AttemptOrigin.XpingRerun, 3))).Message);
+            One(Initial(Fail()), CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2)), CaptureRerun(6, Fail(AttemptOrigin.XpingRerun, 3))).Message);
         Assert.Equal(
             "Passed when re-run alone: flaky, or depends on test order or shared state.",
-            One(Initial(Fail()), Rerun(5, Pass(AttemptOrigin.XpingRerun, 2))).Message);
+            One(Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2))).Message);
 
         RuleInputs nothing = Inputs([Initial(Fail())]) with { Baselines = new NoBaselines("main") };
         Assert.Equal(
@@ -131,7 +131,7 @@ public sealed class FailureTriageFindingTests
 
         IReadOnlyList<Finding> findings = Run(
             Initial(Exec(TestOutcome.Failed, failure: failure), Exec(TestOutcome.Failed, AttemptOrigin.FrameworkRetry, 2, failure: failure)),
-            Rerun(5, Exec(TestOutcome.Failed, AttemptOrigin.XpingRerun, 3, failure: failure)));
+            CaptureRerun(5, Exec(TestOutcome.Failed, AttemptOrigin.XpingRerun, 3, failure: failure)));
 
         Finding finding = Assert.Single(findings);
         Assert.DoesNotContain(Token, finding.Message, StringComparison.Ordinal);

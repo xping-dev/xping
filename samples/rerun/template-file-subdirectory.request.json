@@ -1,0 +1,22 @@
+{
+  "command": [
+    "pytest"
+  ],
+  "workingDirectory": "services/api",
+  "template": "pytest {file}::{name} --junitxml={results}/r.xml",
+  "resultsDirectory": "/r",
+  "tests": [
+    {
+      "key": "fqn:tests.test_cart.TestCart.test_total",
+      "fullyQualifiedName": "tests.test_cart.TestCart.test_total",
+      "displayName": "test_total[2-3]",
+      "sourceFile": "services/api/tests/test_cart.py"
+    },
+    {
+      "key": "fqn:lib.test_x.test_y",
+      "fullyQualifiedName": "lib.test_x.test_y",
+      "displayName": "test_y",
+      "sourceFile": "lib/test_x.py"
+    }
+  ]
+}

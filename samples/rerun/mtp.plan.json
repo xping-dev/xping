@@ -1,0 +1,59 @@
+{
+  "runner": "dotnetTestMtp",
+  "invocations": [
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--project",
+        "tests/Acme.Shop.Tests",
+        "--minimum-expected-tests",
+        "1",
+        "--no-build",
+        "--filter",
+        "FullyQualifiedName=Acme.Shop.Tests.CartTests.AddsItem|FullyQualifiedName=Acme.Shop.Tests.Outer+Inner.Works",
+        "--report-trx",
+        "--results-directory",
+        "/r/1",
+        "--",
+        "--parallel",
+        "none"
+      ],
+      "resultsDirectory": "/r/1",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+        "fqn:Acme.Shop.Tests.Outer+Inner.Works"
+      ],
+      "cmdSafe": false
+    },
+    {
+      "argv": [
+        "dotnet",
+        "test",
+        "--project",
+        "tests/Acme.Shop.Tests",
+        "--minimum-expected-tests",
+        "1",
+        "--no-build",
+        "--filter-method",
+        "Acme.Shop.Tests.CartTests.AddsItem",
+        "Acme.Shop.Tests.Outer+Inner.Works",
+        "--report-xunit-junit",
+        "--results-directory",
+        "/r/2",
+        "--",
+        "--parallel",
+        "none"
+      ],
+      "resultsDirectory": "/r/2",
+      "scope": "method",
+      "keys": [
+        "fqn:Acme.Shop.Tests.CartTests.AddsItem",
+        "fqn:Acme.Shop.Tests.Outer+Inner.Works"
+      ],
+      "cmdSafe": true
+    }
+  ],
+  "skipped": []
+}
