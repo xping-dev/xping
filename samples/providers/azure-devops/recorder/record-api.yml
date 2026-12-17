@@ -18,6 +18,10 @@ parameters:
   - name: prNoDescription
     displayName: An open pull request without one
     type: number
+  - name: deniedBuild
+    displayName: A build of another pipeline, on which View builds is denied
+    type: number
+    default: 0
 
 stages:
   - stage: Record
@@ -55,7 +59,8 @@ stages:
                   rec timeline-retry GET "$build/timeline?$v"
                   printf 'SYSTEM_JOBID=%s\nSYSTEM_JOBATTEMPT=%s\n' "$SYSTEM_JOBID" "$SYSTEM_JOBATTEMPT" > api/timeline-retry.job.env
                   ;;
-                view-builds-denied-*) rec timeline-forbidden GET "$build/timeline?$v" ;;
+                # Not this build: without View builds a job can't publish its own artifact.
+                view-builds-denied-*) rec timeline-forbidden GET "$SYSTEM_TEAMPROJECT/_apis/build/builds/$DENIED_BUILD/timeline?$v" ;;
                 contribute-denied-*) rec threads-forbidden POST "$threads?$v" '{"comments":[{"parentCommentId":0,"content":"refused","commentType":"text"}],"status":"closed"}' ;;
               esac
             displayName: Record
@@ -64,6 +69,7 @@ stages:
               RECORD: ${{ parameters.record }}
               PR: ${{ parameters.pr }}
               PR_NO_DESCRIPTION: ${{ parameters.prNoDescription }}
+              DENIED_BUILD: ${{ parameters.deniedBuild }}
           - task: PublishPipelineArtifact@1
             displayName: Publish
             inputs:

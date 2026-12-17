@@ -103,7 +103,7 @@ The job is the record with `type: "Job"` and `id` equal to `ProviderContext.JobI
 | Case | `RunStartedAt` | `JobStartedAt` | XPD021 |
 |---|---|---|---|
 | Both found (or the run start from env) | set | set | — |
-| Call 1 fails | `null` | (call 2 still runs) | the status, "View builds" for 401/403 |
+| Call 1 fails | `null` | (call 2 still runs) | the status, "View builds" for 401/403/404: without that permission Azure DevOps answers `404`, "The requested build … could not be found" (recorded) |
 | Call 2 fails | (env or call 1) | `null` | as above |
 | `JobId` unknown | (env or call 1) | `null`, no call 2 | "job id unknown" |
 | No record with this id and `type: "Job"` | as found | `null` | "job not found in the timeline" |
@@ -144,7 +144,7 @@ A fork PR build in Azure Repos runs in the base project. Its `System.AccessToken
 Spec 047 §7 holds, with these differences:
 
 - Every request goes through `AzureDevOpsApi.Request`, shared with Spec 035's thread client: `Accept: application/json`, `User-Agent: xping/<informational version>` (not required by Azure DevOps; the same value as GitHub's, so an admin can tell Xping's calls apart in the audit log), and the credential in the form Spec 026 §4.2 picks: **`Bearer`** when the value has JWT form (`System.AccessToken`, an Entra token), else `Basic` with an empty user (a PAT a team mapped instead). Today's helper always sends `Basic`; the build token works that way too, but `Bearer` is the form Microsoft documents for it and the form git gets (Spec 026), so one rule covers both.
-- **The sign-in page.** Azure DevOps answers a missing, expired or wrong token with `203` and its HTML sign-in page, or with a `302` to it. Both are failures: a `203` or a `text/html` body is "the token was refused", a `3xx` is "unexpected redirect" (redirects aren't followed, Spec 047 §7). Both name the permission as 401/403 do. Spec 035's client already reads `203` this way.
+- **The sign-in page.** Azure DevOps answers a missing or wrong token with a `302` to its sign-in page (recorded), or with `203` and that page's HTML. Both are failures: a `203` or a `text/html` body is "the token was refused", a `3xx` is "unexpected redirect" (redirects aren't followed, Spec 047 §7). Both name the permission as 401/403 do. Spec 035's client already reads `203` this way.
 - **Retries**: one on 429 or 5xx, after `Retry-After`, else 1 s; over 10 s is not waited ("rate limited"). Azure DevOps has no rate-limit 403. Its `X-RateLimit-Remaining: 0` on a successful call is ignored here: the call went through.
 - **30 s for all lookups of one `AzureDevOpsProviderApi`**, as Spec 047 §7: at most four calls (eight requests with retries), each request with the 10 s timeout; whatever the deadline cuts off is a "lookup time limit" gap. The same limit as GitHub keeps one rule for both.
 - A response over 8 MiB is not parsed (XPD021 "response too large"). A timeline of a large pipeline (hundreds of jobs and tasks) is well under it.
@@ -158,7 +158,7 @@ Spec 047 §7 holds, with these differences:
 | Name | Used by |
 |---|---|
 | `build`, `timeline` (recorded while its job runs), `timeline-retry` (attempt 2 of a retried job) | §4 |
-| `timeline-forbidden` (the build service denied "View builds" on the pipeline by the maintainer) | §4, §7 |
+| `timeline-forbidden` (a `404`: the build service denied "View builds" by the maintainer on another pipeline, whose build is read, because a job without it can't publish its own artifact) | §4, §7 |
 | `repository`, `repository-empty` (a repository with no commits; its response has no `defaultBranch`. Recorded with the maintainer's token: Azure Pipelines refuses a pipeline that declares such a repository, and a job's token reads no undeclared one) | §5.1 |
 | `pull-request`, `pull-request-no-description` | §5.2 |
 | `sign-in-redirect` (`curl` with no token: `302` to the sign-in page; a wrong token gets the same), `unauthenticated` (the `203` sign-in page; hand-written and marked so, because `curl` never got one) | §7 |
