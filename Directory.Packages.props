@@ -22,7 +22,7 @@
 
   <ItemGroup Label="C# analysis">
     <!-- Chosen by Spec 009's spike; Spec 012 inherits it. Syntax trees only, in Xping.Analyzers.CSharp. -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
   </ItemGroup>
 
   <ItemGroup Label="Session (netstandard2.0)">
