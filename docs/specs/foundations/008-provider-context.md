@@ -115,7 +115,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `JobAttempt` | `GITHUB_RUN_ATTEMPT` | `CI_JOB_ID` | `SYSTEM_JOBATTEMPT` |
 | `JobId` | — | — | `SYSTEM_JOBID` (GUID) |
 | `RunProject` | — | — | `SYSTEM_TEAMPROJECT`: the pipeline's project, for build lookups (Spec 048 §4) |
-| `RunStartedAt` | API | `CI_PIPELINE_CREATED_AT` | `SYSTEM_PIPELINESTARTTIME` † (undocumented), else API (Spec 048 §4) |
+| `RunStartedAt` | API | `CI_PIPELINE_CREATED_AT` | `SYSTEM_PIPELINESTARTTIME` (undocumented; each job's own, seconds before the job starts), else API (Spec 048 §4) |
 | `JobStartedAt` | API | `CI_JOB_STARTED_AT` | API |
 | `CommitSha` | `GITHUB_SHA` (`null` on `pull_request_target`, `workflow_run`) | `CI_COMMIT_SHA` | `BUILD_SOURCEVERSION` |
 | `Branch` | `GITHUB_HEAD_REF` on PRs, else `GITHUB_REF_NAME` when `GITHUB_REF_TYPE=branch` | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME` on MRs, else `CI_COMMIT_BRANCH` | `SYSTEM_PULLREQUEST_SOURCEBRANCH` on PRs, else `BUILD_SOURCEBRANCH` (stripped; a `refs/tags/` value gives `null`) |

@@ -1,5 +1,5 @@
 # Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
-# Fixtures matrix, parallel, retry, windows and macos-arm64: runs on a push that changes jobs/.
+# Fixtures matrix, parallel, retry, windows and macos: runs on a push that changes jobs/.
 trigger:
   branches:
     include: [main]

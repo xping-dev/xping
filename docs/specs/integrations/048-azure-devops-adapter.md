@@ -49,7 +49,7 @@ Recorded on Azure DevOps Services in throwaway projects of the maintainer's test
 | `matrix` | a job with `strategy: matrix` of two legs | `SYSTEM_JOBNAME` is the leg; `SYSTEM_PHASENAME` the job (Spec 024 §5.3) |
 | `parallel` | a job with `strategy: parallel: 2` | `SYSTEM_JOBPOSITIONINPHASE`, `SYSTEM_TOTALJOBSINPHASE` (undocumented) and the slice's `SYSTEM_JOBNAME`; the slice is dropped from the key |
 | `retry` | `ci-default` with its job retried after a forced failure | `SYSTEM_JOBATTEMPT=2`; whether `SYSTEM_JOBID` changes from attempt 1 (§10, item 3) |
-| `windows`, `macos-arm64` | `ci-default` on `windows-latest` and `macOS-15` | `AGENT_OS`, `AGENT_OSARCHITECTURE` (the docs list `X86`, `X64`, `ARM`; what an Arm64 Mac reports), `ImageOS` |
+| `windows`, `macos` | `ci-default` on `windows-latest` and `macOS-15` | `AGENT_OS`, `AGENT_OSARCHITECTURE` (the docs list `X86`, `X64`, `ARM`), `ImageOS`. `macOS-15` is an `X64` agent. What an Arm64 Mac reports is not recorded: Azure Pipelines offers those agents only in a pool billed by the minute |
 | `self-hosted` | `ci-default` on a self-hosted agent in pool `fixture-pool` (a container agent on the maintainer's machine, removed once this is recorded) | candidates for `Runner.Pool` and `Runner.Type` (§3.3) |
 | `github-repo-pr` | a pipeline in the organization building a throwaway GitHub repo through a GitHub service connection, PR trigger | `BUILD_REPOSITORY_PROVIDER=GitHub` (the same rule covers `GitHubEnterprise`, hand-written) → `RepositoryOnProvider: false`; PR number from `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (§9) |
 
@@ -87,13 +87,13 @@ Spec 008 §13's Azure DevOps reader tests stay; those whose case is now recorded
 
 ## 4. Run and job start times (`GetRunTimesAsync`)
 
-Spec 008 §4 reads `RunStartedAt` from `SYSTEM_PIPELINESTARTTIME` †, a variable the agent sets but Microsoft doesn't document. The job start is in no variable. Needs `RunId` (else XPD021 "run id unknown", no call). Permission: "View builds" on the pipeline, which the build service has by default.
+Spec 008 §4 reads `RunStartedAt` from `SYSTEM_PIPELINESTARTTIME` †, a variable the agent sets but Microsoft doesn't document. **Despite its name it is not the run's start:** recorded, each job of a run has its own value, 2 to 15 seconds before that job's `startTime` in the timeline. It is kept as `RunStartedAt` all the same: history sorts by the job start and uses the run start only when that is unknown (Spec 006 §5.1), and there a value close to the job's start sorts a retry after the attempt it repeats. The exact job start is in no variable. Needs `RunId` (else XPD021 "run id unknown", no call). Permission: "View builds" on the pipeline, which the build service has by default.
 
 ### 4.1 Calls
 
 Builds belong to the pipeline's project, which may not be the repo's (§9), so these two calls use `{runProject}` (`ProviderContext.RunProject`, escaped), not `{project}`; without it, XPD021 "pipeline project unknown" and no call.
 
-1. Only when `context.RunStartedAt` is `null`: `GET {runProject}/_apis/build/builds/{runId}` → `startTime` = `RunStartedAt`. On a retried job, the build's own start: Azure DevOps has no run attempt (Spec 008 §3.1).
+1. Only when `context.RunStartedAt` is `null`: `GET {runProject}/_apis/build/builds/{runId}` → `startTime` = `RunStartedAt`. A retry resets the build's `startTime` to the retry's (recorded; `queueTime` stays). Azure DevOps has no run attempt (Spec 008 §3.1).
 2. Always: `GET {runProject}/_apis/build/builds/{runId}/timeline` → `records[]`.
 
 The job is the record with `type: "Job"` and `id` equal to `ProviderContext.JobId` (`SYSTEM_JOBID`, "a unique identifier for a single attempt of a single job", §9), compared ignoring case. It is taken only when its `attempt` (a JSON integer) equals `JobAttempt` parsed as a positive integer (invariant culture; a `JobAttempt` that doesn't parse leaves `JobStartedAt` `null` with "job attempt unknown"); another attempt's record would give a retried job the first attempt's start. Its `startTime` is `JobStartedAt`. No runner-name match is needed: unlike GitHub, the job id identifies the record, so a matrix or a reused agent name can't confuse it.
@@ -250,7 +250,7 @@ No CLI change: Spec 047 §7's no-redirect handler covers this client (whichever 
 |---|---|
 | How to verify Spec 008's Azure DevOps reader | Recorded env per build reason and job shape, scrubbed, with an expected context each (§3). Hand-written only for what a real run can't produce. |
 | Which job is this job | The timeline record whose `id` is `SYSTEM_JOBID` and whose `attempt` is `JobAttempt` (§4.1). Needs `ProviderContext.JobId` (§9). |
-| Run start | `SYSTEM_PIPELINESTARTTIME` from env; the build's `startTime` only when the variable is missing (§4.1). |
+| Run start | `SYSTEM_PIPELINESTARTTIME` from env, although it is close to the job's start, not the run's (§4); the build's `startTime` only when the variable is missing (§4.1). |
 | PR text and default branch | One call each, every run that asks (§5); no event file exists to save them. |
 | Builds of repos outside Azure Repos | `RepositoryOnProvider: false`; `NoProviderApi`, `UnsupportedRepository` (§7, §9). The repo's own host is not this provider's API. |
 | PR number of a GitHub repo built on Azure DevOps | `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (§9). |

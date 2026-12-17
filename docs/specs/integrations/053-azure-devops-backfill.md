@@ -78,7 +78,7 @@ Each build is checked again on the client, since a filter the server ignores mus
 | `Run.CommitSha` | `sourceVersion`, as given (Spec 008 §4: `BUILD_SOURCEVERSION`); Spec 052 §5.1 checks its shape |
 | `Run.Branch` | `query.DefaultBranch`; `Run.PullRequest` `null` |
 | `Event` | from `reason`, above |
-| `RunStartedAt` | `startTime`; absent → `null`. Live, `record` reads `SYSTEM_PIPELINESTARTTIME` first and this field only without it (Spec 048 §4.1); check 8 (§10) compares the two |
+| `RunStartedAt` | `startTime`; absent → `null`. Live, `record` reads `SYSTEM_PIPELINESTARTTIME` first and this field only without it (Spec 048 §4.1). The two differ: the variable is close to each job's start, and a retry resets this field; check 8 (§10) records by how much |
 | `SourceId` | `id` |
 
 The source keeps `definition.name` per build id from the listing (§5.4 needs it); core reads the listing whole before asking for jobs (Spec 052 §4.7).
@@ -234,7 +234,7 @@ Done once while recording (phase 1). Each result is written into this spec (§16
 | 5 | The default build service token, with "Limit job authorization scope to current project" on, can make every call | The permission text (§7) and the docs name what to grant |
 | 6 | `minTime` and `maxTime` filter by start with `startTimeDescending`; the continuation header pages | Filter on the client only, which §4.2 already does, and page until a build starts before `since` |
 | 7 | Default retention of builds and of automated test results on a new project | §15's numbers |
-| 8 | `SYSTEM_PIPELINESTARTTIME` equals the build's `startTime` (same instant, after parsing) | Backfilled and recorded files of one build carry different run starts; recorded here, and Spec 048 §4.1's fallback gets the same note |
+| 8 | How far `SYSTEM_PIPELINESTARTTIME` is from the build's `startTime` on a build with several jobs and on a retried one (they differ, Spec 048 §4) | Backfilled and recorded files of one build carry different run starts; recorded here, and Spec 048 §4.1's fallback gets the same note |
 | 9 | Test-run paging with `$top=100`: the cap the server applies, and that `$skip` pages are in a stable order | Page by `$top` the server returns; a run whose listing changes order between pages is read twice and compared |
 
 ## 11. C# API
