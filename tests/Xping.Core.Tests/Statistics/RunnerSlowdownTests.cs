@@ -328,7 +328,7 @@ public sealed class RunnerSlowdownTests
         Enumerable.Repeat(new BaselineSample(outcome, ms, outcome == RunOutcome.Flaky ? 2 : 1, null), count);
 
     private static AssembledAttempt Attempt(TestSession session, TestExecution execution, int number, bool indistinct = false) =>
-        new(session, execution, number, indistinct);
+        new(session, execution, number, indistinct, SharedKey: false);
 
     private static TestExecution Execution(string key, TestOutcome outcome, double? ms, string? target = Net8, string? file = null) => new()
     {

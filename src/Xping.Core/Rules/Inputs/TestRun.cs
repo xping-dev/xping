@@ -55,7 +55,13 @@ public sealed record AssembledTest(
 /// test in the same run attempt when any of them is in a collision or has <c>identity.indistinct</c>.
 /// Never read such attempts as retries of one test.
 /// </param>
-public sealed record AssembledAttempt(TestSession Session, TestExecution Execution, int Number, bool Indistinct)
+/// <param name="SharedKey">
+/// Whether one session holds several executions of the test in one attempt slot: cases its producer
+/// demoted to the method's key (Spec 002 §7 step 3). Set on every attempt of the test in the same run
+/// attempt. History keeps them, as one method-level history; rules and re-runs can't tell which case
+/// an attempt ran, so they treat it as <see cref="Indistinct"/> (Spec 023 §5.5).
+/// </param>
+public sealed record AssembledAttempt(TestSession Session, TestExecution Execution, int Number, bool Indistinct, bool SharedKey)
 {
     /// <summary>The CI run attempt of the attempt's session; null when it has none.</summary>
     public int? RunAttempt => Session.Run?.RunAttempt;

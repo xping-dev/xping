@@ -1,0 +1,4 @@
+{
+  "tests": [ { "fqn": "Acme.Tests.CartTests.Adds", "outcomes": ["passed"] } ],
+  "killSelf": 15
+}

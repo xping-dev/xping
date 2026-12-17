@@ -166,6 +166,33 @@ public sealed class RunProjectionTests
         Assert.Empty(run.Aliases);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DemotedCasesAreOneMethodLevelRun(bool failingFirst)
+    {
+        // One session, one slot, one key: a theory's cases Spec 002 §7 demoted to the method.
+        TestExecution failing = Jobs.Execution(TestOutcome.Failed, ms: 30);
+        TestExecution[] passing = [Jobs.Execution(TestOutcome.Passed, ms: 10), Jobs.Execution(TestOutcome.Passed, ms: 20)];
+
+        RunTest test = Assert.Single(Jobs.ProjectOne(failingFirst ? [failing, .. passing] : [.. passing, failing]).Tests);
+
+        Assert.Equal(RunOutcome.Fail, test.Outcome);
+        Assert.Null(test.DurationMs);
+        RunAttempt attempt = Assert.Single(test.Attempts);
+        Assert.Equal((1, AttemptOrigin.Initial, AttemptOutcome.Fail, (double?)null), (attempt.Number, attempt.Origin, attempt.Outcome, attempt.DurationMs));
+    }
+
+    [Fact]
+    public void PassingDemotedCasesAreOnePassWithoutADuration()
+    {
+        RunTest test = Assert.Single(Jobs.ProjectOne(Jobs.Execution(TestOutcome.Passed, ms: 10), Jobs.Execution(TestOutcome.Passed, ms: 20)).Tests);
+
+        Assert.Equal(RunOutcome.Pass, test.Outcome);
+        Assert.Null(test.DurationMs);
+        Assert.Empty(test.Attempts);
+    }
+
     [Fact]
     public void TargetsAreSeparateTests()
     {

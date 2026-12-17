@@ -26,7 +26,18 @@ namespace Xping.Cli.Pipeline;
 /// <param name="git">Lists the test files for the identity scan.</param>
 internal sealed class ResultStage(CliContext cli, GitRunner git)
 {
-    private readonly ResultReader _reader = cli.Results.Reader();
+    private readonly ResultReader _reader = cli.Results.Reader(git);
+
+    /// <summary>The reader, for a caller that filters the listing itself (<c>capture</c>, Spec 080 §4.3).</summary>
+    public ResultReader Reader => _reader;
+
+    /// <summary>The identity scan alone (Spec 012 §9), for a caller that imports several listings with one lookup.</summary>
+    /// <param name="request">The repository and the classification.</param>
+    /// <param name="diagnostics">Gets XPD027.</param>
+    /// <param name="cancellationToken">Cancels the scan.</param>
+    /// <returns>The lookup.</returns>
+    public FingerprintLookup Scan(ResultRequest request, ICollection<Diagnostic> diagnostics, CancellationToken cancellationToken) =>
+        ScanIdentities(request, diagnostics, cancellationToken);
 
     /// <summary>Reads the results.</summary>
     /// <param name="request">What to read and how to stamp it.</param>
@@ -46,7 +57,7 @@ internal sealed class ResultStage(CliContext cli, GitRunner git)
 
         ResultListing listing = await clock.RunAsync(
                 CheckStages.Import,
-                () => _reader.ListAsync(request.Patterns, request.StartDirectory, request.ExplicitStore, cancellationToken))
+                () => _reader.ListAsync(request.Patterns, request.StartDirectory, request.ExplicitStore, request.Run, cancellationToken))
             .ConfigureAwait(false);
         AddAll(diagnostics, listing.Diagnostics);
 
