@@ -19,11 +19,13 @@ names_file=$2
 [ -d "$dir" ] || { echo "$dir is not a directory" >&2; exit 66; }
 
 # Longest name first, so that a name inside another one doesn't break it up. A line that doesn't parse
-# fails here: a name skipped in silence would be a name left in the fixtures.
+# fails here: a name skipped in silence would be a name left in the fixtures. A name that a URL encodes
+# (a space, an '@') is looked for in both forms.
 names=$(jq -Rn '[inputs | sub("\r$"; "") | select(test("\\S"))
   | capture("^(?<kind>org|project|project2|repo|fork|gh-owner|gh-repo|maintainer|contributor|agent|agent-home) +(?<name>\\S(.*\\S)?) *$")
     // error("not a \"<kind> <name>\" line: " + .)]
-  | if length == 0 then error("the names file is empty") else sort_by(-(.name | length)) end' "$names_file")
+  | if length == 0 then error("the names file is empty") else . end
+  | map(., {kind, name: (.name | @uri)}) | unique | sort_by(-(.name | length))' "$names_file")
 
 guid='[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}'
 descriptor='(aad|aadgp|aadsp|msa|vssgp|svc|bnd|s2s|acs|imp|ucs|uns)\.[A-Za-z0-9_-]{16,}'
@@ -110,11 +112,14 @@ common='
 
 # shellcheck disable=SC2016
 env_file="$common"'
-  (capture("^(?<key>[^=]+)=(?<value>.*)$") // error("not a KEY=value line"))
+  # All lines in one program: an error in any of them fails the run, so no line is dropped in silence.
+  [inputs
+  | (capture("^(?<key>[^=]+)=(?<value>.*)$") // error("not a KEY=value line"))
   | if .key == "SYSTEM_ACCESSTOKEN" then error("the token was recorded")
     elif (.key | test("REQUESTEDFOR|QUEUEDBY|AUTHOR")) and (.key | test("EMAIL|ID$") | not) then .value |= person
     else .value |= clean end
-  | .key + "=" + .value
+  | .key + "=" + .value]
+  | .[]
 '
 
 # shellcheck disable=SC2016
@@ -123,6 +128,8 @@ json="$common"'
     if type == "object" then
       with_entries(
         if (.key | IN("displayName", "providerDisplayName", "customDisplayName")) and (.value | type) == "string" then .value |= person
+        elif (.key | IN("author", "committer", "pusher")) and (.value | type) == "object" and (.value.name? | type) == "string"
+          then .value.name |= person
         elif .key == "imageUrl" then .value = ""
         elif .key == "avatar" and (.value | type) == "object" then .value = {href: ""}
         else .key |= clean end)
@@ -138,7 +145,7 @@ for file in "${files[@]}"; do
   args=(--argjson names "$names" --argjson maps "$maps" --arg guid "$guid" --arg descriptor "$descriptor")
   case $file in
     *.json) jq "${args[@]}" "$json" "$file" > "$file.tmp" ;;
-    *) jq -Rr "${args[@]}" "$env_file" "$file" > "$file.tmp" ;;
-  esac
+    *) jq -nRr "${args[@]}" "$env_file" "$file" > "$file.tmp" ;;
+  esac || { rm -f "$file.tmp"; echo "$file was not scrubbed" >&2; exit 65; }
   mv "$file.tmp" "$file"
 done

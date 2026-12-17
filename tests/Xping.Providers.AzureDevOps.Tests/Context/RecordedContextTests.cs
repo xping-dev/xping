@@ -48,9 +48,11 @@ public sealed partial class RecordedContextTests
     [MemberData(nameof(ScrubbedFiles))]
     public void TheFixturesAreScrubbed(string file)
     {
+        ArgumentNullException.ThrowIfNull(file);
         string text = File.ReadAllText(RepositoryPaths.Combine("samples", "providers", Provider, file));
 
         Assert.DoesNotMatch(TokenShape(), text);
+        Assert.DoesNotMatch(Descriptor(), text);
         Assert.DoesNotContain("SYSTEM_ACCESSTOKEN=", text, StringComparison.Ordinal);
         Assert.All(AnyGuid().Matches(text), guid => Assert.Matches(PlaceholderGuid(), guid.Value));
         Assert.All(Email().Matches(text), email => Assert.True(
@@ -58,6 +60,12 @@ public sealed partial class RecordedContextTests
             $"An email is left: {email.Value}"));
         Assert.All(Organization().Matches(text), url => Assert.Equal("xping-fixtures", url.Groups["name"].Value));
         Assert.All(GitHubOwner().Matches(text), url => Assert.Equal("fixtures-owner", url.Groups["name"].Value));
+
+        if (file.EndsWith(".json", StringComparison.Ordinal))
+        {
+            using JsonDocument json = JsonDocument.Parse(text);
+            AssertPlaceholderNames(json.RootElement);
+        }
     }
 
     [Theory]
@@ -93,6 +101,35 @@ public sealed partial class RecordedContextTests
         json.Remove("capabilities");
         return json.ToJsonString(Options) + "\n";
     }
+
+    private static void AssertPlaceholderNames(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+                AssertPlaceholderNames(item);
+        }
+        else if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name is "displayName" or "providerDisplayName" or "customDisplayName")
+                    Assert.Matches(PlaceholderName(), property.Value.GetString());
+                else if (property.Name is "author" or "committer" or "pusher" && property.Value.TryGetProperty("name", out JsonElement name))
+                    Assert.Matches(PlaceholderName(), name.GetString());
+                AssertPlaceholderNames(property.Value);
+            }
+        }
+    }
+
+    // A login, a service, or the id Azure DevOps names a build service by.
+    [GeneratedRegex(
+        @"^(?:maintainer|contributor|person|Microsoft\.VisualStudio\.Services\.TFS|ContextFixtures Build Service \(xping-fixtures\)|00000000-0000-0000-0000-[0-9]{12})?$",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex PlaceholderName();
+
+    [GeneratedRegex(@"(?<![A-Za-z0-9])(?:aad|aadgp|aadsp|msa|vssgp|svc|bnd|s2s|acs|imp|ucs|uns)\.[A-Za-z0-9_-]{16,}", RegexOptions.CultureInvariant)]
+    private static partial Regex Descriptor();
 
     // Base64 JSON: a token's segments, or the context in a sign-in redirect.
     [GeneratedRegex("eyJ[A-Za-z0-9_-]{8,}", RegexOptions.CultureInvariant)]
