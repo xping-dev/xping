@@ -1,7 +1,9 @@
 # Spec 048 §8: records the API responses. Copied with record-api.sh to /recorder in the throwaway test
 # repo; never runs in this one. The token reaches the curl steps only, and no step here dumps env.
 # Queue it by hand: "lookups" first, then "view-builds-denied" and "contribute-denied", each after the
-# build service was denied that permission.
+# build service was denied that permission. repository-empty is recorded outside a pipeline, with the
+# same rec and the maintainer's token: a job's token reads only the repositories its pipeline declares,
+# and Azure Pipelines refuses to declare one without commits.
 trigger: none
 pr: none
 
@@ -16,9 +18,6 @@ parameters:
   - name: prNoDescription
     displayName: An open pull request without one
     type: number
-  - name: emptyRepository
-    displayName: A repository without commits
-    type: string
 
 stages:
   - stage: Record
@@ -27,9 +26,6 @@ stages:
       - job: api
         pool:
           vmImage: ubuntu-latest
-        # The token reads only the repositories a job names.
-        uses:
-          repositories: ['${{ parameters.emptyRepository }}']
         steps:
           - checkout: self
             persistCredentials: false
@@ -45,7 +41,6 @@ stages:
                   rec timeline GET "$build/timeline?$v"
                   printf 'SYSTEM_JOBID=%s\nSYSTEM_JOBATTEMPT=%s\n' "$SYSTEM_JOBID" "$SYSTEM_JOBATTEMPT" > api/timeline.job.env
                   rec repository GET "$git/$BUILD_REPOSITORY_NAME?$v"
-                  rec repository-empty GET "$git/$EMPTY_REPOSITORY?$v"
                   rec pull-request GET "$git/$BUILD_REPOSITORY_NAME/pullrequests/$PR?$v"
                   rec pull-request-no-description GET "$git/$BUILD_REPOSITORY_NAME/pullrequests/$PR_NO_DESCRIPTION?$v"
                   rec connection-data GET "_apis/connectionData"
@@ -54,7 +49,7 @@ stages:
                   rm api/other.json
                   rec threads GET "$threads?$v"
                   rec comment-updated PATCH "$threads/$(jq .body.id api/thread-created.json)/comments/$(jq '.body.comments[0].id' api/thread-created.json)?$v" '{"content":"<!-- xping:check -->\nedited"}'
-                  AZP_TOKEN= rec unauthenticated GET "$git/$BUILD_REPOSITORY_NAME?$v"
+                  AZP_TOKEN= rec sign-in-redirect GET "$git/$BUILD_REPOSITORY_NAME?$v"
                   ;;
                 lookups-*)
                   rec timeline-retry GET "$build/timeline?$v"
@@ -69,7 +64,6 @@ stages:
               RECORD: ${{ parameters.record }}
               PR: ${{ parameters.pr }}
               PR_NO_DESCRIPTION: ${{ parameters.prNoDescription }}
-              EMPTY_REPOSITORY: ${{ parameters.emptyRepository }}
           - task: PublishPipelineArtifact@1
             displayName: Publish
             inputs:

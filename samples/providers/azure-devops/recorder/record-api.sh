@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Spec 048 §8: sourced by record-api.yml's steps. rec <name> <method> <path> [body] saves one
 # response as api/<name>.json; <path> is relative to the collection. The token goes into the request
 # header only, never into a file; without AZP_TOKEN the request carries none.

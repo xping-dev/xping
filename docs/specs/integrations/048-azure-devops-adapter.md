@@ -159,9 +159,9 @@ Spec 047 §7 holds, with these differences:
 |---|---|
 | `build`, `timeline` (recorded while its job runs), `timeline-retry` (attempt 2 of a retried job) | §4 |
 | `timeline-forbidden` (the build service denied "View builds" on the pipeline by the maintainer) | §4, §7 |
-| `repository`, `repository-empty` (a repository with no commits) | §5.1 |
+| `repository`, `repository-empty` (a repository with no commits; its response has no `defaultBranch`. Recorded with the maintainer's token: Azure Pipelines refuses a pipeline that declares such a repository, and a job's token reads no undeclared one) | §5.1 |
 | `pull-request`, `pull-request-no-description` | §5.2 |
-| `unauthenticated` (`curl` with no token: `203` sign-in page or `401`, as Azure DevOps answers), `sign-in-redirect` (`302`; hand-written from a browser capture if `curl` never gets one, marked so) | §7 |
+| `sign-in-redirect` (`curl` with no token: `302` to the sign-in page; a wrong token gets the same), `unauthenticated` (the `203` sign-in page; hand-written and marked so, because `curl` never got one) | §7 |
 | `connection-data`, `threads` (a PR with Xping's thread and another), `thread-created`, `comment-updated`, `threads-forbidden` (the build service denied "Contribute to pull requests") | Spec 035 §15's Azure DevOps client tests, replacing hand-written responses |
 | `rate-limited` (429 with `Retry-After`) | §7. Hand-written from Microsoft's documented headers and marked so |
 

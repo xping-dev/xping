@@ -57,7 +57,8 @@ if $check; then
     left "a $kind name" -rliF -- "$name" "$dir"
     left "a $kind name" -iF -- "$name" <<< "$paths"
   done < <(jq -r '.[] | [.kind, .name] | join("\t")' <<< "$names")
-  left "a token" -rlE -- 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|^SYSTEM_ACCESSTOKEN=' "$dir"
+  # Base64 JSON: a token's segments, or the sign-in redirect's context, which holds a GUID.
+  left "a token or encoded JSON" -rlE -- 'eyJ[A-Za-z0-9_-]{8,}|^SYSTEM_ACCESSTOKEN=' "$dir"
   left "a descriptor" -rlE -- "(^|[^A-Za-z0-9])$descriptor" "$dir"
   unlisted "a GUID" "$guid" '^00000000-0000-0000-0000-[0-9]{12}$'
   unlisted "an email" '[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+' '@(example\.com|dev\.azure\.com|github\.com)$'
@@ -97,7 +98,9 @@ common='
   def emails: gsub("(?<![A-Za-z0-9._+-])(?!git@github\\.com)[A-Za-z0-9._+-]+@(?!example\\.com|dev\\.azure\\.com)[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+"; "person@example.com");
   def ids: gsub("(?<g>" + $guid + ")"; (.g | ascii_downcase) as $g | $maps.guids[$g] // $g)
     | gsub("(?<![A-Za-z0-9])(?<d>" + $descriptor + ")"; $maps.descriptors[.d]);
-  def clean: reduce $names[] as $n (.; gsub($n.name | literal; $n | placeholder; "i")) | emails | ids;
+  # The sign-in redirect encodes the organization in these two parameters. A token is not rewritten: --check fails on it.
+  def encoded: gsub("(?<k>\\b(context|ctx)=)eyJ[A-Za-z0-9_-]+(?![A-Za-z0-9_.-])"; .k + "scrubbed");
+  def clean: reduce $names[] as $n (.; gsub($n.name | literal; $n | placeholder; "i")) | encoded | emails | ids;
   # A display name becomes its login. One that is neither a listed account nor a service is a person left out of the names file.
   def person: clean
     | if test("contributor") then "contributor" elif test("maintainer") then "maintainer"
