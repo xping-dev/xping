@@ -89,6 +89,23 @@ public sealed class RerunEvidenceTests
     }
 
     [Fact]
+    public void ATrxAndAJUnitReportOfOneReRunAreOneAttempt()
+    {
+        FailedTest test = Selected(Exec(TestOutcome.Failed, target: null));
+        InvocationResult both = new(Invocation(Key), CaptureInvocationState.Ran,
+        [
+            Job(Trx, 1, 5, Exec(TestOutcome.Passed, target: "net8.0")) with { SessionId = Guid.NewGuid() },
+            Job(SessionProducer.ImportJunit, 1, 5, Exec(TestOutcome.Passed, target: null, assembly: null)) with { SessionId = Guid.NewGuid() },
+        ]);
+
+        AttemptEvidence evidence = Of(test, both);
+
+        Assert.Empty(evidence.Missing);
+        TestExecution written = Assert.Single(Assert.Single(evidence.Found).Executions);
+        Assert.Equal(TestOutcome.Passed, written.Outcome);
+    }
+
+    [Fact]
     public void NoMatchIsNoResult()
     {
         FailedTest test = Selected(Exec(TestOutcome.Failed));

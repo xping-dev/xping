@@ -2,6 +2,8 @@
 // Copyright (c) Xping
 
 using Xping.Core.Rerun;
+using Xping.Core.Rules.Inputs;
+using Xping.Core.Runs;
 using Xping.Session.Models;
 using Xping.Session.Models.Executions;
 
@@ -28,51 +30,57 @@ public static class RerunEvidence
         List<TestEvidence> found = [];
         List<(FailedTest Test, CaptureNotReRunReason Reason)> missing = [];
         bool partial = invocations.Any(i => i.State is CaptureInvocationState.TimedOut or CaptureInvocationState.Cancelled);
+        // Each invocation's sessions assembled once (Spec 023): a TRX and a JUnit report of one run
+        // are one test, and retries inside a re-run are its attempts, in order.
+        Dictionary<InvocationResult, AssembledTest[]> assembled = [];
+        AssembledTest[] TestsOf(InvocationResult invocation)
+        {
+            if (!assembled.TryGetValue(invocation, out AssembledTest[]? tests))
+            {
+                tests =
+                [
+                    .. RunAssembler.Assemble([.. invocation.Sessions.Select(session => new RunInput(session, null))])
+                        .Run.Environments.SelectMany(e => e.Tests),
+                ];
+                assembled[invocation] = tests;
+            }
+
+            return tests;
+        }
+
         foreach (FailedTest test in selected)
         {
             InvocationResult[] covering = [.. invocations.Where(i => i.Invocation.Keys.Contains(test.Key, StringComparer.Ordinal))];
-            (InvocationResult From, List<(TestSession Session, TestExecution Execution)> Matches)? hit = null;
-            bool ambiguous = false;
+            AssembledTest[] matches = [];
             foreach (InvocationResult invocation in covering.Where(i => i.State == CaptureInvocationState.Ran))
             {
-                List<(TestSession Session, TestExecution Execution)> matches =
-                [
-                    .. invocation.Sessions.SelectMany(s => s.Executions.Select(e => (Session: s, Execution: e))).Where(m => Matches(test, m.Execution)),
-                ];
-                if (matches.Count == 0)
-                    continue;
-
-                // Two targets or assemblies for one test: never a guess.
-                ambiguous = matches.Select(m => (m.Execution.Target, Assembly: m.Execution.Identity.Assembly?.ToUpperInvariant())).Distinct().Count() > 1;
-                hit = (invocation, matches);
-                break;
+                matches = [.. TestsOf(invocation).Where(t => Matches(test, t))];
+                if (matches.Length > 0)
+                    break;
             }
 
-            if (ambiguous)
-            {
-                missing.Add((test, CaptureNotReRunReason.Ambiguous));
-                continue;
-            }
-
-            if (hit is not { } match)
+            if (matches.Length == 0)
             {
                 missing.Add((test, Reason(covering)));
                 continue;
             }
 
-            partial |= match.Matches.Any(m => m.Session.State == TestSessionState.Partial);
-            int number = highest.TryGetValue(test, out int n) ? n : test.HighestNumber;
-            List<TestExecution> executions = [];
-            foreach ((TestSession _, TestExecution execution) in match.Matches
-                .Select((m, index) => (m, index))
-                .OrderBy(x => x.m.Execution.Attempt.Origin)
-                .ThenBy(x => x.m.Execution.Attempt.Number)
-                .ThenBy(x => x.index)
-                .Select(x => x.m))
+            // Two targets or assemblies for one test: never a guess. An absent one is not another
+            // (JunitXml.TestLogger writes neither): it is the same run, reported twice.
+            if (matches.Select(t => t.Target).OfType<string>().Distinct(StringComparer.Ordinal).Count() > 1
+                || matches.Select(t => t.Assembly).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
             {
-                executions.Add(Rewrite(test, execution, ++number));
+                missing.Add((test, CaptureNotReRunReason.Ambiguous));
+                continue;
             }
 
+            // The fullest report: the one with a target and an assembly, when the run wrote both kinds.
+            AssembledTest match = matches
+                .OrderByDescending(t => (t.Target is null ? 0 : 2) + (t.Assembly is null ? 0 : 1))
+                .First();
+            partial |= match.Attempts.Any(a => a.Session.State == TestSessionState.Partial);
+            int number = highest.TryGetValue(test, out int n) ? n : test.HighestNumber;
+            List<TestExecution> executions = [.. match.Attempts.Select(a => Rewrite(test, a.Execution, ++number))];
             highest[test] = number;
             found.Add(new TestEvidence(test, executions));
         }
@@ -81,11 +89,11 @@ public static class RerunEvidence
     }
 
     // §4.6: the key; the target when the test has one; the assembly when both have one.
-    private static bool Matches(FailedTest test, TestExecution execution) =>
-        string.Equals(execution.Identity.Key, test.Key, StringComparison.Ordinal)
-        && (test.Target is null || string.Equals(execution.Target, test.Target, StringComparison.Ordinal))
-        && (test.Assembly is null || execution.Identity.Assembly is null
-            || string.Equals(execution.Identity.Assembly, test.Assembly, StringComparison.OrdinalIgnoreCase));
+    private static bool Matches(FailedTest test, AssembledTest rerun) =>
+        string.Equals(rerun.Key, test.Key, StringComparison.Ordinal)
+        && (test.Target is null || string.Equals(rerun.Target, test.Target, StringComparison.Ordinal))
+        && (test.Assembly is null || rerun.Assembly is null
+            || string.Equals(rerun.Assembly, test.Assembly, StringComparison.OrdinalIgnoreCase));
 
     // The first invocation covering the test that didn't run says why; else it ran and missed it.
     private static CaptureNotReRunReason Reason(IEnumerable<InvocationResult> covering) =>

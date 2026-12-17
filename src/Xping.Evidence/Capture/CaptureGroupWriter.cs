@@ -90,13 +90,22 @@ public sealed partial class CaptureGroupWriter
         if (!System.IO.Directory.Exists(captureFolder))
             return [];
 
-        string[] groups =
-        [
-            .. new DirectoryInfo(captureFolder).EnumerateDirectories()
-                .Where(d => IsGroupName(d.Name) && (d.Attributes & FileAttributes.ReparsePoint) == 0)
-                .Select(d => d.FullName)
-                .OrderByDescending(Path.GetFileName, StringComparer.Ordinal),
-        ];
+        string[] groups;
+        try
+        {
+            groups =
+            [
+                .. new DirectoryInfo(captureFolder).EnumerateDirectories()
+                    .Where(d => IsGroupName(d.Name) && (d.Attributes & FileAttributes.ReparsePoint) == 0)
+                    .Select(d => d.FullName)
+                    .OrderByDescending(Path.GetFileName, StringComparer.Ordinal),
+            ];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // §4.8: a prune that fails is a warning; the new group is still written.
+            return [$"{captureFolder}: {ex.Message}"];
+        }
         List<string> delete = [];
         if (run is null)
         {

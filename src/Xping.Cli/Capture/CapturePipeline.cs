@@ -46,7 +46,10 @@ internal sealed partial class CapturePipeline
     private readonly List<Diagnostic> _raised = [];
     private readonly Lock _gate = new();
 
+    // Guarded by _gate: a signal never reaches a child that is no longer registered (and so disposed).
     private IChildProcess? _running;
+    private int? _lastSignal;
+    private bool _signalledRunning;
     private ICaptureSignals? _signals;
     private volatile bool _cancelled;
 
@@ -121,7 +124,11 @@ internal sealed partial class CapturePipeline
         // §4.3–§4.8: everything after the run is evidence only.
         try
         {
-            await CaptureAsync(options, setup, snapshot, program.Path, exitCode, duration, cancellationToken).ConfigureAwait(false);
+            // §4.2: only a signal the first run itself got cancels it; a later one is a §4.5 cancel.
+            bool firstRunCancelled;
+            lock (_gate)
+                firstRunCancelled = _signalledRunning;
+            await CaptureAsync(options, setup, snapshot, program.Path, exitCode, duration, firstRunCancelled, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -156,6 +163,7 @@ internal sealed partial class CapturePipeline
         string workingDirectory = _cli.Workspace.CurrentDirectory;
         string root = workingDirectory;
         bool inGit = false;
+        bool gitFailed = false;
         try
         {
             if (_cli.Workspace.FindRepoRoot() is { } found)
@@ -166,7 +174,9 @@ internal sealed partial class CapturePipeline
         }
         catch (WorkspaceException ex)
         {
-            Raise(Failed("finding the repository", ex.Message));
+            // §4.1: without the repository the config and the capture folder are unknown. Nothing is captured.
+            Raise(Failed("finding the repository", ex.Message + "; nothing is captured"));
+            gitFailed = true;
         }
 
         XpingConfig? config = XpingConfig.Default;
@@ -198,7 +208,23 @@ internal sealed partial class CapturePipeline
             context = resolution.Context;
         }
 
-        string? head = inGit ? HeadConfig.ResolveHead(_git, root, cancellationToken) : null;
+        string? head = null;
+        if (inGit)
+        {
+            try
+            {
+                head = HeadConfig.ResolveHead(_git, root, cancellationToken);
+            }
+            catch (GitException ex)
+            {
+                Raise(Failed("reading HEAD", ex.Message + "; nothing is captured"));
+                gitFailed = true;
+            }
+        }
+
+        if (gitFailed)
+            config = null;
+
         RunContext? run = context is null ? null : ProviderStamping.Run(context);
         SessionEnvironment environment = ProviderStamping.Environment(context, HostFacts.Current, envOverride: null);
         DateTime startedAt = _cli.Time.GetUtcNow().UtcDateTime;
@@ -206,7 +232,19 @@ internal sealed partial class CapturePipeline
             root, workingDirectory, head, config, run, environment,
             config is null ? null : ConfigPrecedence.Results(options.Results, config.Results, root, workingDirectory),
             startedAt, _services.NewId(), []);
-        return setup with { SourceAtStart = setup.Patterns is null ? [] : await ListSourceAsync(setup, cancellationToken).ConfigureAwait(false) };
+        if (setup.Patterns is null)
+            return setup;
+
+        try
+        {
+            return setup with { SourceAtStart = await ListSourceAsync(setup, cancellationToken).ConfigureAwait(false) };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or GitException)
+        {
+            // §4.1: the tests run whatever happens here; without the listing at T0 nothing is captured.
+            Raise(Failed("listing the result files", $"{ex.GetType().FullName}: {ex.Message}; nothing is captured"));
+            return setup with { Config = null, Patterns = null };
+        }
     }
 
     // §4.3 step 1: the files the patterns match, or with none the store's session files; never groups.
@@ -234,7 +272,14 @@ internal sealed partial class CapturePipeline
     }
 
     private async Task CaptureAsync(
-        CaptureOptions options, Setup setup, FileSnapshot snapshot, string program, int exitCode, TimeSpan duration, CancellationToken cancellationToken)
+        CaptureOptions options,
+        Setup setup,
+        FileSnapshot snapshot,
+        string program,
+        int exitCode,
+        TimeSpan duration,
+        bool firstRunCancelled,
+        CancellationToken cancellationToken)
     {
         if (setup.Config is null || setup.Patterns is null)
             return;
@@ -254,7 +299,7 @@ internal sealed partial class CapturePipeline
         };
 
         // §4.2: a cancel during the first run writes the group, cancelled and empty.
-        if (_cancelled)
+        if (firstRunCancelled)
         {
             WriteGroup(setup, summary with { State = CaptureState.Cancelled }, []);
             return;
@@ -453,6 +498,10 @@ internal sealed partial class CapturePipeline
         if (invocation.ResultsDirectory is { } directory)
             Directory.CreateDirectory(directory);
 
+        // A signal during the listing above: nothing more starts (one during the start is forwarded).
+        if (_cancelled)
+            return (NotRun(CaptureInvocationState.Cancelled), new CaptureInvocation(invocation.Scope, invocation.Keys.Count, CaptureInvocationState.Cancelled, null, null));
+
         long started = _cli.Time.GetTimestamp();
         int? exitCode;
         try
@@ -538,7 +587,20 @@ internal sealed partial class CapturePipeline
         using (child)
         {
             lock (_gate)
+            {
                 _running = child;
+
+                // A signal that came while the child was starting never reached it, nor the terminal's group.
+                if (_cancelled && _lastSignal is { } pending)
+                {
+                    _signalledRunning = true;
+                    if (OperatingSystem.IsWindows())
+                        child.KillTree();
+                    else
+                        child.Signal(pending);
+                }
+            }
+
             try
             {
                 if (timeout is not { } limit)
@@ -568,14 +630,18 @@ internal sealed partial class CapturePipeline
     // the terminal's process group didn't already deliver it.
     private void OnSignal(int signal)
     {
-        _cancelled = true;
-        IChildProcess? child;
         lock (_gate)
-            child = _running;
-        if (child is null || OperatingSystem.IsWindows())
-            return;
-        if (signal != Signals.Interrupt || !_signals!.InForeground())
-            child.Signal(signal);
+        {
+            _lastSignal = signal;
+            _cancelled = true;
+            if (_running is not { } child)
+                return;
+            _signalledRunning = true;
+            if (OperatingSystem.IsWindows())
+                return;
+            if (signal != Signals.Interrupt || !_signals!.InForeground())
+                child.Signal(signal);
+        }
     }
 
     private WrittenGroup? WriteGroup(Setup setup, CaptureSummary summary, IReadOnlyList<TestSession> sessions)

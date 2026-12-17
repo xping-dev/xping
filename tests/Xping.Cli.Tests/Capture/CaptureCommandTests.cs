@@ -81,6 +81,47 @@ public sealed class CaptureCommandTests : IDisposable
     }
 
     [Fact]
+    public void AGitFailureWarnsAndCapturesNothing()
+    {
+        _h.GitFailure = "detected dubious ownership in repository";
+        _h.Processes.Then(_h.FirstRun(1, (Total, "failed")));
+
+        CaptureRun run = _h.Run("--", "runner");
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("capture failed while finding the repository: detected dubious ownership", run.Error, StringComparison.Ordinal);
+        Assert.Single(_h.Processes.Starts);
+        Assert.Empty(_h.Groups());
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void AnUnreadableResultFolderWarnsAndStillRunsTheCommand()
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Skip("Unix permissions.");
+        // No results patterns: the store is listed, and it can't be.
+        using CaptureHarness h = new(results: "");
+        _ = Directory.CreateDirectory(Path.Combine(h.Root, ".git"));
+        string locked = Directory.CreateDirectory(Path.Combine(h.Root, ".xping", "sessions")).FullName;
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            h.Processes.Then(h.FirstRun(1, (Total, "failed")));
+
+            CaptureRun run = h.Run("--", "runner");
+
+            Assert.Equal(1, run.ExitCode);
+            Assert.Single(h.Processes.Starts);
+            Assert.Contains("capture failed while listing the result files", run.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public void NoResultsIsXPD067()
     {
         _h.Processes.Then(_ => FakeChild.Exits(1));
@@ -253,6 +294,45 @@ public sealed class CaptureCommandTests : IDisposable
     }
 
     [Fact]
+    public void ASignalAfterTheFirstRunKeepsItsResults()
+    {
+        _h.Processes.Then(_ =>
+        {
+            _h.Write("TestResults/results.xml", CaptureHarness.JUnit((Total, "failed")));
+
+            // Disposed once the pipeline no longer tracks it: the signal reaches no child.
+            return FakeChild.Exits(1, onDispose: () => _h.Signals.Raise(Signals.Terminate));
+        });
+
+        CaptureRun run = _h.Run("--", "runner");
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Empty(_h.Processes.Children[0].SignalsReceived);
+        Assert.Single(_h.Processes.Starts);
+        Assert.Equal("cancelled", run.Summary["state"]!.GetValue<string>());
+        Assert.Single(run.Sessions());
+        Assert.Contains("\"reason\": \"cancelled\"", run.SummaryText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASignalWhileAChildStartsReachesIt()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows kills the tree instead.");
+        _h.Processes.Then(_h.FirstRun(1, (Total, "failed"))).Then(_ =>
+        {
+            // Raised inside Start: before the pipeline tracks the child.
+            _h.Signals.Raise(Signals.Terminate);
+            return FakeChild.Hangs();
+        });
+
+        CaptureRun run = _h.Run("--", "runner");
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal([Signals.Terminate], _h.Processes.Children[1].SignalsReceived);
+        Assert.Equal("cancelled", run.Summary["state"]!.GetValue<string>());
+    }
+
+    [Fact]
     public void ACancelDuringTheFirstRunWritesAnEmptyCancelledGroup()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows forwards nothing.");
@@ -421,6 +501,33 @@ public sealed class CaptureCommandTests : IDisposable
         Assert.Equal(11, _h.Groups().Length);
         Assert.DoesNotContain("20261101T000000Z-aaaaaa00", _h.Groups());
         Assert.DoesNotContain("20261101T000001Z-aaaaaa01", _h.Groups());
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void AnUnlistableCaptureFolderStillGetsTheGroup()
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Skip("Unix permissions.");
+
+        // Entries can be made in it, but it can't be listed: pruning fails, writing doesn't.
+        string folder = Directory.CreateDirectory(_h.CaptureFolder).FullName;
+        File.SetUnixFileMode(folder, UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        try
+        {
+            _h.Processes.Then(_h.FirstRun(1, (Total, "failed"))).Then(CaptureHarness.Rerun((Total, "passed")));
+
+            CaptureRun run = _h.Run("--reruns", "1", "--", "runner");
+
+            Assert.Equal(1, run.ExitCode);
+            Assert.Contains("capture failed while pruning old capture groups", run.Error, StringComparison.Ordinal);
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Assert.Equal(2, run.Sessions().Length);
+        }
+        finally
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
 
     [Fact]

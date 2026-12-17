@@ -58,6 +58,9 @@ internal sealed class CaptureHarness : IDisposable
     /// <summary>Overrides the program lookup; the default finds every name as given.</summary>
     public Func<string, string, ProgramLookupResult> Lookup { get; set; } = (name, _) => ProgramLookupResult.Found(name);
 
+    /// <summary>A git failure the workspace throws on every call.</summary>
+    public string? GitFailure { get; set; }
+
     public string CaptureFolder => Path.Combine(Root, ".xping", "capture");
 
     public void Write(string path, string text)
@@ -76,7 +79,7 @@ internal sealed class CaptureHarness : IDisposable
         using StringWriter error = new();
         int exit = TestCli.Run(["capture", .. args], output, error, configureServices: services =>
         {
-            services.AddSingleton<IWorkspace>(new FakeWorkspace(Root, Root));
+            services.AddSingleton<IWorkspace>(new FakeWorkspace(Root, Root) { GitFailure = GitFailure });
             services.AddSingleton<TimeProvider>(Time);
             services.AddSingleton(new CaptureServices(
                 Processes, Signals, (name, directory) => Lookup(name, directory), NextId, TempRoot, () => DateTime.UtcNow));
@@ -217,9 +220,9 @@ internal sealed class FakeChild : IChildProcess
     /// <summary>Runs when the pipeline waits without one (the first run).</summary>
     public Action? OnWait { get; init; }
 
-    public static FakeChild Exits(int code)
+    public static FakeChild Exits(int code, Action? onDispose = null)
     {
-        FakeChild child = new();
+        FakeChild child = new() { OnDispose = onDispose };
         child._exit.SetResult(code);
         return child;
     }
@@ -247,8 +250,15 @@ internal sealed class FakeChild : IChildProcess
         return wait;
     }
 
+    /// <summary>Runs when the pipeline disposes the child, after it stopped tracking it.</summary>
+    public Action? OnDispose { get; init; }
+
+    public bool Disposed { get; private set; }
+
     public void Signal(int signal)
     {
+        // As a disposed Process would.
+        ObjectDisposedException.ThrowIf(Disposed, this);
         SignalsReceived.Add(signal);
         if (ExitsOnSignal)
             _exit.TrySetResult(128 + signal);
@@ -264,6 +274,8 @@ internal sealed class FakeChild : IChildProcess
 
     public void Dispose()
     {
+        Disposed = true;
+        OnDispose?.Invoke();
     }
 }
 

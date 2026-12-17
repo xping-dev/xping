@@ -103,8 +103,15 @@ internal sealed class SystemChildProcesses : IChildProcessStarter
 
         public void Signal(int signal)
         {
-            if (!OperatingSystem.IsWindows() && !process.HasExited)
-                _ = PosixNative.Kill(process.Id, signal);
+            try
+            {
+                if (!OperatingSystem.IsWindows() && !process.HasExited)
+                    _ = PosixNative.Kill(process.Id, signal);
+            }
+            catch (InvalidOperationException)
+            {
+                // Not started or already gone: nothing to signal.
+            }
         }
 
         public void KillTree()
@@ -116,6 +123,24 @@ internal sealed class SystemChildProcesses : IChildProcessStarter
             catch (InvalidOperationException)
             {
                 // It exited meanwhile.
+            }
+            catch (Exception e) when (e is AggregateException or System.ComponentModel.Win32Exception)
+            {
+                // Some descendant couldn't be killed (it exited during the walk, or belongs to another
+                // user). The caller waits for the child, so make sure the child itself goes.
+                KillChildOnly();
+            }
+        }
+
+        private void KillChildOnly()
+        {
+            try
+            {
+                process.Kill();
+            }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // Gone already, or not ours to kill: the wait ends when it does.
             }
         }
 

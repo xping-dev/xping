@@ -80,7 +80,7 @@ None of these stops the command from running.
 - **Signals (Windows).** Ctrl+C and Ctrl+Break go to every process on the console, child included. `capture` sets `Console.CancelKeyPress`'s `e.Cancel = true` over the same span and forwards nothing.
 - **Exit.** Waits for the child. The code is mapped once (§9) and never changed after.
 
-A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.6: `capture` writes a group with `state: cancelled` and no sessions (§5.2), and exits with the command's code.
+A signal that comes while a child is starting reaches it as soon as `capture` tracks it (on Windows the child's tree is killed: the console's Ctrl+C came before it), and no re-run invocation starts after one. A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.6: `capture` writes a group with `state: cancelled` and no sessions (§5.2), and exits with the command's code.
 
 ### 4.3 Importing the first run
 
@@ -124,11 +124,11 @@ Attempts never stop early on outcomes: attempt 2 runs even when attempt 1 failed
 
 ### 4.6 Re-run evidence (`RerunEvidence`, pure)
 
-Per attempt, for each selected test, the execution comes from the **first invocation, in plan order,** whose `Keys` hold the test's key and whose sessions hold a match (Spec 081 §1):
+Per attempt, for each selected test, the execution comes from the **first invocation, in plan order,** whose `Keys` hold the test's key and whose sessions hold a match (Spec 081 §1). Each invocation's sessions are assembled first (Spec 023), so a TRX and a JUnit report of one re-run are one test, not two attempts:
 
 - **Match.** Same `identity.key`, and the same `target` when the selected test has one; the same `identity.assembly` when both have one. When the selected test has no target, the key alone (JunitXml.TestLogger writes none, Spec 020 §17).
-- **Several matches of one test** (same key, target and assembly, as a framework or SDK retry inside the re-run writes) are that test's attempts: all are kept, in their own attempt order.
-- **Matches in two targets or assemblies** for one selected test (the first run had no target and the re-run ran two): not re-run, reason `ambiguous`. Never a guess.
+- **Several matches of one test** (same key, target and assembly, as a framework or SDK retry inside the re-run writes) are that test's attempts: all are kept, in Spec 023's attempt order.
+- **Matches in two targets or assemblies** for one selected test (the first run had no target and the re-run ran two): not re-run, reason `ambiguous`. Never a guess. An absent target or assembly is not a second one: when a report without them and one with them both match, the fuller one is kept.
 - **No match** in any invocation that ran: not re-run, reason `noResult` (the filter missed it, or the project rejected the option, Spec 081 §6).
 
 The kept execution is written as:
