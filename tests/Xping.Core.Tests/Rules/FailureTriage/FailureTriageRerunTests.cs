@@ -55,7 +55,7 @@ public sealed class FailureTriageRerunTests
 
     [Fact]
     public void CapturesFirstRunRetriesAreFrameworkRetries() =>
-        Assert.Equal(["frameworkRetry"], Sources(One(Job(Capture, 1, 0, Fail(), Fail(AttemptOrigin.FrameworkRetry, 2)))));
+        Assert.Equal(["frameworkRetry"], Sources(One(Job(CaptureProducer, 1, 0, Fail(), Fail(AttemptOrigin.FrameworkRetry, 2)))));
 
     [Fact]
     public void ACollidedEarlierAttemptIsNoReRun()
@@ -89,7 +89,7 @@ public sealed class FailureTriageRerunTests
     }
 
     [Theory]
-    [InlineData(Capture, 2, AttemptOrigin.XpingRerun, "capture")]
+    [InlineData(CaptureProducer, 2, AttemptOrigin.XpingRerun, "capture")]
     [InlineData(Trx, 1, AttemptOrigin.Initial, "ciRerun")]
     [InlineData(Trx, 1, AttemptOrigin.FrameworkRetry, "ciRerun")]
     [InlineData(Trx, 2, AttemptOrigin.Initial, "jobRerun")]
@@ -113,7 +113,7 @@ public sealed class FailureTriageRerunTests
             Job(Sdk, 2, 10, Fail(), Fail(AttemptOrigin.FrameworkRetry, 2)),
             Job(Trx, 2, 12, Fail(AttemptOrigin.FrameworkRetry, 3)),
             Job(Trx, 2, 14, Fail()),
-            Job(Capture, 2, 16, Fail(AttemptOrigin.XpingRerun, 4)),
+            Job(CaptureProducer, 2, 16, Fail(AttemptOrigin.XpingRerun, 4)),
             Job(Trx, 1, 0, Fail()));
 
         Assert.Equal(["capture", "ciRerun", "jobRerun", "frameworkRetry", "sdkRetry"], Sources(finding));

@@ -59,8 +59,8 @@ public sealed class FailureTriageVerdictTests
     {
         Finding finding = One(
             Job(Trx, 1, 0, Pass()),
-            Job(Capture, 2, 10, Fail()),
-            Job(Capture, 2, 15, Pass(AttemptOrigin.XpingRerun, 2)));
+            Job(CaptureProducer, 2, 10, Fail()),
+            Job(CaptureProducer, 2, 15, Pass(AttemptOrigin.XpingRerun, 2)));
 
         Assert.Equal("rerun/passedOnRerun/ciRerun", Verdict(finding));
     }

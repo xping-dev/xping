@@ -43,6 +43,12 @@ internal sealed record CliContext(
     /// <summary>The verbose log: stderr with <c>--verbose</c>, silent otherwise.</summary>
     public ILogger Log { get; init; } = NullLogger.Instance;
 
+    /// <summary>The processes, signals and clock <c>capture</c> runs with (Spec 080 §12).</summary>
+    public Capture.CaptureServices Capture { get; init; } = Xping.Cli.Capture.CaptureServices.Default;
+
+    /// <summary>Ctrl+C handling of the process; null in process (tests).</summary>
+    public CancelKeyHandler? CancelKeys { get; init; }
+
     /// <summary>The diagnostics already on stderr, so each is printed once (Spec 034 §3).</summary>
     public PrintedDiagnostics Printed { get; } = new();
 }

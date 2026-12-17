@@ -78,6 +78,21 @@ public sealed class FailureTriageFailingTests
         Assert.Empty(Items(finding, "rerunAttempts"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DemotedCasesSharingOneKeyAreIndistinct(bool failingLast)
+    {
+        // A theory whose cases a producer demoted to the method's key: one case fails beside two that pass.
+        TestExecution[] cases = [Exec(TestOutcome.Passed), Exec(TestOutcome.Passed)];
+        TestExecution[] first = failingLast ? [.. cases, Exec(TestOutcome.Failed)] : [Exec(TestOutcome.Failed), .. cases];
+
+        Finding finding = One(Initial(first), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2)));
+
+        Assert.Equal("insufficientEvidence/indistinct/none", Verdict(finding));
+        Assert.Empty(Items(finding, "rerunAttempts"));
+    }
+
     [Fact]
     public void AnIndistinctTestFailsWhenAnyStepAttemptFailed() =>
         Assert.Equal(

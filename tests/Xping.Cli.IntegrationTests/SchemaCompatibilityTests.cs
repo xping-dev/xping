@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Xping.Core.Config;
 using Xping.Core.Results;
 using Xping.Core.Stats;
+using Xping.Evidence.Capture;
 using Xping.History.Serialization;
 using Xping.Session;
 using Xping.Testing;
@@ -25,6 +26,7 @@ public sealed class SchemaCompatibilityTests
     private static readonly Dictionary<string, string> VersionsInCode = new(StringComparer.Ordinal)
     {
         ["session.schema.json"] = SessionSchema.Current,
+        ["capture.schema.json"] = CaptureSummary.CurrentSchemaVersion,
         ["check-result.schema.json"] = CheckResultSchema.Current,
         ["config.schema.json"] = XpingConfig.CurrentSchemaVersion,
         ["history.schema.json"] = HistoryJson.CurrentVersion,

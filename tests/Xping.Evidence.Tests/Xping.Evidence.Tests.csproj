@@ -9,4 +9,8 @@
     <PackageReference Include="JsonSchema.Net" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\Git\*.cs" Link="Shared\Git\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>
