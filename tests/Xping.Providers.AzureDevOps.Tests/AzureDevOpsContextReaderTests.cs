@@ -157,6 +157,26 @@ public sealed class AzureDevOpsContextReaderTests
             "xping-fixtures/" + project + "/context-fixtures",
             _adapter.ReadContext(Fixture("ci-default").With(("BUILD_REPOSITORY_URI", repository))).Context.Repository);
 
+    [Theory]
+    [InlineData("https://acme.visualstudio.com/", "https://acme.visualstudio.com/DefaultCollection/Online%20Shop/_git/web", "Online Shop")]
+    [InlineData("https://acme.visualstudio.com/DefaultCollection/", "https://acme.visualstudio.com/Online%20Shop/_git/web", "Online Shop")]
+    [InlineData("https://acme.visualstudio.com/", "https://acme@dev.azure.com/acme/Online%20Shop/_git/web", "Online Shop")]
+    [InlineData("https://dev.azure.com/acme/", "https://ACME.visualstudio.com/Online%20Shop/_git/web", "Online Shop")]
+    [InlineData("https://dev.azure.com/acme/", "https://acme.visualstudio.com/DefaultCollection/_git/web", "web")]
+    [InlineData("https://dev.azure.com/acme/", "https://contoso.visualstudio.com/Online%20Shop/_git/web", "Pipelines")]
+    [InlineData("https://acme.visualstudio.com/", "https://dev.azure.com/contoso/Online%20Shop/_git/web", "Pipelines")]
+    [InlineData("https://acme.visualstudio.com/", "https://acme.visualstudio.com.example.com/Online%20Shop/_git/web", "Pipelines")]
+    [InlineData("https://acme.visualstudio.com/", "http://acme.visualstudio.com/Online%20Shop/_git/web", "Pipelines")]
+    [InlineData("https://tfs.example.com/tfs/acme/", "https://dev.azure.com/acme/Online%20Shop/_git/web", "Pipelines")]
+    public void EveryAddressOfTheOrganizationNamesTheProject(string collection, string repository, string project) =>
+        Assert.Equal(
+            "acme/" + project + "/web",
+            _adapter.ReadContext(Fixture("ci-default").With(
+                ("SYSTEM_COLLECTIONURI", collection),
+                ("SYSTEM_TEAMPROJECT", "Pipelines"),
+                ("BUILD_REPOSITORY_NAME", "web"),
+                ("BUILD_REPOSITORY_URI", repository))).Context.Repository);
+
     [Fact]
     public void AMalformedCollectionUriIsXPD020()
     {

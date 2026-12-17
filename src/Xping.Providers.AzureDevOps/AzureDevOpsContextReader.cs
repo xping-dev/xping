@@ -12,6 +12,8 @@ namespace Xping.Providers.AzureDevOps;
 internal static class AzureDevOpsContextReader
 {
     private const string CollectionUri = "SYSTEM_COLLECTIONURI";
+    private const string ServicesHost = "dev.azure.com";
+    private const string LegacySuffix = ".visualstudio.com";
 
     /// <summary>Reads the context.</summary>
     /// <param name="variables">The environment.</param>
@@ -67,13 +69,12 @@ internal static class AzureDevOpsContextReader
     internal static string? OrganizationOf(Uri collection)
     {
         string[] segments = Segments(collection.AbsolutePath);
-        if (string.Equals(collection.Host, "dev.azure.com", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(collection.Host, ServicesHost, StringComparison.OrdinalIgnoreCase))
             return segments.Length == 0 ? null : segments[0];
 
-        const string legacySuffix = ".visualstudio.com";
-        if (collection.Host.EndsWith(legacySuffix, StringComparison.OrdinalIgnoreCase))
+        if (collection.Host.EndsWith(LegacySuffix, StringComparison.OrdinalIgnoreCase))
         {
-            string organization = collection.Host[..^legacySuffix.Length];
+            string organization = collection.Host[..^LegacySuffix.Length];
             return organization.Length == 0 || organization.Contains('.', StringComparison.Ordinal) ? null : organization;
         }
 
@@ -122,22 +123,49 @@ internal static class AzureDevOpsContextReader
     // project has the repo's name. Any other shape or another host says nothing about it (Spec 048 §9).
     private static string? ProjectOfRepository(string? repositoryUri, Uri collection)
     {
-        if (ProviderEnvironment.HttpUrl(repositoryUri) is not { } uri
-            || uri.Scheme != collection.Scheme
-            || !string.Equals(uri.Host, collection.Host, StringComparison.OrdinalIgnoreCase))
+        if (ProviderEnvironment.HttpUrl(repositoryUri) is not { } uri || uri.Scheme != collection.Scheme)
             return null;
 
-        string[] segments = Segments(uri.AbsolutePath);
-        string[] collectionPath = Segments(collection.AbsolutePath);
-        if (!segments.Take(collectionPath.Length).SequenceEqual(collectionPath, StringComparer.OrdinalIgnoreCase))
-            return null;
-
-        return segments[collectionPath.Length..] switch
+        return PathInCollection(uri, collection) switch
         {
             ["_git", var repository] => repository,
             [var project, "_git", _] => project,
             _ => null,
         };
+    }
+
+    // The URI's path below the collection; null when it is not in the collection.
+    private static string[]? PathInCollection(Uri uri, Uri collection)
+    {
+        // Azure DevOps Services: one organization has several addresses.
+        if (ServicesPath(collection) is { } home)
+        {
+            return ServicesPath(uri) is { } path && string.Equals(path.Organization, home.Organization, StringComparison.OrdinalIgnoreCase)
+                ? path.Below
+                : null;
+        }
+
+        string[] segments = Segments(uri.AbsolutePath);
+        string[] collectionPath = Segments(collection.AbsolutePath);
+        return string.Equals(uri.Host, collection.Host, StringComparison.OrdinalIgnoreCase)
+            && segments.Take(collectionPath.Length).SequenceEqual(collectionPath, StringComparer.OrdinalIgnoreCase)
+                ? segments[collectionPath.Length..]
+                : null;
+    }
+
+    // dev.azure.com/<organization>/…, <organization>.visualstudio.com/… or the latter with DefaultCollection.
+    private static (string Organization, string[] Below)? ServicesPath(Uri uri)
+    {
+        bool current = string.Equals(uri.Host, ServicesHost, StringComparison.OrdinalIgnoreCase);
+        if (!current && !uri.Host.EndsWith(LegacySuffix, StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (OrganizationOf(uri) is not { } organization)
+            return null;
+
+        string[] segments = Segments(uri.AbsolutePath);
+        bool skipFirst = current
+            || (segments.Length > 0 && string.Equals(segments[0], "DefaultCollection", StringComparison.OrdinalIgnoreCase));
+        return (organization, skipFirst ? segments[1..] : segments);
     }
 
     private static ProviderContext WithPullRequest(ProviderContext context, ProviderEnvironment env, string? repositoryProvider)
