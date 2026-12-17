@@ -46,7 +46,7 @@ public sealed class FailureTriageFindingTests
         [
             Job(Trx, 1, 0, Fail()),
             Job(Trx, 2, 10, Fail(), Fail(AttemptOrigin.FrameworkRetry, 2)),
-            Job(Capture, 2, 15, Fail(AttemptOrigin.XpingRerun, 3)),
+            Job(CaptureProducer, 2, 15, Fail(AttemptOrigin.XpingRerun, 3)),
         ];
 
         Finding finding = One(Inputs(sessions, [Change(TestChangeKind.Modified)], []));

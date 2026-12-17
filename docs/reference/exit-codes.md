@@ -12,7 +12,20 @@
 | 64 | `UsageError` | The command line could not be parsed: unknown option, bad value, missing subcommand. |
 | 69 | `NotImplemented` | The command exists but is not implemented yet. |
 | 70 | `InternalError` | Xping failed unexpectedly. Please report it. |
+| 126 | `CommandNotExecutable` | `capture` only: the test command was found but couldn't be started. |
+| 127 | `CommandNotFound` | `capture` only: the test command was not found. |
 | 130 | `Cancelled` | The run was cancelled with Ctrl+C. |
+
+## `xping capture`
+
+`capture` exits with the test command's code, exactly: a pass on re-run never changes it. A test command that itself exits 126, 127, 64 or 70 passes through as is.
+
+- `n`: the command ran and exited with `n`. Killed by signal `n` (Unix): `128 + n` (Ctrl+C 130, SIGTERM 143).
+- `64`: bad `capture` arguments, or no command after `--`.
+- `127`: the program was not found. `126`: it was found but couldn't be started.
+- `70`: `capture` failed unexpectedly before it started the command.
+
+Anything that fails after the command started (reading results, re-runs, writing the group) is a warning (XPD068) and keeps the command's code. So is a config, git or CI-context problem before it: the command still runs.
 
 ## `xping check`
 

@@ -76,11 +76,11 @@ None of these stops the command from running.
 
 - **Program lookup.** `capture` resolves `argv[0]` itself, so it can tell 126 from 127 and see batch files. A name with a directory separator is a path from the working directory. Otherwise `PATH`, in order, preceded on Windows by the working directory (as `cmd.exe` and `CreateProcess` search it first); on Windows each directory is tried with the name as given when its extension is in `PATHEXT` (`npm.cmd`, `dotnet.exe`), then with each `PATHEXT` extension appended (`.COM;.EXE;.BAT;.CMD` when unset), as `cmd.exe` does. Not found: exit 127. Found but not a regular file, or not executable on Unix, or the start fails for any other reason: exit 126. The message names the program and the reason.
 - **Start.** `ProcessStartInfo` with `ArgumentList` (no shell), `UseShellExecute = false`, no redirection: the child inherits stdin, stdout and stderr, so output reaches the log byte for byte and a terminal keeps its colours. Same working directory and environment. Nothing is added to the environment.
-- **Signals (Unix).** From the first child's start until it exits, `capture` handles SIGINT, SIGTERM, SIGHUP and SIGQUIT itself (`PosixSignalRegistration`, `Cancel = true`), so it never dies before a child, nor between re-run invocations, and always exits with the first run's code. A signal after the first run is a cancel (§4.5). SIGTERM, SIGHUP and SIGQUIT are forwarded to the running child, the first run or a re-run invocation (`kill(2)` through P/Invoke), so a CI cancel stops a re-run at once instead of waiting out the budget. SIGINT is forwarded only when `capture` is not in the foreground process group of a controlling terminal (`tcgetpgrp` on `/dev/tty` differs from `getpgrp()`, or there is no `/dev/tty`): in the foreground, Ctrl+C already reached the whole group, child included, and a second SIGINT makes many runners abort hard. Whether stdin is a terminal says nothing about this (`< /dev/null` in a terminal). `capture` then waits for the child. *(expected)*: CI cancellation sends SIGINT or SIGTERM to the step's process only; phase 2 checks GitHub's.
+- **Signals (Unix).** From the first child's start until it exits, `capture` handles SIGINT, SIGTERM, SIGHUP and SIGQUIT itself (`PosixSignalRegistration`, `Cancel = true`), so it never dies before a child, nor between re-run invocations, and always exits with the first run's code. A signal after the first run is a cancel (§4.5). SIGTERM, SIGHUP and SIGQUIT are forwarded to the running child, the first run or a re-run invocation (`kill(2)` through P/Invoke), so a CI cancel stops a re-run at once instead of waiting out the budget. SIGINT is forwarded only when `capture` is not in the foreground process group of a controlling terminal (`tcgetpgrp` on `/dev/tty` differs from `getpgrp()`, or there is no `/dev/tty`): in the foreground, Ctrl+C already reached the whole group, child included, and a second SIGINT makes many runners abort hard. Whether stdin is a terminal says nothing about this (`< /dev/null` in a terminal). `capture` then waits for the child. *(measured, GitHub Actions, 2026-12-16, `samples/capture/README.md`)*: a cancel sends SIGINT to the step's process only, 2 s after the cancel. That process is the step's shell unless the step runs `exec xping capture -- …`: without `exec`, `capture` and the child get nothing, the shell ends 14 s later and the runner kills `capture` as an orphan at the end of the job (no cancelled group; a re-run leaves `state: rerunning`). With `exec`, `capture` forwards SIGINT and exits with the command's code. `docs/reference/ci.md` says to run `capture` with `exec`.
 - **Signals (Windows).** Ctrl+C and Ctrl+Break go to every process on the console, child included. `capture` sets `Console.CancelKeyPress`'s `e.Cancel = true` over the same span and forwards nothing.
 - **Exit.** Waits for the child. The code is mapped once (§9) and never changed after.
 
-A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.6: `capture` writes a group with `state: cancelled` and no sessions (§5.2), and exits with the command's code.
+A signal that comes while a child is starting reaches it as soon as `capture` tracks it (on Windows the child's tree is killed: the console's Ctrl+C came before it), and no re-run invocation starts after one. A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.6: `capture` writes a group with `state: cancelled` and no sessions (§5.2), and exits with the command's code.
 
 ### 4.3 Importing the first run
 
@@ -89,7 +89,7 @@ A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.
 3. **Nothing read** (no file written during the run, or every file failed): XPD067, naming the patterns or the store. The group is written with `firstRun.files: 0` and no sessions; there is nothing to re-run.
 4. **Assembly.** `RunAssembler.Assemble` over the first-run sessions gives `TestRun` R1 (Spec 023), for selection only. The sessions are written to the group unchanged (§5): same `sessionId`, same `producer`, same attempts. So a file read again by `check` (§6.3) is one session (Spec 023 §5.1), and SDK retries stay `sdkRetry` (Spec 032 §5).
 
-### 4.4 Selecting failed tests (`CaptureSelection`, pure)
+### 4.4 Selecting failed tests (`RerunSelection`, pure)
 
 From R1, per environment, the tests that **fail** by Spec 032 §4.1: the last step attempt failed (`failed` or `timeout`); a test with an `Indistinct` attempt fails when any step attempt failed. A test that passed on a framework retry is not selected: the step saw it pass.
 
@@ -124,11 +124,11 @@ Attempts never stop early on outcomes: attempt 2 runs even when attempt 1 failed
 
 ### 4.6 Re-run evidence (`RerunEvidence`, pure)
 
-Per attempt, for each selected test, the execution comes from the **first invocation, in plan order,** whose `Keys` hold the test's key and whose sessions hold a match (Spec 081 §1):
+Per attempt, for each selected test, the execution comes from the **first invocation, in plan order,** whose `Keys` hold the test's key and whose sessions hold a match (Spec 081 §1). Each invocation's sessions are assembled first (Spec 023), so a TRX and a JUnit report of one re-run are one test, not two attempts:
 
 - **Match.** Same `identity.key`, and the same `target` when the selected test has one; the same `identity.assembly` when both have one. When the selected test has no target, the key alone (JunitXml.TestLogger writes none, Spec 020 §17).
-- **Several matches of one test** (same key, target and assembly, as a framework or SDK retry inside the re-run writes) are that test's attempts: all are kept, in their own attempt order.
-- **Matches in two targets or assemblies** for one selected test (the first run had no target and the re-run ran two): not re-run, reason `ambiguous`. Never a guess.
+- **Several matches of one test** (same key, target and assembly, as a framework or SDK retry inside the re-run writes) are that test's attempts: all are kept, in Spec 023's attempt order.
+- **Matches in two targets or assemblies** for one selected test (the first run had no target and the re-run ran two): not re-run, reason `ambiguous`. Never a guess. An absent target or assembly is not a second one: when a report without them and one with them both match, the fuller one is kept.
 - **No match** in any invocation that ran: not re-run, reason `noResult` (the filter missed it, or the project rejected the option, Spec 081 §6).
 
 The kept execution is written as:
@@ -338,7 +338,7 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 
 | Path | Content |
 |---|---|
-| `samples/capture/fake-runner/` | A small console app, `FakeRunner`, built by `Xping.Cli.IntegrationTests` (a project reference that doesn't reference the assembly). Reads a scenario file: tests with an outcome per run number (a counter file next to it, no sleeps), `--only <fqn>` to run one, `--results <dir>`, `--exit <n>`, `--kill-self <signal>` (Unix). Writes JUnit (Spec 020's generic shape) with timestamps. |
+| `samples/capture/fake-runner/` | A small console app, `FakeRunner`, built by `Xping.Cli.IntegrationTests` (a project reference that doesn't reference the assembly) and listed in `Xping.slnx`, so a solution build gives it the tests' configuration. Reads a scenario file: tests with an outcome per run number (a counter file next to it, no sleeps), `--only <fqn>` to run one, `--results <dir>`, `--exit <n>`, `--kill-self <signal>` (Unix). Writes JUnit (Spec 020's generic shape) with timestamps. |
 | `samples/capture/scenarios/*.json` | `fail-first-run-only`, `fail-always`, `exit-5`, `no-results`, `twelve-failures`, `sigterm`. |
 | `samples/capture/groups/` | Hand-built groups for the reader tests: complete, `rerunning`, cancelled (empty), a coverage `Summary.json` (not a group), a newer major, other runs and attempts for §6.2. |
 
@@ -350,7 +350,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 
 - `TestsThatFailedLastAreSelected` / `SkippedTestsDontUseUpTheCap` / `RetriesInsideAReRunAreKeptInOrder` / `AFrameworkRescueIsNotSelected` / `TimeoutsAreSelected` / `IndistinctTestsGoToThePlanFlagged` / `TheCapTakesKeysInOrdinalOrder` / `OneKeyInTwoTargetsIsOneRerunTestAndTwoSelections`
 - `TheFirstInvocationThatRanATestWins` / `ATestOutsideTheInvocationsKeysIsDropped` / `UnselectedCasesAreDropped` / `KeyAloneMatchesWhenTheFirstRunHadNoTarget` / `TwoMatchesAreAmbiguous` / `NoMatchIsNoResult`
-- `ReRunExecutionsKeepTheFirstRunsIdentityAndTarget` / `AttemptNumbersFollowTheFirstRunsHighest` / `ASessionIsPartialWhenAnInvocationWasCut`
+- `ReRunExecutionsKeepTheFirstRunsIdentityAndTarget` / `AttemptNumbersFollowTheFirstRunsHighest` / `ASessionIsPartialWhenAnInvocationWasCut` / `ReRunsFollowTheirFirstRunsEnvironment`
 
 `Xping.Evidence.Tests/Capture`:
 
@@ -365,7 +365,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 - `AnInvalidConfigWarnsAndStillRunsTheCommand` / `NoResultsIsXPD067`
 - `OnlyFilesWrittenDuringTheRunAreRead` / `TheTimeBudgetKillsTheRunningInvocation` / `NoInvocationStartsAfterTheBudget` / `ANonCmdSafeBatchFileIsNeverStarted` / `AnInPlaceTemplateRestoresTheFirstRunsFiles` / `RestoringHappensWhenAReRunFails` / `AFailedRestoreKeepsTheTempCopy`
 - `ARerunPhaseFailureKeepsTheExitCode` / `ACancelDuringReRunsKeepsTheExitCode` / `TheGroupIsWrittenBeforeReRuns` / `OtherRunsGroupsArePrunedInCi` / `ThisRunsGroupsAreNeverPruned` / `RunlessGroupsAreNotPrunedInCi` / `LocallyTenGroupsAreKept`
-- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `ReRunsFollowTheirFirstRunsEnvironment` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
+- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
 
 `Xping.Cli.IntegrationTests/Capture` (real processes; CI variables removed from the child's environment, as Spec 081 §13):
 
@@ -407,7 +407,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 | Where | Change |
 |---|---|
 | `Xping.Core/ExitCodes.cs`, `docs/reference/exit-codes.md` | `CommandNotExecutable = 126`, `CommandNotFound = 127`, both "`capture` only"; the page gets a "`capture`" section: the command's code passes through. |
-| `Xping.Core/Capture/` (new) | `CaptureSelection` (§4.4), `RerunEvidence` (§4.6), `CaptureAttemptSession` (§4.7). Pure. |
+| `Xping.Core/Capture/` (new) | `RerunSelection` (§4.4; `CaptureSelection` is §6.4's group selection), `RerunEvidence` (§4.6), `CaptureAttemptSession` (§4.7). Pure. |
 | `Xping.Evidence/Capture/` (new) | `CaptureSummary` model, reader and writer (§5.2), `CaptureGroups` (§6.1, §6.2). |
 | `Xping.Evidence/Results/ResultReader.cs` | §6.3, §6.4. |
 | `Xping.Cli/Capture/` (new) | `CaptureCommand`, `CapturePipeline`, `ProgramLookup`, `ChildProcess` (start, wait, kill tree, signal forwarding through `PosixSignalRegistration` and `kill(2)`), `ResultFileMover`. |

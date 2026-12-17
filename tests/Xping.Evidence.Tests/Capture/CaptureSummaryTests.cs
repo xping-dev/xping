@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Json.Schema;
+using Xping.Core.Capture;
 using Xping.Core.Rerun;
 using Xping.Evidence.Capture;
 using Xping.Session.Models;

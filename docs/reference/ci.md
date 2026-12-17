@@ -26,3 +26,13 @@ Session files (written by the SDK or `xping capture`) carry their own job and en
 A history ref that names the default branch or the branch being checked is refused (XPD043, exit 2): `check` would read the project's code as history.
 
 A fork pull request gets the job summary and a note instead of a comment: its token can't write to the base repository.
+
+## Running the tests through `xping capture`
+
+`xping capture -- <test command>` runs the tests, re-runs the ones that failed and exits with the test command's code. Make it the step's process, so a cancelled run reaches it:
+
+```yaml
+- run: exec xping capture -- dotnet test
+```
+
+A runner sends the cancel signal to the step's shell only. Without `exec`, the shell gets it and `capture` and the tests don't: the shell is killed after a few seconds, and the runner ends `capture` without warning, so it writes no cancelled group and a re-run in progress leaves its group in `rerunning`. With `exec`, `capture` passes the signal to the running test command, records the run as cancelled and exits with the command's code. On GitHub Actions the signal reached `capture` 2 s after the cancel (`samples/capture/README.md`). Put `exec` on the step's last line: nothing after it runs.

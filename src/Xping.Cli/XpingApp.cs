@@ -30,6 +30,7 @@ internal static class XpingApp
         var root = new RootCommand(Description) { verbose };
         root.Subcommands.Add(CheckCommand.Create(context));
         root.Subcommands.Add(RecordCommand.Create(context));
+        root.Subcommands.Add(CaptureCommand.Create(context));
         root.Subcommands.Add(CompactCommand.Create(context));
         root.Subcommands.Add(HistoryCommand.Create(context));
         root.Subcommands.Add(BackfillCommand.Create(context));
@@ -115,6 +116,8 @@ internal static class XpingApp
                 History = services.GetRequiredService<IHistoryStoreFactory>(),
                 OutputGlyphs = services.GetRequiredService<ConsoleIO>().OutputGlyphs,
                 Log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Xping.Cli.Commands"),
+                CancelKeys = cancelKeys,
+                Capture = services.GetRequiredService<Capture.CaptureServices>(),
             };
             Option<bool> verbose = CommonOptions.Verbose();
 

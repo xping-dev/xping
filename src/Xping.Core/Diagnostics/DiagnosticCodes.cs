@@ -376,6 +376,24 @@ public static class DiagnosticCodes
     public const string FingerprintAttributeUnavailable = "XPD063";
 
     /// <summary>
+    /// The first run of <c>capture</c> wrote no result file it could read (Spec 080 §4.3). Names the
+    /// patterns or the store. The exit code stays the test command's.
+    /// </summary>
+    public const string CaptureNoResults = "XPD067";
+
+    /// <summary>
+    /// Something <c>capture</c> does around the test command failed (Spec 080 §8): config, git,
+    /// context, moving result files, writing the group. The exit code stays the test command's.
+    /// </summary>
+    public const string CaptureFailed = "XPD068";
+
+    /// <summary>
+    /// Once per <c>capture</c>: failed tests without a re-run, counts by reason and the first five
+    /// keys (Spec 080 §5.2 <c>notReRun</c>).
+    /// </summary>
+    public const string TestsNotReRun = "XPD069";
+
+    /// <summary>
     /// In CI with no <c>--results</c>, this run's capture groups were read and config <c>results</c>
     /// or the session store was not (Spec 080 §6.3). Names what was not read.
     /// </summary>
@@ -463,11 +481,11 @@ public static class DiagnosticCodes
             or SarifBaselineNotWritten or FileNotRewritten or FingerprintAttributeUnavailable
             or ResultsPredateChanges or RunAlreadyRecorded or NothingRecorded or HistoryNotWritten
             or OtherJobsNotRecorded or ChangeNotAnalyzed or RunsNotBackfilled or BackfillStopped or BackfillKeyApproximate
-            or RerunUnavailable => DiagnosticSeverity.Warning,
+            or RerunUnavailable or CaptureNoResults or CaptureFailed => DiagnosticSeverity.Warning,
         TestsWithoutFingerprint or IdentityScanIncomplete or RuleSkipped
             or ResultFilesNotRecognized or ResultsReportedTwice or HistoryPartialCloneUnsupported
             or CapabilityUnavailable or LocalHistoryMissing or BackfillIntoCompactedHistory
-            or RerunTestsSkipped or ResultsFromCaptureOnly => DiagnosticSeverity.Info,
+            or RerunTestsSkipped or TestsNotReRun or ResultsFromCaptureOnly => DiagnosticSeverity.Info,
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, "Not a diagnostic code."),
     };
 
