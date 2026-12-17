@@ -1,0 +1,9 @@
+# action.yml uses no other action today; this keeps the first one that is added current.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

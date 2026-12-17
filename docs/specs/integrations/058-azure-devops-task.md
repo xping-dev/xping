@@ -106,6 +106,7 @@ The agent gives every Node task the job's secret variables (as `SECRET_<NAME>` e
 | `SystemRoot`, `windir` | Copied (Windows only; Windows processes need them). |
 | `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_STATE_HOME`, `GH_CONFIG_DIR`, `TMP`, `TEMP`, `TMPDIR` | Subfolders of the fresh folder (§4.4 step 2), so `gh`'s config and its Sigstore trust-root cache start empty and are left nowhere else. |
 | `GH_HOST` | `github.com`. |
+| `GH_TELEMETRY`, `GH_NO_UPDATE_NOTIFIER` | `false` and `1`: `gh`'s own telemetry and update check are off (Spec 056 §4 step 2). |
 | `HTTPS_PROXY`, `NO_PROXY`, `SSL_CERT_FILE` | From the agent's proxy and certificate settings, when set (below). |
 
 Nothing else is set. So no `GH_TOKEN`, `GH_REPO`, `SECRET_*`, `ENDPOINT_*` or `SYSTEM_ACCESSTOKEN` reaches a child process.
