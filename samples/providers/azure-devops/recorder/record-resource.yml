@@ -1,0 +1,18 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixture resource: runs when the pipeline record-no-stages completes.
+trigger: none
+pr: none
+resources:
+  pipelines:
+    - pipeline: upstream
+      source: record-no-stages
+      trigger: true
+
+stages:
+  - stage: Test
+    jobs:
+      - job: unit
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml

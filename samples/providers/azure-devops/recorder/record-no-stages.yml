@@ -1,0 +1,15 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixture no-stages: runs on a push that changes no-stages/. record-resource.yml follows it.
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [no-stages]
+pr: none
+
+jobs:
+  - job: unit
+    pool:
+      vmImage: ubuntu-latest
+    steps:
+      - template: record-steps.yml

@@ -1,0 +1,81 @@
+# Spec 048 §8: records the API responses. Copied with record-api.sh to /recorder in the throwaway test
+# repo; never runs in this one. The token reaches the curl steps only, and no step here dumps env.
+# Queue it by hand: "lookups" first, then "view-builds-denied" and "contribute-denied", each after the
+# build service was denied that permission. repository-empty is recorded outside a pipeline, with the
+# same rec and the maintainer's token: a job's token reads only the repositories its pipeline declares,
+# and Azure Pipelines refuses to declare one without commits.
+trigger: none
+pr: none
+
+parameters:
+  - name: record
+    type: string
+    default: lookups
+    values: [lookups, view-builds-denied, contribute-denied]
+  - name: pr
+    displayName: An open pull request with a description
+    type: number
+  - name: prNoDescription
+    displayName: An open pull request without one
+    type: number
+  - name: deniedBuild
+    displayName: A build of another pipeline, on which View builds is denied
+    type: number
+    default: 0
+
+stages:
+  - stage: Record
+    jobs:
+      # Fails on its first attempt, so that "Rerun failed jobs" records attempt 2.
+      - job: api
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            persistCredentials: false
+          - bash: |
+              . recorder/record-api.sh
+              v=api-version=7.1
+              git=$SYSTEM_TEAMPROJECT/_apis/git/repositories
+              build=$SYSTEM_TEAMPROJECT/_apis/build/builds/$BUILD_BUILDID
+              threads=$git/$BUILD_REPOSITORY_ID/pullRequests/$PR/threads
+              case $RECORD-$SYSTEM_JOBATTEMPT in
+                lookups-1)
+                  rec build GET "$build?$v"
+                  rec timeline GET "$build/timeline?$v"
+                  printf 'SYSTEM_JOBID=%s\nSYSTEM_JOBATTEMPT=%s\n' "$SYSTEM_JOBID" "$SYSTEM_JOBATTEMPT" > api/timeline.job.env
+                  rec repository GET "$git/$BUILD_REPOSITORY_NAME?$v"
+                  rec pull-request GET "$git/$BUILD_REPOSITORY_NAME/pullrequests/$PR?$v"
+                  rec pull-request-no-description GET "$git/$BUILD_REPOSITORY_NAME/pullrequests/$PR_NO_DESCRIPTION?$v"
+                  rec connection-data GET "_apis/connectionData"
+                  rec thread-created POST "$threads?$v" '{"comments":[{"parentCommentId":0,"content":"<!-- xping:check -->\nfirst","commentType":"text"}],"status":"closed"}'
+                  rec other POST "$threads?$v" '{"comments":[{"parentCommentId":0,"content":"second","commentType":"text"}],"status":"active"}'
+                  rm api/other.json
+                  rec threads GET "$threads?$v"
+                  rec comment-updated PATCH "$threads/$(jq .body.id api/thread-created.json)/comments/$(jq '.body.comments[0].id' api/thread-created.json)?$v" '{"content":"<!-- xping:check -->\nedited"}'
+                  AZP_TOKEN= rec sign-in-redirect GET "$git/$BUILD_REPOSITORY_NAME?$v"
+                  ;;
+                lookups-*)
+                  rec timeline-retry GET "$build/timeline?$v"
+                  printf 'SYSTEM_JOBID=%s\nSYSTEM_JOBATTEMPT=%s\n' "$SYSTEM_JOBID" "$SYSTEM_JOBATTEMPT" > api/timeline-retry.job.env
+                  ;;
+                # Not this build: without View builds a job can't publish its own artifact.
+                view-builds-denied-*) rec timeline-forbidden GET "$SYSTEM_TEAMPROJECT/_apis/build/builds/$DENIED_BUILD/timeline?$v" ;;
+                contribute-denied-*) rec threads-forbidden POST "$threads?$v" '{"comments":[{"parentCommentId":0,"content":"refused","commentType":"text"}],"status":"closed"}' ;;
+              esac
+            displayName: Record
+            env:
+              AZP_TOKEN: $(System.AccessToken)
+              RECORD: ${{ parameters.record }}
+              PR: ${{ parameters.pr }}
+              PR_NO_DESCRIPTION: ${{ parameters.prNoDescription }}
+              DENIED_BUILD: ${{ parameters.deniedBuild }}
+          - task: PublishPipelineArtifact@1
+            displayName: Publish
+            inputs:
+              targetPath: api
+              artifact: api-${{ parameters.record }}-$(System.JobName)-$(System.JobAttempt)
+          - ${{ if eq(parameters.record, 'lookups') }}:
+              - bash: exit 1
+                displayName: Fail the first attempt
+                condition: and(succeeded(), eq(variables['System.JobAttempt'], '1'))

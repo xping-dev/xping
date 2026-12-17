@@ -1,0 +1,16 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixture self-hosted: runs on a push that changes self-hosted/, on an agent in the pool fixture-pool.
+trigger:
+  branches:
+    include: [main]
+  paths:
+    include: [self-hosted]
+pr: none
+
+stages:
+  - stage: Test
+    jobs:
+      - job: unit
+        pool: fixture-pool
+        steps:
+          - template: record-steps.yml

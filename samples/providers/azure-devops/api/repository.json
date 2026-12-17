@@ -1,0 +1,70 @@
+{
+  "request": "GET /xping-fixtures/ContextFixtures/_apis/git/repositories/context-fixtures?api-version=7.1",
+  "status": 200,
+  "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "pragma": "no-cache",
+    "content-length": "2013",
+    "content-type": "application/json; charset=utf-8; api-version=7.1",
+    "expires": "-1",
+    "p3p": "CP=\"CAO DSP COR ADMa DEV CONo TELo CUR PSA PSD TAI IVDo OUR SAMi BUS DEM NAV STA UNI COM INT PHY ONL FIN PUR LOC CNT\"",
+    "x-frame-options": "SAMEORIGIN",
+    "x-ratelimit-cost": "0.00354",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "access-control-expose-headers": "Request-Context",
+    "x-content-type-options": "nosniff",
+    "x-cache": "CONFIG_NOCACHE",
+    "date": "Thu, 17 Dec 2026 12:17:13 GMT"
+  },
+  "body": {
+    "id": "00000000-0000-0000-0000-000000000007",
+    "name": "context-fixtures",
+    "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007",
+    "project": {
+      "id": "00000000-0000-0000-0000-000000000001",
+      "name": "ContextFixtures",
+      "description": "Throwaway: Spec 048 recordings. Will be deleted.",
+      "url": "https://dev.azure.com/xping-fixtures/_apis/projects/00000000-0000-0000-0000-000000000001",
+      "state": "wellFormed",
+      "revision": 29,
+      "visibility": "private",
+      "lastUpdateTime": "2026-12-16T15:17:05.987Z"
+    },
+    "defaultBranch": "refs/heads/main",
+    "size": 4994,
+    "remoteUrl": "https://xping-fixtures@dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures",
+    "sshUrl": "person@example.com:v3/xping-fixtures/ContextFixtures/context-fixtures",
+    "webUrl": "https://dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures",
+    "_links": {
+      "self": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007"
+      },
+      "project": {
+        "href": "vstfs:///Classification/TeamProject/00000000-0000-0000-0000-000000000001"
+      },
+      "web": {
+        "href": "https://dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures"
+      },
+      "ssh": {
+        "href": "person@example.com:v3/xping-fixtures/ContextFixtures/context-fixtures"
+      },
+      "commits": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits"
+      },
+      "refs": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/refs"
+      },
+      "pullRequests": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests"
+      },
+      "items": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/items"
+      },
+      "pushes": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pushes"
+      }
+    },
+    "isDisabled": false,
+    "isInMaintenance": false
+  }
+}

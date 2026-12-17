@@ -1,0 +1,17 @@
+{
+  "key": "macos-x64/image:macos15/job:record-jobs:Test:macos",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "macos",
+    "arch": "x64",
+    "image": "macos15"
+  },
+  "job": {
+    "name": "record-jobs:Test:macos"
+  },
+  "runner": {
+    "name": "Azure Pipelines 1",
+    "type": "hosted",
+    "cpuCount": 4
+  }
+}

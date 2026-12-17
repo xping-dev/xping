@@ -1,0 +1,20 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixture ci-batched: push a change to batched/, then two more while that run sleeps.
+trigger:
+  batch: true
+  branches:
+    include: [main]
+  paths:
+    include: [batched]
+pr: none
+
+stages:
+  - stage: Test
+    jobs:
+      - job: unit
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml
+          - bash: sleep 60
+            displayName: Let the next pushes wait
