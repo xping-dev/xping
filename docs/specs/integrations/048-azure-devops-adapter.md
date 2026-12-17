@@ -151,7 +151,7 @@ Spec 047 §7 holds, with these differences:
 - **30 s for all lookups of one `AzureDevOpsProviderApi`**, as Spec 047 §7: at most four calls (eight requests with retries), each request with the 10 s timeout; whatever the deadline cuts off is a "lookup time limit" gap. The same limit as GitHub keeps one rule for both.
 - A response over 8 MiB is not parsed (XPD021 "response too large"). A timeline of a large pipeline (hundreds of jobs and tasks) is well under it.
 - The verbose log line is Spec 047 §7's: method, path without query, status, milliseconds.
-- XPD021 permission texts: "map `SYSTEM_ACCESSTOKEN`; the build service needs \"View builds\" on the pipeline" (§4) and "… \"Read\" on the repository" (§5). Never the token, never a response body; through `MessageScrubber`.
+- XPD021 permission texts: "it needs the build service's "View builds" permission" (§4) and "… the build service's repository "Read" permission" (§5), on 401, 403, a `3xx`, the sign-in page and 404: every address is made of ids and names the agent sets, so a 404 means the token may not see the thing (recorded for builds, §4.2). Never the token, never a response body; through `MessageScrubber`.
 
 ## 8. Recorded API responses
 
@@ -207,8 +207,11 @@ internal sealed class AzureDevOpsProviderApi(ProviderContext context, VcsCredent
 
 public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 {
-    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http);   // AzureDevOpsProviderApi, or NoProviderApi off Azure Repos; no more TODO(spec 048)
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http);   // AzureDevOpsProviderApi, or NoProviderApi off Azure Repos
 }
+
+// Xping.Providers (Abstractions)
+internal sealed class LookupRequests;   // one GET with Spec 047 §7's retry, time limit, size cap and failure texts; GitHubProviderApi uses it too
 ```
 
 `AzureDevOpsAdapter` takes a `TimeProvider` in its constructor, as Spec 047 §10's `GitHubAdapter` does. `ApiLookup<T>`, `LookupGap` and `RunTimes` are Spec 047 §10's; whichever of 047 and 048 is built first adds them.
@@ -232,9 +235,9 @@ No test touches the network; recorded files only (AGENTS.md).
 | Where | Change |
 |---|---|
 | `Xping.Providers.AzureDevOps` | `AzureDevOpsProviderApi`; `AzureDevOpsAdapter.CreateApi` returns it (§7); `AzureDevOpsApi.Request`: credential form, `User-Agent` (§7); the reader: `JobId`, `RepositoryOnProvider`, PR number by repository provider (§9). |
-| `Xping.Providers.Abstractions` | `ProviderContext.JobId`, `.RepositoryOnProvider`; `ProviderCapabilities.From`: `UnsupportedRepository` first (§9). |
+| `Xping.Providers.Abstractions` | `ProviderContext.JobId`, `.RepositoryOnProvider`; `ProviderCapabilities.From`: `UnsupportedRepository` first (§9); `LookupRequests`, moved out of `GitHubProviderApi` (§11). |
 | `samples/providers/azure-devops/` | §3's fixtures, recorder and scrubber, §8's responses; a row in `samples/README.md`. |
-| `tests/Xping.Providers.AzureDevOps.Tests` | §12; the fake handler. |
+| `tests/Xping.Providers.AzureDevOps.Tests` | §12; `RecordedThreadTests`, the thread client on §8's responses. The fake handler (`RecordedApi`) is in `tests/Shared`, for GitHub's tests too. |
 
 No CLI change: Spec 047 §7's no-redirect handler covers this client (whichever of 047 and 048 is built first adds it). No template change: Spec 043 §7.4 already maps `SYSTEM_ACCESSTOKEN` on `check` and `record` and checks out with `checkout: self`.
 

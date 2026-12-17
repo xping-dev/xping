@@ -44,7 +44,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
         Tokens = new TokenPresence(Api: true, HistoryWriter: false),
     };
 
-    private readonly RecordedApi _api = new();
+    private readonly RecordedApi _api = new("github");
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 10, 11, 31, 0, TimeSpan.Zero));
     private readonly HttpClient _http;
 
@@ -349,7 +349,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task TwoMatchingPullRequestsAreAmbiguous()
     {
-        JsonArray pulls = RecordedApi.Body("pulls-open").AsArray();
+        JsonArray pulls = RecordedApi.Body("github", "pulls-open").AsArray();
         JsonNode second = ForkPull(pulls).DeepClone();
         second["number"] = 9;
         pulls.Add(second);
@@ -364,7 +364,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task APullRequestReadOnTwoPagesIsOne()
     {
-        JsonNode fork = ForkPull(RecordedApi.Body("pulls-open").AsArray());
+        JsonNode fork = ForkPull(RecordedApi.Body("github", "pulls-open").AsArray());
         JsonArray full = [.. Enumerable.Range(0, 100).Select(_ => fork.DeepClone())];
         _api.On(OpenPulls + "1", 200, full.ToJsonString()).Serve("pulls-open", OpenPulls + "2");
 
@@ -388,7 +388,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task OneMatchInACutOffListIsTaken()
     {
-        JsonArray pulls = [ForkPull(RecordedApi.Body("pulls-open").AsArray()).DeepClone(), .. Enumerable.Range(0, 99).Select(_ => new JsonObject())];
+        JsonArray pulls = [ForkPull(RecordedApi.Body("github", "pulls-open").AsArray()).DeepClone(), .. Enumerable.Range(0, 99).Select(_ => new JsonObject())];
         string full = "[" + string.Join(',', Enumerable.Repeat("{}", 100)) + "]";
         _api.On(OpenPulls + "1", 200, full).On(OpenPulls + "2", 200, pulls.ToJsonString()).On(OpenPulls + "3", 200, full);
 
@@ -562,7 +562,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
     [Fact]
     public async Task AnOversizedResponseIsAFailure()
     {
-        _api.On("GET " + Repo, 200, "\"" + new string('a', GitHubProviderApi.MaxResponseBytes) + "\"");
+        _api.On("GET " + Repo, 200, "\"" + new string('a', LookupRequests.MaxResponseBytes) + "\"");
 
         ApiLookup<string> lookup = await Api(Push).GetDefaultBranchAsync(Ct);
 
@@ -661,7 +661,7 @@ public sealed partial class GitHubProviderApiTests : IDisposable
 
     private static string OpenList(Action<JsonNode> change)
     {
-        JsonArray pulls = RecordedApi.Body("pulls-open").AsArray();
+        JsonArray pulls = RecordedApi.Body("github", "pulls-open").AsArray();
         change(ForkPull(pulls));
         return pulls.ToJsonString();
     }
