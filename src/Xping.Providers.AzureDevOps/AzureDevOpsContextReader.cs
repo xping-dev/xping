@@ -41,7 +41,8 @@ internal static class AzureDevOpsContextReader
             JobAttempt = env.Required("SYSTEM_JOBATTEMPT") ?? "1",
             JobId = env.Guid("SYSTEM_JOBID"),
 
-            // Undocumented (†): read when set, else the API fills it (Spec 048 §4).
+            // Undocumented, and close to this job's start rather than the run's: good enough for a
+            // fallback. Read when set, else the API fills it (Spec 048 §4).
             RunStartedAt = env.Time("SYSTEM_PIPELINESTARTTIME", required: false),
             CommitSha = env.Sha("BUILD_SOURCEVERSION"),
             Branch = isPullRequest

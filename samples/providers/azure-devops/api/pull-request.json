@@ -1,0 +1,125 @@
+{
+  "request": "GET /xping-fixtures/ContextFixtures/_apis/git/repositories/context-fixtures/pullrequests/2?api-version=7.1",
+  "status": 200,
+  "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "pragma": "no-cache",
+    "content-length": "4873",
+    "content-type": "application/json; charset=utf-8; api-version=7.1",
+    "expires": "-1",
+    "p3p": "CP=\"CAO DSP COR ADMa DEV CONo TELo CUR PSA PSD TAI IVDo OUR SAMi BUS DEM NAV STA UNI COM INT PHY ONL FIN PUR LOC CNT\"",
+    "x-frame-options": "SAMEORIGIN",
+    "x-ratelimit-cost": "0.00911",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "access-control-expose-headers": "Request-Context",
+    "x-content-type-options": "nosniff",
+    "x-cache": "CONFIG_NOCACHE",
+    "date": "Thu, 17 Dec 2026 12:17:13 GMT"
+  },
+  "body": {
+    "repository": {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "name": "context-fixtures",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007",
+      "project": {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "ContextFixtures",
+        "description": "Throwaway: Spec 048 recordings. Will be deleted.",
+        "url": "https://dev.azure.com/xping-fixtures/_apis/projects/00000000-0000-0000-0000-000000000001",
+        "state": "wellFormed",
+        "revision": 29,
+        "visibility": "private",
+        "lastUpdateTime": "2026-12-16T15:17:05.987Z"
+      },
+      "size": 4994,
+      "remoteUrl": "https://xping-fixtures@dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures",
+      "sshUrl": "person@example.com:v3/xping-fixtures/ContextFixtures/context-fixtures",
+      "webUrl": "https://dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures",
+      "isDisabled": false,
+      "isInMaintenance": false
+    },
+    "pullRequestId": 2,
+    "codeReviewId": 2,
+    "status": "active",
+    "createdBy": {
+      "displayName": "maintainer",
+      "url": "https://spsprodneu1.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000003/_apis/Identities/00000000-0000-0000-0000-000000000004",
+      "_links": {
+        "avatar": {
+          "href": ""
+        }
+      },
+      "id": "00000000-0000-0000-0000-000000000004",
+      "uniqueName": "maintainer@example.com",
+      "imageUrl": "",
+      "descriptor": "D_1"
+    },
+    "creationDate": "2026-12-16T18:29:37.9117538Z",
+    "title": "Add the login page",
+    "description": "Adds the login page. Nothing else.",
+    "sourceRefName": "refs/heads/feature/login",
+    "targetRefName": "refs/heads/main",
+    "mergeStatus": "succeeded",
+    "isDraft": false,
+    "mergeId": "00000000-0000-0000-0000-000000000015",
+    "lastMergeSourceCommit": {
+      "commitId": "e55955470ecb60d9c87a395e6c20a67e091bb2b5",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/e55955470ecb60d9c87a395e6c20a67e091bb2b5"
+    },
+    "lastMergeTargetCommit": {
+      "commitId": "3d9941b9a5933ce7d1161d78bedabfeeeb46d757",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/3d9941b9a5933ce7d1161d78bedabfeeeb46d757"
+    },
+    "lastMergeCommit": {
+      "commitId": "502a8b41ea9fe41713e89c28b370572fe7ffa846",
+      "author": {
+        "name": "maintainer",
+        "email": "maintainer@example.com",
+        "date": "2026-12-16T18:29:38Z"
+      },
+      "committer": {
+        "name": "maintainer",
+        "email": "maintainer@example.com",
+        "date": "2026-12-16T18:29:38Z"
+      },
+      "comment": "Merge pull request 2 from feature/login into main",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/502a8b41ea9fe41713e89c28b370572fe7ffa846"
+    },
+    "reviewers": [],
+    "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2",
+    "_links": {
+      "self": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2"
+      },
+      "repository": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007"
+      },
+      "workItems": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/workitems"
+      },
+      "sourceBranch": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/refs/heads/feature/login"
+      },
+      "targetBranch": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/refs/heads/main"
+      },
+      "statuses": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/statuses"
+      },
+      "sourceCommit": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/e55955470ecb60d9c87a395e6c20a67e091bb2b5"
+      },
+      "targetCommit": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/3d9941b9a5933ce7d1161d78bedabfeeeb46d757"
+      },
+      "createdBy": {
+        "href": "https://spsprodneu1.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000003/_apis/Identities/00000000-0000-0000-0000-000000000004"
+      },
+      "iterations": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/iterations"
+      }
+    },
+    "supportsIterations": true,
+    "artifactId": "vstfs:///Git/PullRequestId/00000000-0000-0000-0000-000000000001%2f00000000-0000-0000-0000-000000000007%2f2"
+  }
+}

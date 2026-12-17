@@ -1,0 +1,76 @@
+{
+  "request": "POST /xping-fixtures/ContextFixtures/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/threads?api-version=7.1",
+  "status": 200,
+  "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "pragma": "no-cache",
+    "content-length": "2076",
+    "content-type": "application/json; charset=utf-8; api-version=7.1",
+    "expires": "-1",
+    "p3p": "CP=\"CAO DSP COR ADMa DEV CONo TELo CUR PSA PSD TAI IVDo OUR SAMi BUS DEM NAV STA UNI COM INT PHY ONL FIN PUR LOC CNT\"",
+    "x-frame-options": "SAMEORIGIN",
+    "x-ratelimit-cost": "0.01993",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "access-control-expose-headers": "Request-Context",
+    "x-content-type-options": "nosniff",
+    "x-cache": "CONFIG_NOCACHE",
+    "date": "Thu, 17 Dec 2026 12:17:14 GMT"
+  },
+  "body": {
+    "pullRequestThreadContext": null,
+    "id": 4,
+    "publishedDate": "2026-12-17T12:17:14.33Z",
+    "lastUpdatedDate": "2026-12-17T12:17:14.33Z",
+    "comments": [
+      {
+        "id": 1,
+        "parentCommentId": 0,
+        "author": {
+          "displayName": "ContextFixtures Build Service (xping-fixtures)",
+          "url": "https://spsprodneu1.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000003/_apis/Identities/00000000-0000-0000-0000-000000000008",
+          "_links": {
+            "avatar": {
+              "href": ""
+            }
+          },
+          "id": "00000000-0000-0000-0000-000000000008",
+          "uniqueName": "",
+          "imageUrl": "",
+          "descriptor": "D_3"
+        },
+        "content": "<!-- xping:check -->\nfirst",
+        "publishedDate": "2026-12-17T12:17:14.33Z",
+        "lastUpdatedDate": "2026-12-17T12:17:14.33Z",
+        "lastContentUpdatedDate": "2026-12-17T12:17:14.33Z",
+        "commentType": "text",
+        "_links": {
+          "self": {
+            "href": "https://dev.azure.com/xping-fixtures/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/threads/4/comments/1"
+          },
+          "repository": {
+            "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007"
+          },
+          "threads": {
+            "href": "https://dev.azure.com/xping-fixtures/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/threads/4"
+          },
+          "pullRequests": {
+            "href": "https://dev.azure.com/xping-fixtures/_apis/git/pullRequests/2"
+          }
+        }
+      }
+    ],
+    "status": "closed",
+    "threadContext": null,
+    "properties": null,
+    "identities": null,
+    "isDeleted": false,
+    "_links": {
+      "self": {
+        "href": "https://dev.azure.com/xping-fixtures/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/threads/4"
+      },
+      "repository": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007"
+      }
+    }
+  }
+}

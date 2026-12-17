@@ -1,0 +1,17 @@
+{
+  "key": "windows-x64/image:win25-vs2026/job:record-jobs:Test:windows",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "windows",
+    "arch": "x64",
+    "image": "win25-vs2026"
+  },
+  "job": {
+    "name": "record-jobs:Test:windows"
+  },
+  "runner": {
+    "name": "Azure Pipelines 1",
+    "type": "hosted",
+    "cpuCount": 4
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "provider": "azureDevOps",
+  "serverUrl": "https://dev.azure.com/xping-fixtures/",
+  "apiUrl": "https://dev.azure.com/xping-fixtures/",
+  "repository": "xping-fixtures/ContextFixtures/fixtures-owner/context-fixtures-gh",
+  "repositoryOnProvider": false,
+  "runProject": "ContextFixtures",
+  "event": "pullRequest",
+  "runId": "30",
+  "jobAttempt": "1",
+  "jobId": "00000000-0000-0000-0000-000000000043",
+  "runStartedAt": "2026-12-17T12:46:33+00:00",
+  "commitSha": "f1dc272bf4b72d8c4d9f5059e6ddd5e0567d03ba",
+  "branch": "feature/login",
+  "pullRequest": {
+    "number": 1,
+    "baseBranch": "main",
+    "headBranch": "feature/login",
+    "headSha": "0cac60ee33d1bf5e252473b742c83ea3a9c46e6e",
+    "isFork": false
+  },
+  "diffBase": {
+    "ref": "main"
+  },
+  "job": {
+    "name": "record-github:Test:unit"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "Azure Pipelines 1"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

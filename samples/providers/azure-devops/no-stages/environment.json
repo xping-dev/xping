@@ -1,0 +1,17 @@
+{
+  "key": "linux-x64/image:ubuntu26/job:record-no-stages:unit",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26"
+  },
+  "job": {
+    "name": "record-no-stages:unit"
+  },
+  "runner": {
+    "name": "Azure Pipelines 1",
+    "type": "hosted",
+    "cpuCount": 4
+  }
+}

@@ -49,7 +49,7 @@ Recorded on Azure DevOps Services in throwaway projects of the maintainer's test
 | `matrix` | a job with `strategy: matrix` of two legs | `SYSTEM_JOBNAME` is the leg; `SYSTEM_PHASENAME` the job (Spec 024 §5.3) |
 | `parallel` | a job with `strategy: parallel: 2` | `SYSTEM_JOBPOSITIONINPHASE`, `SYSTEM_TOTALJOBSINPHASE` (undocumented) and the slice's `SYSTEM_JOBNAME`; the slice is dropped from the key |
 | `retry` | `ci-default` with its job retried after a forced failure | `SYSTEM_JOBATTEMPT=2`; whether `SYSTEM_JOBID` changes from attempt 1 (§10, item 3) |
-| `windows`, `macos` | `ci-default` on `windows-latest` and `macOS-15` | `AGENT_OS`, `AGENT_OSARCHITECTURE` (the docs list `X86`, `X64`, `ARM`), `ImageOS`. `macOS-15` is an `X64` agent. What an Arm64 Mac reports is not recorded: Azure Pipelines offers those agents only in a pool billed by the minute |
+| `windows`, `macos` | `ci-default` on `windows-latest` and `macOS-15` | `AGENT_OS`, `AGENT_OSARCHITECTURE` (the docs list `X86`, `X64`, `ARM`), `ImageOS`. `macOS-15` is an `X64` agent. `self-hosted` ran on Linux Arm64, which reports `ARM64`. What an Arm64 Mac reports is not recorded: Azure Pipelines offers those agents only in a pool billed by the minute |
 | `self-hosted` | `ci-default` on a self-hosted agent in pool `fixture-pool` (a container agent on the maintainer's machine, removed once this is recorded) | candidates for `Runner.Pool` and `Runner.Type` (§3.3) |
 | `github-repo-pr` | a pipeline in the organization building a throwaway GitHub repo through a GitHub service connection, PR trigger | `BUILD_REPOSITORY_PROVIDER=GitHub` (the same rule covers `GitHubEnterprise`, hand-written) → `RepositoryOnProvider: false`; PR number from `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (§9) |
 
@@ -76,12 +76,14 @@ Build ids, PR ids and SHAs are kept: they belong to the deleted projects and the
 
 ### 3.3 Pool and runner type
 
-No documented variable gives the agent pool or whether the agent is Microsoft-hosted. Phase 1 compares `ci-default` and `self-hosted`: a variable whose value is the pool name (`fixture-pool`) becomes `Runner.Pool`'s source; a variable that differs between the two only by kind of agent (candidates seen in agent sources: `AGENT_ISSELFHOSTED`, `AGENT_CLOUDID`) becomes `Runner.Type`'s. A candidate is taken only when it is set by the agent on both kinds and isn't a name a team chose for the agent. If none qualifies, the field is `—` on Azure DevOps for good, and Spec 008 §4 and Spec 024 §4.2 drop the †. Never the API (Spec 024 §4.2).
+**Result:** `Runner.Type` reads `AGENT_ISSELFHOSTED`, which the agent sets to `0` on a Microsoft-hosted agent and `1` on a self-hosted one. `Runner.Pool` stays `—`: no variable held the pool's name. `AGENT_CLOUDID` also differs (empty when self-hosted), but says less directly what is asked.
+
+How it was decided: no documented variable gives the agent pool or whether the agent is Microsoft-hosted. Phase 1 compares `ci-default` and `self-hosted`: a variable whose value is the pool name (`fixture-pool`) becomes `Runner.Pool`'s source; a variable that differs between the two only by kind of agent (candidates seen in agent sources: `AGENT_ISSELFHOSTED`, `AGENT_CLOUDID`) becomes `Runner.Type`'s. A candidate is taken only when it is set by the agent on both kinds and isn't a name a team chose for the agent. If none qualifies, the field is `—` on Azure DevOps for good, and Spec 008 §4 and Spec 024 §4.2 drop the †. Never the API (Spec 024 §4.2).
 
 ### 3.4 Tests
 
 - `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` gives `expected.json` byte for byte, and no XPD020.
-- `TheFixturesAreScrubbed`: no email outside `@example.com`; every GUID is a placeholder; names are only the placeholders; no `SYSTEM_ACCESSTOKEN` key; no JWT shape (`eyJ` followed by two `.`-separated base64url parts).
+- `TheFixturesAreScrubbed`: no email outside `@example.com`; every GUID is a placeholder; names are only the placeholders; no `SYSTEM_ACCESSTOKEN` key; no base64 JSON (`eyJ…`): neither a JWT nor the context in a sign-in redirect.
 
 Spec 008 §13's Azure DevOps reader tests stay; those whose case is now recorded read the recorded fixture.
 
@@ -96,7 +98,7 @@ Builds belong to the pipeline's project, which may not be the repo's (§9), so t
 1. Only when `context.RunStartedAt` is `null`: `GET {runProject}/_apis/build/builds/{runId}` → `startTime` = `RunStartedAt`. A retry resets the build's `startTime` to the retry's (recorded; `queueTime` stays). Azure DevOps has no run attempt (Spec 008 §3.1).
 2. Always: `GET {runProject}/_apis/build/builds/{runId}/timeline` → `records[]`.
 
-The job is the record with `type: "Job"` and `id` equal to `ProviderContext.JobId` (`SYSTEM_JOBID`, "a unique identifier for a single attempt of a single job", §9), compared ignoring case. It is taken only when its `attempt` (a JSON integer) equals `JobAttempt` parsed as a positive integer (invariant culture; a `JobAttempt` that doesn't parse leaves `JobStartedAt` `null` with "job attempt unknown"); another attempt's record would give a retried job the first attempt's start. Its `startTime` is `JobStartedAt`. No runner-name match is needed: unlike GitHub, the job id identifies the record, so a matrix or a reused agent name can't confuse it.
+The job is the record with `type: "Job"` and `id` equal to `ProviderContext.JobId` (`SYSTEM_JOBID`, "a unique identifier for a single attempt of a single job", §9; recorded, it is unique only within a run: the same job has the same id in every run, so it is looked up in this run's timeline only), compared ignoring case. It is taken only when its `attempt` (a JSON integer) equals `JobAttempt` parsed as a positive integer (invariant culture; a `JobAttempt` that doesn't parse leaves `JobStartedAt` `null` with "job attempt unknown"); another attempt's record would give a retried job the first attempt's start. Its `startTime` is `JobStartedAt`. No runner-name match is needed: unlike GitHub, the job id identifies the record, so a matrix or a reused agent name can't confuse it.
 
 ### 4.2 Outcomes
 
@@ -221,7 +223,7 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
 
 `Xping.Providers.AzureDevOps.Tests/Context`: §3.4, and `TheJobIdIsReadAndShapeChecked` / `AGitHubRepoTakesThePullRequestNumber` (`GitHub` and `GitHubEnterprise`) / `AGitHubRepoIsNotOnTheProvider` / `AGitHubRepoGetsNoProviderApi` / `ACrossProjectRepoNamesItsOwnProject` / `ARepoNamedLikeItsProjectHasAShortUri` (hand-written: `https://dev.azure.com/org/_git/Shop`, the visualstudio.com and Server forms) / `AMissingRepositoryProviderIsXPD020AndStaysOnTheProvider`.
 
-`Xping.Providers.Abstractions.Tests`: `ARepositoryOffTheProviderIsUnsupported` (`ApiLookups` says `UnsupportedRepository` even without a token; `Comment` says it on a PR without a token, and `NotAPullRequest` on a push).
+`Xping.Providers.Abstractions.Tests`: the "not on provider" rows of `ProviderCapabilitiesTests`' table (`ApiLookups` says `UnsupportedRepository` even without a token; `Comment` says it on a PR without a token, and `NotAPullRequest` on a push).
 
 No test touches the network; recorded files only (AGENTS.md).
 

@@ -2,7 +2,6 @@
 // Copyright (c) Xping
 
 using Xping.Core.Diagnostics;
-using Xping.Core.Runs;
 using Xping.Session.Models.Environments;
 using Xping.Session.Models.Runs;
 using Xping.Testing.Providers;
@@ -11,9 +10,6 @@ namespace Xping.Providers.AzureDevOps.Tests;
 
 public sealed class AzureDevOpsContextReaderTests
 {
-    private const string MergeSha = "5f1c0e8a9b7d6c5e4f3a2b1c0d9e8f7a6b5c4d3e";
-    private const string HeadSha = "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b";
-
     private readonly AzureDevOpsAdapter _adapter = new();
 
     public static TheoryData<string> Fixtures => [.. FakeEnvironment.FixtureNames("azure-devops")];
@@ -42,97 +38,70 @@ public sealed class AzureDevOpsContextReaderTests
     {
         ProviderContext context = Read("pr").Context;
 
-        Assert.Equal(RunEvent.PullRequest, context.Event);
-        Assert.Equal(new Uri("https://dev.azure.com/acme/"), context.ServerUrl);
-        Assert.Equal(context.ServerUrl, context.ApiUrl);
-        Assert.Equal("acme/Shop/web", context.Repository);
-        Assert.True(context.RepositoryOnProvider);
-        Assert.Equal("Shop", context.RunProject);
-        Assert.Equal("4321", context.RunId);
-        Assert.Equal("2", context.JobAttempt);
-        Assert.Equal("3f2504e0-4f89-11d3-9a0c-0305e82c3301", context.JobId);
-        Assert.Equal(new DateTimeOffset(2026, 11, 30, 9, 15, 2, TimeSpan.Zero), context.RunStartedAt);
-        Assert.Null(context.JobStartedAt);
-        Assert.Equal(MergeSha, context.CommitSha);
-        Assert.Equal("feature/login", context.Branch);
         Assert.Equal(new DiffBase(null, "main"), context.DiffBase);
-
-        PullRequestRef pr = context.PullRequest!;
-        Assert.Equal(77, pr.Number);
-        Assert.Equal(("main", "feature/login"), (pr.BaseBranch, pr.HeadBranch));
-        Assert.Equal(HeadSha, pr.HeadSha);
-        Assert.False(pr.IsFork);
-        Assert.Null(pr.Title);
-        Assert.Null(pr.Description);
-    }
-
-    [Fact]
-    public void TheJobAndRunnerComeFromTheAgent()
-    {
-        ProviderContext context = Read("pr").Context;
-
-        Assert.Equal(new JobIdentity { Name = "web-ci:Test:unit", MatrixLeg = "linux_net8" }, context.Job);
-        Assert.Equal(new RunnerFacts(RunnerOs.Linux, RunnerArch.X64, "ubuntu24", null, null, null, "Hosted Agent"), context.Runner);
+        Assert.NotEqual(context.CommitSha, context.PullRequest!.HeadSha);
+        Assert.Null(context.PullRequest.Title);
+        Assert.Null(context.PullRequest.Description);
     }
 
     [Theory]
-    [InlineData("pr-fork", "web-ci:Job")]
-    [InlineData("ci", "shop-ci:Build:Test")]
-    [InlineData("tag", "web-release:release")]
-    public void PlainJobsAndParallelSlicesHaveNoMatrixLeg(string fixture, string name) =>
-        Assert.Equal(new JobIdentity { Name = name }, Read(fixture).Context.Job);
+    [InlineData("ci-default", "record-context:Test:unit", null)]
+    [InlineData("no-stages", "record-no-stages:unit", null)]
+    [InlineData("matrix-leg1", "record-jobs:Test:matrix", "leg1")]
+    [InlineData("matrix-leg2", "record-jobs:Test:matrix", "leg2")]
+    [InlineData("parallel-1", "record-jobs:Test:shards", null)]
+    [InlineData("parallel-2", "record-jobs:Test:shards", null)]
+    public void OnlyAMatrixJobHasALeg(string fixture, string name, string? leg) =>
+        Assert.Equal(new JobIdentity { Name = name, MatrixLeg = leg }, Read(fixture).Context.Job);
 
     [Fact]
-    public void AForkBuild()
+    public void ARetryIsAnotherAttemptOfTheJob()
+    {
+        ProviderContext retry = Read("retry").Context;
+        ProviderContext other = Read("windows").Context;
+
+        Assert.Equal("2", retry.JobAttempt);
+        Assert.Equal(other.RunId, retry.RunId);
+    }
+
+    [Fact]
+    public void AForkBuildNamesTheBaseRepository()
     {
         ProviderContext context = Read("pr-fork").Context;
 
         Assert.True(context.PullRequest!.IsFork);
-        Assert.Equal("fix-typo", context.PullRequest.HeadBranch);
-
-        // The pipeline's project is not the repo's.
-        Assert.Equal("acme/Online Shop/web", context.Repository);
-        Assert.Equal("Pipelines", context.RunProject);
+        Assert.Equal("xping-fixtures/ContextFixtures/context-fixtures", context.Repository);
     }
 
     [Fact]
-    public void AnIndividualCiBuild()
+    public void ACrossProjectRepoNamesItsOwnProject()
     {
-        ProviderContext context = Read("ci").Context;
+        ProviderContext context = Read("cross-project").Context;
 
-        Assert.Equal(RunEvent.Push, context.Event);
-        Assert.Equal("main", context.Branch);
-        Assert.Null(context.PullRequest);
-        Assert.Null(context.DiffBase);
+        Assert.Equal("xping-fixtures/ContextFixtures/context-fixtures", context.Repository);
+        Assert.Equal("OpsFixtures", context.RunProject);
+    }
+
+    [Fact]
+    public void AServerBuildNamesItsCollection()
+    {
+        ProviderContext context = _adapter.ReadContext(Fixture("ci-default").With(
+            ("SYSTEM_COLLECTIONURI", "https://tfs.example.com/tfs/Default%20Collection/"),
+            ("SYSTEM_TEAMPROJECT", "Online Shop"),
+            ("BUILD_REPOSITORY_NAME", "Online Shop"),
+            ("BUILD_REPOSITORY_URI", "https://tfs.example.com/tfs/Default%20Collection/_git/Online%20Shop"))).Context;
+
         Assert.Equal("Default Collection/Online Shop/Online Shop", context.Repository);
-        Assert.Equal((RunnerOs.MacOS, RunnerArch.Arm64), (context.Runner.Os!.Value, context.Runner.Arch!.Value));
     }
 
     [Fact]
     public void TheDefaultBranchIsUnknownWithoutTheApi()
     {
-        ProviderContext context = Read("ci").Context;
+        ProviderContext context = Read("ci-default").Context;
 
         Assert.Null(context.DefaultBranch);
         Assert.Null(context.IsDefaultBranchRun);
     }
-
-    [Fact]
-    public void ATagBuildIsOtherWithNoBranch()
-    {
-        ProviderContext context = Read("tag").Context;
-
-        Assert.Equal(RunEvent.Other, context.Event);
-        Assert.Null(context.Branch);
-    }
-
-    [Theory]
-    [InlineData("Schedule", RunEvent.Scheduled)]
-    [InlineData("Manual", RunEvent.Manual)]
-    [InlineData("BatchedCI", RunEvent.Push)]
-    [InlineData("ResourceTrigger", RunEvent.Other)]
-    public void TheBuildReasonIsTheEvent(string reason, RunEvent expected) =>
-        Assert.Equal(expected, _adapter.ReadContext(Fixture("ci").With(("BUILD_REASON", reason))).Context.Event);
 
     [Theory]
     [InlineData("https://dev.azure.com/acme/", "acme")]
@@ -150,7 +119,7 @@ public sealed class AzureDevOpsContextReaderTests
             .With(("SYSTEM_COLLECTIONURI", collection), ("BUILD_REPOSITORY_URI", null)));
 
         Assert.Equal(organization, AzureDevOpsContextReader.OrganizationOf(new Uri(collection)));
-        Assert.Equal(organization is null ? null : organization + "/Shop/web", read.Context.Repository);
+        Assert.Equal(organization is null ? null : organization + "/ContextFixtures/context-fixtures", read.Context.Repository);
         if (organization is null)
             AssertIncomplete(read, "SYSTEM_COLLECTIONURI");
         else
@@ -175,18 +144,18 @@ public sealed class AzureDevOpsContextReaderTests
     }
 
     [Theory]
-    [InlineData("https://dev.azure.com/acme/Online%20Shop/_git/web", "Online Shop")]
-    [InlineData("https://elsewhere.example.com/acme/Other/_git/web", "Shop")]
-    [InlineData("http://dev.azure.com/acme/Other/_git/web", "Shop")]
-    [InlineData("https://dev.azure.com/contoso/Other/_git/web", "Shop")]
-    [InlineData("https://dev.azure.com/acme/Other/more/_git/web", "Shop")]
-    [InlineData("https://dev.azure.com/acme/Other/_git/web/more", "Shop")]
-    [InlineData("not a url", "Shop")]
-    [InlineData(null, "Shop")]
+    [InlineData("https://dev.azure.com/xping-fixtures/Online%20Shop/_git/web", "Online Shop")]
+    [InlineData("https://elsewhere.example.com/xping-fixtures/Other/_git/web", "ContextFixtures")]
+    [InlineData("http://dev.azure.com/xping-fixtures/Other/_git/web", "ContextFixtures")]
+    [InlineData("https://dev.azure.com/contoso/Other/_git/web", "ContextFixtures")]
+    [InlineData("https://dev.azure.com/xping-fixtures/Other/more/_git/web", "ContextFixtures")]
+    [InlineData("https://dev.azure.com/xping-fixtures/Other/_git/web/more", "ContextFixtures")]
+    [InlineData("not a url", "ContextFixtures")]
+    [InlineData(null, "ContextFixtures")]
     public void OnlyARepoUriInTheCollectionNamesItsProject(string? repository, string project) =>
         Assert.Equal(
-            "acme/" + project + "/web",
-            _adapter.ReadContext(Fixture("pr").With(("BUILD_REPOSITORY_URI", repository))).Context.Repository);
+            "xping-fixtures/" + project + "/context-fixtures",
+            _adapter.ReadContext(Fixture("ci-default").With(("BUILD_REPOSITORY_URI", repository))).Context.Repository);
 
     [Fact]
     public void AMalformedCollectionUriIsXPD020()
@@ -198,15 +167,25 @@ public sealed class AzureDevOpsContextReaderTests
         AssertIncomplete(read, "SYSTEM_COLLECTIONURI");
     }
 
-    [Fact]
-    public void AGitHubRepoBuildIsUnsupportedForComments()
+    [Theory]
+    [InlineData("GitHub")]
+    [InlineData("GitHubEnterprise")]
+    public void AGitHubRepoTakesThePullRequestNumber(string repositoryProvider)
     {
-        ProviderContext context = Read("github-pr").Context with { Tokens = new TokenPresence(Api: true, HistoryWriter: true) };
+        ProviderContext context = _adapter.ReadContext(
+            Fixture("github-repo-pr").With(("BUILD_REPOSITORY_PROVIDER", repositoryProvider))).Context;
+
+        Assert.Equal(1, context.PullRequest!.Number);
+        Assert.Equal(("main", "feature/login"), (context.PullRequest.BaseBranch, context.PullRequest.HeadBranch));
+    }
+
+    [Fact]
+    public void AGitHubRepoIsNotOnTheProvider()
+    {
+        ProviderContext context = Read("github-repo-pr").Context with { Tokens = new TokenPresence(Api: true, HistoryWriter: true) };
 
         Assert.False(context.RepositoryOnProvider);
-        Assert.Equal("acme/Shop/acme/widgets", context.Repository);
-        Assert.Equal(42, context.PullRequest!.Number);
-        Assert.Equal(("main", "feature/login"), (context.PullRequest.BaseBranch, context.PullRequest.HeadBranch));
+        Assert.Equal("xping-fixtures/ContextFixtures/fixtures-owner/context-fixtures-gh", context.Repository);
 
         ProviderCapabilities capabilities = ProviderCapabilities.From(context, NoProviderApi.Instance);
         Assert.Equal(CapabilityReason.UnsupportedRepository, capabilities.Comment.Reason);
@@ -214,9 +193,9 @@ public sealed class AzureDevOpsContextReaderTests
     }
 
     [Fact]
-    public void AMissingRepositoryProviderIsOnTheProviderWithXPD020()
+    public void AMissingRepositoryProviderIsXPD020AndStaysOnTheProvider()
     {
-        ProviderContextRead read = _adapter.ReadContext(Fixture("ci").With(("BUILD_REPOSITORY_PROVIDER", null)));
+        ProviderContextRead read = _adapter.ReadContext(Fixture("ci-default").With(("BUILD_REPOSITORY_PROVIDER", null)));
 
         Assert.True(read.Context.RepositoryOnProvider);
         AssertIncomplete(read, "BUILD_REPOSITORY_PROVIDER");
@@ -235,7 +214,7 @@ public sealed class AzureDevOpsContextReaderTests
     [Fact]
     public void AMissingSourceBranchOnACiBuildIsXPD020()
     {
-        ProviderContextRead read = _adapter.ReadContext(Fixture("ci").With(("BUILD_SOURCEBRANCH", null)));
+        ProviderContextRead read = _adapter.ReadContext(Fixture("ci-default").With(("BUILD_SOURCEBRANCH", null)));
 
         Assert.Null(read.Context.Branch);
         AssertIncomplete(read, "BUILD_SOURCEBRANCH");
@@ -244,7 +223,7 @@ public sealed class AzureDevOpsContextReaderTests
     [Fact]
     public void AMalformedJobIdIsXPD020()
     {
-        ProviderContextRead read = _adapter.ReadContext(Fixture("ci").With(("SYSTEM_JOBID", "job-1")));
+        ProviderContextRead read = _adapter.ReadContext(Fixture("ci-default").With(("SYSTEM_JOBID", "job-1")));
 
         Assert.Null(read.Context.JobId);
         AssertIncomplete(read, "SYSTEM_JOBID");

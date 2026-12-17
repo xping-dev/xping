@@ -122,19 +122,19 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `DefaultBranch` | event `repository.default_branch` when the payload has it; on `schedule`, `Branch` (scheduled workflows run only on the default branch); else API | `CI_DEFAULT_BRANCH`, except `null` when `CI_PROJECT_ID` and `CI_MERGE_REQUEST_PROJECT_ID` are both set and different (a pipeline in the fork, where it is the fork's) | API |
 | `PullRequest.Number` | event `pull_request.number`; on `workflow_run`, `workflow_run.pull_requests[0].number` when the array has one entry, else API | `CI_MERGE_REQUEST_IID` | `SYSTEM_PULLREQUEST_PULLREQUESTID`; on a GitHub repo (`BUILD_REPOSITORY_PROVIDER` `GitHub` or `GitHubEnterprise`) `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER` (there `PULLREQUESTID` is GitHub's internal id, Spec 048 §9) |
 | `PullRequest.BaseBranch` / `HeadBranch` | `GITHUB_BASE_REF` / `GITHUB_HEAD_REF`; on `workflow_run` (empty there), `workflow_run.pull_requests[0].base.ref` / `.head.ref` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` / `…_SOURCE_BRANCH_NAME` | `SYSTEM_PULLREQUEST_TARGETBRANCH` / `…_SOURCEBRANCH` (stripped) |
-| `PullRequest.HeadSha` | event `pull_request.head.sha`; on `workflow_run`, `workflow_run.head_sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` † |
+| `PullRequest.HeadSha` | event `pull_request.head.sha`; on `workflow_run`, `workflow_run.head_sha` | `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, else `CI_COMMIT_SHA` | `SYSTEM_PULLREQUEST_SOURCECOMMITID` |
 | `PullRequest.IsFork` | event `pull_request.head.repo.full_name` ≠ `base.repo.full_name` (`head.repo` `null`: deleted fork, `true`); on `workflow_run`, `workflow_run.head_repository.full_name` ≠ `repository.full_name` | `CI_MERGE_REQUEST_SOURCE_PROJECT_ID` ≠ `CI_MERGE_REQUEST_PROJECT_ID` | `SYSTEM_PULLREQUEST_ISFORK` |
 | `TriggeringRun` | `workflow_run`: `.head_sha`, `.head_repository.full_name`, fork as in `PullRequest.IsFork`, `IsPullRequest` from `.event`; else unset | — | — |
 | `PullRequest.Title` / `Description` | event `pull_request.title` / `.body` | `CI_MERGE_REQUEST_TITLE` / `CI_MERGE_REQUEST_DESCRIPTION` (GitLab cuts it at 2 700 characters; used as is. Empty or unset: `null`, no XPD020; Spec 049 §4.2) | API |
 | `PullRequest.Author` | event `pull_request.user.login`, `IsBot` when `.user.type` is `Bot`, on `pull_request` and `pull_request_target`; a login not matching Spec 050 §3.2's shape, or no `user`, is `null` without XPD020; `null` on `workflow_run` | — | — |
 | `DiffBase` | PR: event `pull_request.base.sha`; merge queue: event `merge_group.base_sha` | `CI_MERGE_REQUEST_DIFF_BASE_SHA` (Spec 049 §4.6) | `Ref` only: the target branch. Spec 011 uses the merge commit's first parent when `CommitSha` is the provider's merge, else the merge base with `origin/<target>` (Spec 011 §4). |
-| `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` † (Spec 024 §5.3) |
-| `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice † (Spec 024 §5.3) |
-| `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents † |
-| `Runner.Pool` | — | — | a variable, if Spec 048 finds one †; never the API, since key parts must not depend on a token (Spec 024 §4.2) |
+| `Job.Name` | `<workflow file>:<GITHUB_JOB>`, the file from `GITHUB_WORKFLOW_REF` (Spec 024 §5.1) | `CI_JOB_NAME` without its shard and matrix suffixes (Spec 024 §5.2) | `BUILD_DEFINITIONNAME:SYSTEM_STAGENAME:SYSTEM_PHASENAME` (Spec 024 §5.3) |
+| `Job.MatrixLeg` | — (`init` passes `--env`, Spec 024 §7) | the `[…]` suffix of `CI_JOB_NAME` (Spec 024 §5.2) | `SYSTEM_JOBNAME` unless a plain job or a `parallel` slice (Spec 024 §5.3) |
+| `Runner.Image` | `ImageOS` | — | `ImageOS` on Microsoft-hosted agents |
+| `Runner.Pool` | — | — | — (no variable holds it, Spec 048 §3.3; never the API, since key parts must not depend on a token, Spec 024 §4.2) |
 | `Runner.Os`, `Runner.Arch` | `RUNNER_OS`, `RUNNER_ARCH` | — (process) | `AGENT_OS`, `AGENT_OSARCHITECTURE` |
 | `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal, duplicates and blanks dropped) | — |
-| `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — † | — † |
+| `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — † | `AGENT_ISSELFHOSTED` (`0` → `Hosted`, `1` → `SelfHosted`; undocumented) |
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
 | `Tokens.HistoryWriter` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` |
