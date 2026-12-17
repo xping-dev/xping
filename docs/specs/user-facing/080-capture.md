@@ -324,7 +324,7 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 | Re-run raw files | In the system temp folder, deleted at the end (§4.5). In the repo, a `**/*.trx` glob would read them as first-run results. |
 | Stale first-run files | Only files written during the first run (§2) are imported. An earlier run's TRX in `TestResults/` is not this run. |
 | Which tests | Spec 032 §4.1's "fails" on the first run. Indistinct ones go to Spec 081, which skips them visibly. Cap by key order. |
-| Caps | 10 tests, 2 attempts, the first run's wall time (at least 60 s) for all re-runs: re-runs at most double the step. Phase 3 measures them (§16). |
+| Caps | 10 tests, 2 attempts, the first run's wall time (at least 60 s) for all re-runs: re-runs at most double the step. Measured in phase 3 and kept (below). |
 | Early stop | None: both attempts run (§4.5). |
 | Identity of a re-run execution | The first run's identity and target (§4.6). A re-run read from TRX when the first run was JUnit would otherwise be another test. |
 | Config errors | XPD068, the command still runs, nothing is captured (§4.1). Q29 allows no exit 2. |
@@ -332,6 +332,14 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 | Command arguments in `summary.json` | Not recorded: they may hold secrets and the artifact leaves the job (§5.2). |
 | Re-run output | Passed through (§7). |
 | Ctrl+C forwarding | Not in a terminal, where the process group already delivers it (§4.2). |
+- **Caps, measured** (phase 3, 2026-12-17; macOS arm64, .NET SDK 10.0.404, xUnit v3 on MTP, `capture -- dotnet test --project … --report-xunit-junit`; times from `summary.json`). An attempt costs a fixed start-up plus the selected tests' own time, not the size of the suite: Spec 081 batches every selected test into one filter, and the build is skipped.
+
+  | Project | First run | Re-run | Attempt 1 | Attempt 2 | Re-runs add |
+  |---|---|---|---|---|---|
+  | `samples/rerun/xunit-v3` (4 tests, 3 fail) | 1.9 s | 3 tests | 1.1 s | 1.0 s | 2.1 s |
+  | Same, plus 10 failing tests of 200 ms and 300 passing of 20 ms (two runs) | 9.5–9.9 s | 10 of 13 (3 `testCap`) | 2.4–2.5 s | 2.4–2.5 s | 4.9–5.0 s |
+
+  Each attempt is two invocations (Spec 081 §6): `--filter`, which xUnit v3 rejects (exit 5) in about 0.3 s, then `--filter-method` (0.7 s for 3 trivial tests; 2.15 s for 10 tests of 200 ms). So two attempts add about 2 × (1 s + the selected tests' time): half the first run on a 10-second suite, less on a real one. The 60 s floor is never reached here; it bounds slow or hanging tests, where a re-run costs what the test does. The defaults stay: 10 tests cover a usual failing PR, the second attempt costs as little as the first, and the time cap keeps the worst case at double the step.
 - **Demoted theory cases share one key** (settled before phase 2). Spec 002 §7 step 3 gives every case of a demoted method the method key without `identity.indistinct`, so §4.4 would re-run it and §4.6 would read its cases' executions as one test's attempts: one case that fails beside two that pass reads as flaky, or the failure is missed. It happened without `capture` too (`check` on a truncated-name theory). Fixed in run assembly: one session with several executions of a test in one slot sets `SharedKey` on its attempts (Spec 023 §5.5); XP005 and §4.4 treat it as `Indistinct`. History keeps one method-level run: failed when any case failed, never flaky (Spec 006 §5.2). Cost: demoted theories get no re-run evidence. Not `Indistinct` itself: Spec 006's projection drops those.
 
 ## 11. Fixtures
@@ -381,7 +389,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 
 ## 13. Risks
 
-- **Extra CI time** (breakdown). Bounded by the three caps; phase 3 measures them on the .NET sample and adjusts the defaults in the same PR.
+- **Extra CI time** (breakdown). Bounded by the three caps; measured in phase 3 on the .NET sample: two attempts add about 2 × (1 s + the selected tests' time), and the defaults stay (§10).
 - **Side effects of re-runs** (shared databases, files). A re-run is the same test the team already runs; it runs alone, after the others, so it may see state they left. That is the "order-dependent" evidence (Spec 032 §8), not noise.
 - **Read as a retry tool** (breakdown). The exit-code rule (§9), the closing line of §7 and the docs say "evidence only".
 - **Re-run format differs from the first run's.** Spec 081's VSTest builder writes TRX; a first run read from JUnit signs the same failure differently (Spec 021 §17). XP005's verdict doesn't depend on it, but its message loses "the same way". Spec 081 could match the first run's format from the argv later.
