@@ -29,7 +29,7 @@ internal sealed partial class ProviderContextSource(
     // built then); a local or ambiguous run creates none. Creating it makes no call.
     private static readonly TimeSpan ApiTimeout = TimeSpan.FromSeconds(10);
 
-    private readonly Lazy<HttpClient> _http = new(CreateHttpClient);
+    private HttpClient? _http;
     private ProviderResolution? _resolution;
     private ProviderChoice _choice;
 
@@ -58,8 +58,8 @@ internal sealed partial class ProviderContextSource(
     /// <param name="time">The clock a rate limit's reset time is measured with.</param>
     /// <returns>The client; <see langword="null"/> before <see cref="Resolve"/> or without a provider.</returns>
     public IVcsProvider? CreateCommentClient(TimeProvider time) =>
-        _resolution is { Adapter: { } adapter, Context: not null }
-            ? adapter.CreateCommentClient(_http.Value, time)
+        _resolution is { Adapter: { } adapter, Context: not null } && _http is not null
+            ? adapter.CreateCommentClient(_http, time)
             : null;
 
     /// <summary>Where the detected provider's CI summary goes (Spec 036 §4). Pure: env and the process ID.</summary>
@@ -69,11 +69,7 @@ internal sealed partial class ProviderContextSource(
             ? adapter.ReadSummaryTarget(environment, Environment.ProcessId)
             : null;
 
-    public void Dispose()
-    {
-        if (_http.IsValueCreated)
-            _http.Value.Dispose();
-    }
+    public void Dispose() => _http?.Dispose();
 
     private ProviderResolution Detect(ProviderChoice choice)
     {
@@ -94,7 +90,8 @@ internal sealed partial class ProviderContextSource(
         foreach (string secret in secrets.All)
             Redaction.AddSecret(secret);
 
-        IProviderApi api = detection.Adapter.CreateApi(detection.Context, secrets, _http.Value);
+        _http = CreateHttpClient(detection.Context.ApiUrl, logger);
+        IProviderApi api = detection.Adapter.CreateApi(detection.Context, secrets, _http);
         ProviderContext context = detection.Context with
         {
             Capabilities = ProviderCapabilities.From(detection.Context, api),
@@ -115,13 +112,21 @@ internal sealed partial class ProviderContextSource(
         return new ProviderResolution(detection.Adapter, context, secrets, api, detection.Diagnostics);
     }
 
-    private static HttpClient CreateHttpClient()
+    private static HttpClient CreateHttpClient(Uri? apiUrl, ILogger logger)
     {
-#pragma warning disable CA2000 // The client owns the handler and disposes it with itself.
-        var handler = new SocketsHttpHandler { AllowAutoRedirect = false };
+#pragma warning disable CA2000 // The client owns the handler chain and disposes it with itself.
+        return new HttpClient(CreateHandler(apiUrl, logger), disposeHandler: true) { Timeout = ApiTimeout };
 #pragma warning restore CA2000
-        return new HttpClient(handler, disposeHandler: true) { Timeout = ApiTimeout };
     }
+
+    // One verbose line per call (Spec 047 §7), over a handler that refuses redirects.
+    internal static DelegatingHandler CreateHandler(Uri? apiUrl, ILogger logger) =>
+        new RequestLogHandler(apiUrl, logger, TimeProvider.System)
+        {
+#pragma warning disable CA2000 // Disposed with the handler that wraps it.
+            InnerHandler = new SocketsHttpHandler { AllowAutoRedirect = false },
+#pragma warning restore CA2000
+        };
 
     [LoggerMessage(Level = LogLevel.Information, Message = "No CI provider detected: running the local path.")]
     private static partial void LogNoProvider(ILogger logger);

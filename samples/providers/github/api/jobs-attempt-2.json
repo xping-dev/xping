@@ -1,0 +1,247 @@
+{
+  "request": "GET /repos/xping-fixtures/context-fixtures/actions/runs/48536118121/attempts/2/jobs?per_page=100&page=1",
+  "status": 200,
+  "headers": {
+    "date": "Thu, 10 Dec 2026 11:31:58 GMT",
+    "content-type": "application/json; charset=utf-8",
+    "content-length": "7420",
+    "cache-control": "private, max-age=60, s-maxage=60",
+    "vary": "Accept, Authorization, Cookie, X-GitHub-OTP,Accept-Encoding, Accept, X-Requested-With",
+    "etag": "\"df760fee43b8147b90f461f93d9a1e586f243d92b6efbe1b4dc51ef4235e4618\"",
+    "x-github-media-type": "github.v3; format=json",
+    "x-accepted-github-permissions": "actions=read",
+    "x-github-api-version-selected": "2022-11-28",
+    "access-control-expose-headers": "ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning",
+    "access-control-allow-origin": "*",
+    "strict-transport-security": "max-age=31536000; includeSubdomains; preload",
+    "x-frame-options": "deny",
+    "x-content-type-options": "nosniff",
+    "x-xss-protection": "0",
+    "referrer-policy": "origin-when-cross-origin, strict-origin-when-cross-origin",
+    "content-security-policy": "default-src 'none'",
+    "server": "github.com",
+    "x-ratelimit-limit": "5000",
+    "x-ratelimit-remaining": "4984",
+    "x-ratelimit-reset": "1796905850",
+    "x-ratelimit-used": "16",
+    "x-ratelimit-resource": "core",
+    "x-github-edge-region": "iad"
+  },
+  "body": {
+    "total_count": 3,
+    "jobs": [
+      {
+        "id": 149116469828,
+        "run_id": 48536118121,
+        "workflow_name": "record-api",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/xping-fixtures/context-fixtures/actions/runs/48536118121",
+        "run_attempt": 2,
+        "node_id": "N_1",
+        "head_sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+        "url": "https://api.github.com/repos/xping-fixtures/context-fixtures/actions/jobs/149116469828",
+        "html_url": "https://github.com/xping-fixtures/context-fixtures/actions/runs/48536118121/job/149116469828",
+        "status": "in_progress",
+        "conclusion": null,
+        "created_at": "2026-12-10T11:31:52Z",
+        "started_at": "2026-12-10T11:31:55Z",
+        "completed_at": null,
+        "name": "lookups",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-10T11:31:55Z",
+            "completed_at": "2026-12-10T11:31:56Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-10T11:31:56Z",
+            "completed_at": "2026-12-10T11:31:57Z"
+          },
+          {
+            "name": "Record",
+            "status": "in_progress",
+            "conclusion": null,
+            "number": 3,
+            "started_at": "2026-12-10T11:31:57Z",
+            "completed_at": null
+          },
+          {
+            "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "status": "pending",
+            "conclusion": null,
+            "number": 4,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Run exit 1",
+            "status": "pending",
+            "conclusion": null,
+            "number": 5,
+            "started_at": null,
+            "completed_at": null
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "pending",
+            "conclusion": null,
+            "number": 10,
+            "started_at": null,
+            "completed_at": null
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/xping-fixtures/context-fixtures/check-runs/149116469828",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000000025,
+        "runner_name": "GitHub Actions 1000000025",
+        "runner_group_id": 0,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 149116472290,
+        "run_id": 48536118121,
+        "workflow_name": "record-api",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/xping-fixtures/context-fixtures/actions/runs/48536118121",
+        "run_attempt": 2,
+        "node_id": "N_2",
+        "head_sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+        "url": "https://api.github.com/repos/xping-fixtures/context-fixtures/actions/jobs/149116472290",
+        "html_url": "https://github.com/xping-fixtures/context-fixtures/actions/runs/48536118121/job/149116472290",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-10T11:31:52Z",
+        "started_at": "2026-12-10T11:30:48Z",
+        "completed_at": "2026-12-10T11:30:53Z",
+        "name": "no-permissions",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-10T11:30:49Z",
+            "completed_at": "2026-12-10T11:30:50Z"
+          },
+          {
+            "name": "Record",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-10T11:30:50Z",
+            "completed_at": "2026-12-10T11:30:50Z"
+          },
+          {
+            "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-10T11:30:50Z",
+            "completed_at": "2026-12-10T11:30:51Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-10T11:30:51Z",
+            "completed_at": "2026-12-10T11:30:51Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/xping-fixtures/context-fixtures/check-runs/149116472290",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000000023,
+        "runner_name": "GitHub Actions 1000000023",
+        "runner_group_id": null,
+        "runner_group_name": "GitHub Actions"
+      },
+      {
+        "id": 149116473764,
+        "run_id": 48536118121,
+        "workflow_name": "record-api",
+        "head_branch": "main",
+        "run_url": "https://api.github.com/repos/xping-fixtures/context-fixtures/actions/runs/48536118121",
+        "run_attempt": 2,
+        "node_id": "N_3",
+        "head_sha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+        "url": "https://api.github.com/repos/xping-fixtures/context-fixtures/actions/jobs/149116473764",
+        "html_url": "https://github.com/xping-fixtures/context-fixtures/actions/runs/48536118121/job/149116473764",
+        "status": "completed",
+        "conclusion": "success",
+        "created_at": "2026-12-10T11:31:52Z",
+        "started_at": "2026-12-10T11:30:48Z",
+        "completed_at": "2026-12-10T11:30:53Z",
+        "name": "read-only",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1,
+            "started_at": "2026-12-10T11:30:49Z",
+            "completed_at": "2026-12-10T11:30:49Z"
+          },
+          {
+            "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2,
+            "started_at": "2026-12-10T11:30:49Z",
+            "completed_at": "2026-12-10T11:30:51Z"
+          },
+          {
+            "name": "Record",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3,
+            "started_at": "2026-12-10T11:30:51Z",
+            "completed_at": "2026-12-10T11:30:51Z"
+          },
+          {
+            "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4,
+            "started_at": "2026-12-10T11:30:51Z",
+            "completed_at": "2026-12-10T11:30:52Z"
+          },
+          {
+            "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 8,
+            "started_at": "2026-12-10T11:30:52Z",
+            "completed_at": "2026-12-10T11:30:52Z"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 9,
+            "started_at": "2026-12-10T11:30:52Z",
+            "completed_at": "2026-12-10T11:30:52Z"
+          }
+        ],
+        "check_run_url": "https://api.github.com/repos/xping-fixtures/context-fixtures/check-runs/149116473764",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 1000000022,
+        "runner_name": "GitHub Actions 1000000022",
+        "runner_group_id": null,
+        "runner_group_name": "GitHub Actions"
+      }
+    ]
+  }
+}

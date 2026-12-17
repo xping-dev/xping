@@ -1,0 +1,34 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "workflowRun",
+  "runId": "48531790707",
+  "runAttempt": 1,
+  "jobAttempt": "1",
+  "branch": "main",
+  "defaultBranch": "main",
+  "triggeringRun": {
+    "headSha": "8d75633d2616fb0c1b798ff0faf0c728114f4077",
+    "headRepository": "xping-fixtures/context-fixtures",
+    "isFork": false,
+    "isPullRequest": false
+  },
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000006"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

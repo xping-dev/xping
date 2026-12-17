@@ -145,11 +145,11 @@ public sealed class PrCommentReporterTests
     public async Task ThePrComesFromTheContext()
     {
         CheckResult result = Golden("problem2-hollowed");
-        Assert.NotEqual(42, result.Inputs.PullRequest!.Number);
+        Assert.NotEqual(1, result.Inputs.PullRequest!.Number);
 
         await ReportAsync(result);
 
-        Assert.All(_client.Calls.Where(c => c.Call != "resolve"), c => Assert.Equal(42, c.PullRequest));
+        Assert.All(_client.Calls.Where(c => c.Call != "resolve"), c => Assert.Equal(1, c.PullRequest));
     }
 
     [Fact]

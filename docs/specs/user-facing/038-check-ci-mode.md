@@ -238,7 +238,7 @@ Side reporters, notes and time never change the code.
 | `policy` | Spec 019's resolve | — |
 | `posting` | Comment and summary (§4.8) | 3 s |
 
-The targets sum to 29 s (Q24). `history` is 5 s for the fetch (Spec 010 S1) and 2 s for loading (Spec 006 §12); it was 5 s in all until FU-006-0001 measured the fetch on real providers. `provider` and `policy` have no target: `policy` is in-memory and tiny, and `provider` calls the API only for a value the environment and event file lack (Azure DevOps PR text and default branch; on GitHub, the default branch on events whose payload has none, Spec 047). Both live in the 1 s left over, and each call has Spec 008 §6's 10 s timeout. If Spec 047's dry runs show GitHub lookups on common events, `provider` gets a target then.
+The targets sum to 29 s (Q24). `history` is 5 s for the fetch (Spec 010 S1) and 2 s for loading (Spec 006 §12); it was 5 s in all until FU-006-0001 measured the fetch on real providers. `provider` and `policy` have no target: `policy` is in-memory and tiny, and `provider` calls the API only for a value the environment and event file lack (Azure DevOps PR text and default branch; on GitHub, the default branch on events whose payload has none, Spec 047). Both live in the 1 s left over, and each call has Spec 008 §6's 10 s timeout. Spec 047's real runs made none in `check` (§15 there), so `provider` keeps no target.
 
 - **Deepening** (Spec 011 §4.3) counts in `git`. Spec 011 §12's 3 s target assumes a checkout deep enough to need none; the benchmark uses one (§12.3). A run that deepens shows it in `git`.
 - A stage that didn't run is left out. An error result lists the stages that ran.

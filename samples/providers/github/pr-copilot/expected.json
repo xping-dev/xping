@@ -1,0 +1,46 @@
+{
+  "provider": "gitHub",
+  "serverUrl": "https://github.com",
+  "apiUrl": "https://api.github.com",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "pullRequest",
+  "runId": "48545110111",
+  "runAttempt": 2,
+  "jobAttempt": "2",
+  "commitSha": "6218237f3237bd39d9c59a3fcc659f794e591cf5",
+  "branch": "copilot/add-greeting-file",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 5,
+    "baseBranch": "main",
+    "headBranch": "copilot/add-greeting-file",
+    "headSha": "422560135015d55161565e4866aa439fc7d273ea",
+    "isFork": false,
+    "title": "[WIP] Add greeting.txt containing the word hello",
+    "description": "Thanks for asking me to work on this. I will get started on it and keep this PR's description up to date as I form a plan and make progress.\n\n> ----\n> \n> *This section details on the original issue you should resolve*\n> \n> <issue_title>Add a greeting file</issue_title>\n> <issue_description>Create greeting.txt containing the word hello.</issue_description>\n> - Closes xping-fixtures/context-fixtures#4\n> \n> ## Comments on the Issue (you are @copilot in this section)\n> \n> <comments>\n> </comments>\n- Fixes #4",
+    "author": {
+      "login": "maintainer",
+      "isBot": false
+    }
+  },
+  "diffBase": {
+    "sha": "dad0e64559303caa7dccc3bbe6650a629e2e4c6d",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record-context.yml:record"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "GitHub Actions 1000000039"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

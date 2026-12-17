@@ -74,6 +74,14 @@ public sealed class ProviderContextSourceTests
     }
 
     [Fact]
+    public void TheSharedHttpClientDoesNotFollowRedirects()
+    {
+        using DelegatingHandler handler = ProviderContextSource.CreateHandler(new Uri("https://api.github.com"), NullLogger.Instance);
+
+        Assert.False(Assert.IsType<SocketsHttpHandler>(handler.InnerHandler).AllowAutoRedirect);
+    }
+
+    [Fact]
     public void TheTestHostSeesNoCiEnvironment()
     {
         var (exitCode, _, error) = Run(null, null, "backfill", "--verbose");
