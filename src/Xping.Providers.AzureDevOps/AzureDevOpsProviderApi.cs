@@ -39,8 +39,11 @@ internal sealed class AzureDevOpsProviderApi(ProviderContext context, VcsCredent
         const string job = nameof(ProviderContext.JobStartedAt);
         string[] fields = context.RunStartedAt is null ? [run, job] : [job];
 
-        return LookupAsync<RunTimes>(fields, async () =>
+        // Builds need the collection, the pipeline's project and the run, never the repository.
+        return LookupAsync<RunTimes>(fields, repository: false, async () =>
         {
+            if (context.ApiUrl is null)
+                return Failed<RunTimes>(fields, "API URL unknown");
             if (RunId() is not { } runId)
                 return Failed<RunTimes>(fields, "run id unknown");
             if (context.RunProject is not { } project || !IsSegment(project))
@@ -74,7 +77,7 @@ internal sealed class AzureDevOpsProviderApi(ProviderContext context, VcsCredent
     {
         const string field = nameof(ProviderContext.DefaultBranch);
 
-        return LookupAsync<string>([field], async () =>
+        return LookupAsync<string>([field], repository: true, async () =>
         {
             (Repository? repository, Failure? failure) = await _requests.GetAsync(Address(string.Empty), ReadRepositoryJson, ct).ConfigureAwait(false);
             if (failure is not null)
@@ -92,7 +95,7 @@ internal sealed class AzureDevOpsProviderApi(ProviderContext context, VcsCredent
         const string title = nameof(ProviderContext.PullRequest) + "." + nameof(PullRequestRef.Title);
         const string description = nameof(ProviderContext.PullRequest) + "." + nameof(PullRequestRef.Description);
 
-        return LookupAsync<PullRequestDetails>([title, description], async () =>
+        return LookupAsync<PullRequestDetails>([title, description], repository: true, async () =>
         {
             if (context.PullRequest?.Number is not { } number)
                 return Failed<PullRequestDetails>([title, description], "pull request number unknown");
@@ -180,12 +183,12 @@ internal sealed class AzureDevOpsProviderApi(ProviderContext context, VcsCredent
 
     // ---- The preconditions ----
 
-    private async Task<ApiLookup<T>> LookupAsync<T>(string[] fields, Func<Task<ApiLookup<T>>> lookup)
+    private async Task<ApiLookup<T>> LookupAsync<T>(string[] fields, bool repository, Func<Task<ApiLookup<T>>> lookup)
     {
         // Spec 008 §5's capability already says there is no token.
         if (token is null)
             return new ApiLookup<T>(default, ApiLookupStatus.NoToken, []);
-        if (_repository is null)
+        if (repository && _repository is null)
             return Failed<T>(fields, "repository name has an unexpected shape");
 
         _requests.Start();
@@ -197,7 +200,9 @@ internal sealed class AzureDevOpsProviderApi(ProviderContext context, VcsCredent
     private Uri Address(string suffix) => CollectionAddress(
         $"{Uri.EscapeDataString(_repository!.Owner)}/_apis/git/repositories/{Uri.EscapeDataString(_repository.Name)}{suffix}");
 
-    private Uri CollectionAddress(string path) => _repository!.Address(path + "?" + AzureDevOpsApi.ApiVersion);
+    // Spec 035 §10's join: trailing "/" trimmed, one added.
+    private Uri CollectionAddress(string path) =>
+        new(context.ApiUrl!.AbsoluteUri.TrimEnd('/') + "/" + path + "?" + AzureDevOpsApi.ApiVersion);
 
     private string? RunId() =>
         context.RunId is { Length: > 0 and <= 20 } runId && runId.All(char.IsAsciiDigit) ? runId : null;

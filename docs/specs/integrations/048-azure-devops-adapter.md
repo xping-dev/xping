@@ -23,7 +23,7 @@ It mirrors Spec 047 wherever Azure DevOps allows. Rules of thumb as there: **onl
 
 ## 2. Conventions
 
-As Spec 008 §2. `ApiUrl` is `SYSTEM_COLLECTIONURI` (`https://dev.azure.com/<org>/`, `https://<org>.visualstudio.com/`, or `https://<host>/<virtual dir>/<collection>/` on Server), joined as Spec 035 §10 does: trailing `/` trimmed, one added. Paths below are relative to it. `{project}` and `{repo}` are the second and third segments of `ProviderContext.Repository` (`org/project/repo`), each escaped with `Uri.EscapeDataString`; a `Repository` without exactly three segments makes every lookup fail with XPD021 ("repository name has an unexpected shape") and no call. Every request carries `api-version=7.1`, as Spec 035's client does.
+As Spec 008 §2. `ApiUrl` is `SYSTEM_COLLECTIONURI` (`https://dev.azure.com/<org>/`, `https://<org>.visualstudio.com/`, or `https://<host>/<virtual dir>/<collection>/` on Server), joined as Spec 035 §10 does: trailing `/` trimmed, one added. Paths below are relative to it. `{project}` and `{repo}` are the second and third segments of `ProviderContext.Repository` (`org/project/repo`), each escaped with `Uri.EscapeDataString`; a `Repository` without exactly three segments makes the default-branch and PR-text lookups fail with XPD021 ("repository name has an unexpected shape") and no call. §4's build calls don't use it. Without `ApiUrl`, every lookup fails the same way with no call. Every request carries `api-version=7.1`, as Spec 035's client does.
 
 Values that enter a URL: project and repository names (set by the organization's admins, not by a PR author), `RunId` (digits), `PullRequest.Number` (a positive integer). Nothing a PR author writes: Azure DevOps has no event payload, and branch names, title and description are never sent.
 
@@ -93,7 +93,7 @@ Spec 008 §4 reads `RunStartedAt` from `SYSTEM_PIPELINESTARTTIME` †, a variabl
 
 ### 4.1 Calls
 
-Builds belong to the pipeline's project, which may not be the repo's (§9), so these two calls use `{runProject}` (`ProviderContext.RunProject`, escaped), not `{project}`; without it, XPD021 "pipeline project unknown" and no call.
+Builds belong to the pipeline's project, which may not be the repo's (§9), so these two calls use `{runProject}` (`ProviderContext.RunProject`, escaped), not `{project}`; without it, XPD021 "pipeline project unknown" and no call. They need no `Repository`, only `ApiUrl` (else "API URL unknown") and the run id (else "run id unknown").
 
 1. Only when `context.RunStartedAt` is `null`: `GET {runProject}/_apis/build/builds/{runId}` → `startTime` = `RunStartedAt`. A retry resets the build's `startTime` to the retry's (recorded; `queueTime` stays). Azure DevOps has no run attempt (Spec 008 §3.1).
 2. Always: `GET {runProject}/_apis/build/builds/{runId}/timeline` → `records[]`.

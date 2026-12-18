@@ -234,6 +234,27 @@ public sealed class AzureDevOpsProviderApiTests : IDisposable
         Assert.All(lookup.Gaps, gap => Assert.Equal(reason, gap.Reason));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("org/project")]
+    public async Task TheJobStartNeedsNoRepositoryName(string? repository)
+    {
+        _api.Serve("timeline");
+
+        ApiLookup<RunTimes> lookup = await Api(Run with { RunStartedAt = FromEnv, Repository = repository }).GetRunTimesAsync(Ct);
+
+        Assert.Equal((ApiLookupStatus.Found, new RunTimes(FromEnv, JobStart)), (lookup.Status, lookup.Value));
+    }
+
+    [Fact]
+    public async Task WithoutTheApiUrlNothingIsCalled()
+    {
+        ApiLookup<RunTimes> lookup = await Api(Run with { ApiUrl = null }).GetRunTimesAsync(Ct);
+
+        Assert.All(lookup.Gaps, gap => Assert.Equal("API URL unknown", gap.Reason));
+        Assert.Empty(_api.Requests);
+    }
+
     // ---- Default branch and PR text (§5) ----
 
     [Fact]
