@@ -1,6 +1,6 @@
 # xping-dev/action: installs one pinned, verified xping release and runs nothing.
 # No logic lives here: your workflow runs xping in its own steps, with its own credentials.
-name: Xping
+name: Xping test guard
 description: Install a pinned, verified release of Xping, the CLI that detects weakened tests in pull requests.
 author: Xping
 branding:

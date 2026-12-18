@@ -171,7 +171,7 @@ A spec whose deletion leaves a package, an `InternalsVisibleTo`, a linked file, 
 
 ### 4.3 Drafts for other repositories
 
-A draft in `docs/specs/followups/` is deleted from this repository once applied to its target, and its row in `followups/README.md` says where it went (repository and commit), as `docs-repo/` already does. Applied by: Spec 056 (`action/`, `action-tests/`), Spec 057 (`gitlab-component/`), Spec 058 (`azure-devops-task/`), Spec 063 (`sdk-dotnet-cleanup.md`, `nuget-deprecation.md`). `sdk-on-xping-session.md` is deleted when Spec 061 is done: it only points at Spec 061. The rule is stated in `followups/README.md`, which each of these specs edits when it applies its draft; their own files are not changed here (§8).
+A draft in `docs/specs/followups/` is deleted from this repository once applied to its target, and its row in `followups/README.md` says where it went (repository and commit), as `docs-repo/` already does. Applied by: Spec 056 (`action/`), Spec 057 (`gitlab-component/`), Spec 058 (`azure-devops-task/`), Spec 063 (`sdk-dotnet-cleanup.md`, `nuget-deprecation.md`). `sdk-on-xping-session.md` is deleted when Spec 061 is done: it only points at Spec 061. The rule is stated in `followups/README.md`, which each of these specs edits when it applies its draft; their own files are not changed here (§8).
 
 ## 5. Tests
 

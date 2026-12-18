@@ -1,7 +1,6 @@
 name: Test
 
-# Runs xping-dev/action against a real Xping release (Spec 056 §9 in xping-dev/xping).
-# By hand: give the commit SHA of the action to test. Otherwise it tests the SHA the `pinned` job uses.
+# Runs the action in this commit against a real Xping release (Spec 056 §9 in xping-dev/xping).
 
 on:
   pull_request:
@@ -10,10 +9,6 @@ on:
   schedule:
     - cron: '23 4 * * 1'   # a new gh on the hosted runners shows between pull requests
   workflow_dispatch:
-    inputs:
-      action-sha:
-        description: Full commit SHA of xping-dev/action to test.
-        required: true
 
 permissions: {}
 
@@ -25,54 +20,8 @@ env:
   XPING_VERSION: 2.0.0-alpha.1
 
 jobs:
-  # The action as users write it. Dependabot keeps this SHA current, and it is the default for the other jobs.
-  pinned:
-    name: Pinned action
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      # Phase 2 puts the first real SHA here.
-      - uses: xping-dev/action@0000000000000000000000000000000000000000 # v1.0.0
-        with:
-          version: ${{ env.XPING_VERSION }}
-
-      - name: xping is on PATH
-        run: test "$(xping --version)" = "$XPING_VERSION"
-
-  resolve:
-    name: Resolve the action's SHA
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read # checkout
-    outputs:
-      sha: ${{ steps.sha.outputs.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Resolve
-        id: sha
-        env:
-          INPUT_SHA: ${{ inputs.action-sha }}
-        run: |
-          set -euo pipefail
-          sha="$INPUT_SHA"
-          if [ -z "$sha" ]; then
-            sha="$(sed -nE 's|^ *- uses: xping-dev/action@([0-9a-f]{40}) .*|\1|p' .github/workflows/test.yml)"
-          fi
-          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::action-sha must be one full commit SHA."
-            exit 1
-          fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "Testing xping-dev/action@$sha with Xping $XPING_VERSION" >> "$GITHUB_STEP_SUMMARY"
-
   install:
     name: Install (${{ matrix.os }})
-    needs: resolve
     strategy:
       fail-fast: false
       matrix:
@@ -84,13 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: xping-dev/action
-          ref: ${{ needs.resolve.outputs.sha }}
-          path: action
           persist-credentials: false
 
       - id: xping
-        uses: ./action # zizmor: ignore[self-repository] another repository's checkout, not this one
+        uses: ./ # zizmor: ignore[self-repository] the action under test, at this commit
         with:
           version: ${{ env.XPING_VERSION }}
 
@@ -111,19 +57,15 @@ jobs:
 
   no-permissions:
     name: Install without permissions
-    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: xping-dev/action
-          ref: ${{ needs.resolve.outputs.sha }}
-          path: action
           persist-credentials: false
 
-      - uses: ./action # zizmor: ignore[self-repository] another repository's checkout, not this one
+      - uses: ./ # zizmor: ignore[self-repository] the action under test, at this commit
         with:
           version: ${{ env.XPING_VERSION }}
 
@@ -132,7 +74,6 @@ jobs:
 
   bad-input:
     name: Bad version (${{ matrix.version }})
-    needs: resolve
     strategy:
       fail-fast: false
       matrix:
@@ -145,13 +86,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: xping-dev/action
-          ref: ${{ needs.resolve.outputs.sha }}
-          path: action
           persist-credentials: false
 
       - id: xping
-        uses: ./action # zizmor: ignore[self-repository] another repository's checkout, not this one
+        uses: ./ # zizmor: ignore[self-repository] the action under test, at this commit
         continue-on-error: true
         with:
           version: ${{ matrix.version }}
@@ -166,7 +104,6 @@ jobs:
 
   tamper:
     name: Tampered downloads
-    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -176,22 +113,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: xping-dev/action
-          ref: ${{ needs.resolve.outputs.sha }}
-          path: action
-          persist-credentials: false
-
       - name: Each tampered download fails with its own message
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./tamper.sh action "$XPING_VERSION"
+        run: tests/tamper.sh . "$XPING_VERSION"
 
   # Informational: lists the host names the install looks up, for Spec 056 §13.
   hosts:
     name: Hosts contacted
-    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
@@ -200,9 +129,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: xping-dev/action
-          ref: ${{ needs.resolve.outputs.sha }}
-          path: action
           persist-credentials: false
 
       - name: Trace the install
@@ -214,7 +140,7 @@ jobs:
           command -v strace > /dev/null || { sudo apt-get update -q && sudo apt-get install -qy strace; }
           trace="$RUNNER_TEMP/trace.txt"
           # connect shows addresses. The DNS queries, written to port 53, show the names.
-          strace -f -yy -s 512 -e trace=connect,write,sendto,sendmmsg -o "$trace" bash action/install.sh
+          strace -f -yy -s 512 -e trace=connect,write,sendto,sendmmsg -o "$trace" bash install.sh
           {
             echo '### Host names looked up'
             echo '```'

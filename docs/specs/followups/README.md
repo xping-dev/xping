@@ -15,5 +15,4 @@ Drafts prepared in Phase 5 of [the migration plan](../migration-plan.md). Once a
 | [`sdk-on-xping-session.md`](sdk-on-xping-session.md) | superseded by [Spec 061](../migration/061-session-writer-api.md) | PRs in both repos |
 | ~~`docs-repo/`~~ | **moved** to [xping-dev/docs](https://github.com/xping-dev/docs) (`8bec4bc`) | done 2026-11-26 |
 | [`action/`](action/) | new public repo `xping-dev/action`: install-only action, [Spec 056](../integrations/056-github-action.md) | copy to the new repo's root |
-| [`action-tests/`](action-tests/) | new public repo `xping-dev/action-tests`: the action's tests and lint, [Spec 056](../integrations/056-github-action.md) §9 | copy to the new repo's root |
 | [`gitlab-component/`](gitlab-component/) | new public project on gitlab.com | copy to the new project's root |

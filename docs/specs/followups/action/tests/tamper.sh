@@ -3,7 +3,7 @@
 # Copyright (c) Xping
 #
 # Checks that the action's verify.sh rejects tampered downloads, each with its own message:
-#   tamper.sh <action folder> <version>
+#   tests/tamper.sh <action folder> <version>
 # Downloads the real linux-x64 archive of <version>. gh needs GH_TOKEN or a login.
 set -euo pipefail
 

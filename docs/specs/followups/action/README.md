@@ -56,3 +56,7 @@ Before anything from the download runs, the action checks that:
 Then it checks that the binary reports the version you asked for. Verification can't be turned off. To check a release by hand, see [Verifying a release](https://github.com/xping-dev/xping/blob/main/docs/reference/verifying-releases.md).
 
 The action downloads only from `xping-dev/xping`'s GitHub release, and fetches the Sigstore and GitHub trust roots that the provenance check needs. It sends nothing about your repository. Nothing is cached between jobs.
+
+## Development
+
+`.github/workflows/test.yml` installs the action at the commit under test on four runners and checks that bad versions and tampered downloads fail. `lint.yml` runs `actionlint`, `zizmor` and `shellcheck`. A release needs both green for the commit being tagged. `tests/tamper.sh . <version>` also runs locally; it needs an authenticated `gh`.

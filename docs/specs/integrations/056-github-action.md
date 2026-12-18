@@ -150,31 +150,30 @@ Rules the templates follow and the README states:
 
 ### 8.1 `xping-dev/action`
 
-- Public, MIT, `action.yml` at the root (the Marketplace needs it there). Files: `action.yml`, `install.sh`, `verify.sh` (step 3's file check and steps 4–5, callable alone for §9's tests), `README.md`, `LICENSE`, `SECURITY.md` pointing at `xping-dev/xping`'s reporting, `.github/dependabot.yml`, `CODEOWNERS`, `.gitattributes` (LF line ends for `*.sh`, or a Windows checkout breaks them).
-- Tests and lint (§9) live in a second public repository, `xping-dev/action-tests`, whose workflows check out `xping-dev/action` at the SHA under test and run it as `./action` (`uses:` takes no expression, so a SHA given as an input can't go there). Reason: GitHub's Marketplace publishing requirements have said an action repository must not contain workflow files *(expected; phase 2 checks the current rule, and if it no longer applies the workflows move into `xping-dev/action` itself)*. Its workflows take the action's SHA as a `workflow_dispatch` input (default: the one `test.yml`'s `pinned` job uses as `xping-dev/action@<sha>`, the form users write, which Dependabot keeps current). Before tagging a release, a maintainer runs them on the candidate SHA; the release checklist requires that green run. PRs to `xping-dev/action` get the run the same way before merge.
-- Workflows (in the tests repository, below): `permissions: {}` at the top, each job asks for what it uses; every `uses:` pinned by SHA; checkouts with `persist-credentials: false`.
-- Ruleset on `main`: PRs only, code-owner review. Ruleset on tags `v*`: no updates, no deletions.
+- Public, MIT, `action.yml` at the root (the Marketplace needs it there). Files: `action.yml`, `install.sh`, `verify.sh` (step 3's file check and steps 4–5, callable alone for §9's tests), `tests/tamper.sh`, `.github/workflows/test.yml` and `lint.yml` (§9), `README.md`, `LICENSE`, `SECURITY.md` pointing at `xping-dev/xping`'s reporting, `.github/dependabot.yml`, `CODEOWNERS`, `.gitattributes` (LF line ends for `*.sh`, or a Windows checkout breaks them).
+- Tests and lint (§9) live in the same repository, in `.github/workflows/`, and run the action at the commit under test as `uses: ./`. The spec first put them in a second repository because the Marketplace's publishing requirements forbade workflow files in an action's repository; phase 2 found that rule gone (GitHub's publishing page, 2026-12-18, only advises keeping the repository to what the action needs, and listed actions such as `zizmorcore/zizmor-action` carry workflows). The ruleset on `main` requires `test.yml`'s and `lint.yml`'s jobs, so every PR and every release candidate has them green.
+- Workflows: `permissions: {}` at the top, each job asks for what it uses; every `uses:` pinned by SHA; checkouts with `persist-credentials: false`.
+- Ruleset on `main`: PRs only, code-owner review, §9's jobs required. Ruleset on tags `v*`: no updates, no deletions.
 - Releases: SemVer tags `vX.Y.Z` of the action, its own cadence (any action version installs any CLI version: the CLI version is an input). Immutable releases on. **No moving major tag** (`v1`): users pin by SHA, Dependabot proposes updates, and a moving tag is the kind of reference zizmor's `unpinned-uses` flags. First release `v1.0.0`, cut after the CLI's first release so the smoke test runs against it.
-- Marketplace: listed from the first release, category "Code quality" and "Testing", `branding` as the skeleton has it. The name must be unique on the Marketplace (§12, O3).
+- Marketplace: listed from the first release as **"Xping test guard"** (`name:` in `action.yml`; §12, O3), category "Code quality" and "Testing", `branding` as the skeleton has it.
 
 ### 8.2 `xping-dev/xping` (no change to `release.yml`)
 
 `release.yml` already produces what §4 needs: per-RID archives with the names in §3.3, `SHA256SUMS`, and a provenance attestation per file. One repository setting is added: **immutable releases** on. It was meant to come before the first tag; it was found on when phase 1 started (2026-12-17), but `v2.0.0-alpha.1` predates it and stays mutable, since the setting isn't retroactive. `gh release create` with assets publishes the release only after the uploads *(expected; the next tag confirms, as alpha.1 predates the setting)*. The migration plan's Phase 4 setup list has the step.
 
-## 9. Tests (`xping-dev/action-tests`)
+## 9. Tests
 
-`test.yml` (in `xping-dev/action-tests`, §8.1), on its PRs, pushes to its `main`, `workflow_dispatch` with an action SHA and a weekly `schedule` (so a `gh` change on hosted runners shows between PRs), against the release named in one env value at the top (first: `2.0.0-alpha.1`):
+`test.yml` (in `xping-dev/action`, §8.1), on PRs, pushes to `main`, `workflow_dispatch` and a weekly `schedule` (so a `gh` change on hosted runners shows between PRs), against the release named in one env value at the top (first: `2.0.0-alpha.1`):
 
-- **Install, 4 OSes** (`ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, `macos-latest`): the action at the SHA under test, then a separate step checks `xping --version` from `PATH` and both outputs.
+- **Install, 4 OSes** (`ubuntu-latest`, `ubuntu-24.04-arm`, `windows-latest`, `macos-latest`): the action at the commit under test (`uses: ./`), then a separate step checks `xping --version` from `PATH` and both outputs.
 - **No permissions:** the install in a job with `permissions: {}` (§5).
 - **Bad inputs fail** (`continue-on-error`, then the outcome is checked): `version: latest`, `version: v2.0.0`, `version: 2.0`, `version: '2.0.0; id'`, and `version: 0.0.0` (no such release).
-- **Pinned form:** one job installs with `xping-dev/action@<sha>`, as users do; skipped when a SHA is given by hand.
-- **`tamper.sh`** holds the next two items and also runs locally: `tamper.sh <action folder> <version>`.
+- **`tests/tamper.sh`** holds the next two items and also runs locally: `tests/tamper.sh <action folder> <version>`.
 - **Missing archive:** the post-download check lives in `verify.sh` too (it takes the folder and the archive name, like the checksum step), and is called on a folder holding only `SHA256SUMS`: it fails with the download message, not the checksum one.
 - **Tamper tests** with `verify.sh` on a downloaded archive: one byte flipped (checksum fails); one byte flipped and `SHA256SUMS` rewritten to match (checksum passes, provenance fails). Both must fail, and the second must fail in the provenance step.
 - **No outbound surprise** (Linux): the install runs under `strace`, and the job summary lists the host names it looked up (from its DNS queries, since `connect` shows only addresses) and the addresses it connected to, to compare with §12 O1's list. Informational, recorded in §13; a required check only if it proves stable.
 
-`lint.yml`: `actionlint`, `zizmor --persona=auditor` and `shellcheck` on both scripts, all clean (breakdown acceptance). Both run in `xping-dev/action-tests`; the release checklist requires them green for the SHA being released.
+`lint.yml`: `actionlint`, `zizmor --persona=auditor` and `shellcheck` on the scripts, all clean (breakdown acceptance). The release checklist requires both workflows green for the commit being tagged.
 
 No test in `xping-dev/xping` runs the action. Spec 043's template tests check the `uses:` pin and the `version` input in the rendered YAML; Spec 051 phase 3's real run uses the action.
 
@@ -185,8 +184,8 @@ No test in `xping-dev/xping` runs the action. Spec 043's template tests check th
 | `docs/specs/followups/action/action.yml` | Install only (§3): inputs `version`, `token`; outputs `version`, `path`; one step running `install.sh` with inputs in `env`. The `command`, `results` and `args` inputs, the run step and the `exit-code` output go. |
 | `docs/specs/followups/action/install.sh`, `verify.sh` | New: §4, §6. `set -euo pipefail`, shellcheck-clean. |
 | `docs/specs/followups/action/README.md` | Rewritten for §7: install example, the rules, supported runners, what is verified and how to check it by hand (link to `verifying-releases.md`), link to `docs/reference/ci.md`. The `record` example with `contents: write` goes (Q7). |
-| `docs/specs/followups/action/.github/dependabot.yml`, `CODEOWNERS`, `SECURITY.md`, `LICENSE`, `.gitattributes` | §8.1. The skeleton's `.github/workflows/test.yml` (the `--local` → 69 smoke step) goes: the action no longer runs commands, and workflows can't sit in a Marketplace action's repository. |
-| `docs/specs/followups/action-tests/`: `.github/workflows/test.yml`, `lint.yml`, `.github/dependabot.yml`, `tamper.sh`, `README.md`, `LICENSE`, `.gitattributes` | New: §9, for `xping-dev/action-tests`. A row in `followups/README.md`. |
+| `docs/specs/followups/action/.github/dependabot.yml`, `CODEOWNERS`, `SECURITY.md`, `LICENSE`, `.gitattributes` | §8.1. The skeleton's `.github/workflows/test.yml` (the `--local` → 69 smoke step) is replaced by §9's: the action no longer runs commands. |
+| `docs/specs/followups/action/.github/workflows/test.yml`, `lint.yml`, `tests/tamper.sh` | New: §9. |
 | `docs/reference/verifying-releases.md` | A short section: what the GitHub Action checks (§4 steps 4–5) and that it can't be turned off. |
 | `docs/specs/followups/README.md` | The `action/` row says "install-only action, Spec 056". |
 | `docs/specs/migration-plan.md` Phase 4 setup list | One step: enable immutable releases (§8.2). |
@@ -222,7 +221,7 @@ Open points:
 
 - ~~**O1. The install step's outbound traffic**~~ **Decided by the user, 2026-12-03, as recommended (Q31):** AGENTS.md's outbound rule governs what the `xping` CLI does at runtime; this spec doesn't change the CLI. The install integrations (this spec, 057, 058) may download Xping's own public release and what verifying it needs, from fixed, pinned sources only, and send no customer data (no repository contents, results or tokens beyond the job token below); AGENTS.md's Hard rules say so. Same model as any `setup-*` action. The install step contacts `api.github.com` (release and attestation lookups), `github.com` and GitHub's release-asset storage host (`gh` follows the download redirect), and the TUF repositories of the two Sigstore trust roots `gh` loads: the public-good one (`tuf-repo-cdn.sigstore.dev`) and GitHub's (`tuf-repo.github.com`). With step 2's fresh cache folder these are fetched on every install *(expected; §9's trace records the exact hosts)*. Only requests for public files of the pinned version are sent; the job token (§3.2) goes only to GitHub, the CI provider. Unlike Spec 055's O1, no Xping code follows a redirect here: `gh` does, for GitHub's own download. Shipping a fixed Sigstore trust root in the action instead (`--custom-trusted-root`) avoids the CDN but goes stale when Sigstore rotates keys, breaking every install; rejected.
 - **O2. No one-step mode on the Marketplace.** Marketplace users expect `uses: xping-dev/action` with a `command`. Recommended: install only (§3.1); `xping init` writes the full workflow, so the extra lines cost the user nothing. A run mode can be added later as an optional input.
-- **O3. Marketplace name.** "Xping" may be taken; the listing name must be unique. Recommended: "Xping", else "Xping test guard". Needs a check when the repository is created.
+- ~~**O3. Marketplace name.**~~ **Decided by the user, 2026-12-18: "Xping test guard".** "Xping" is free as an action name, but the Marketplace refuses a name that matches a GitHub user or organization, and `github.com/xping` is an unrelated user. "Xping test guard" matched no listing or account on 2026-12-18.
 
 Risks:
 
@@ -253,6 +252,6 @@ Built on `feat/spec-056-github-action` off `main`, one branch per phase (`phase/
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
 | 1. Action | `1-action` | §3–§7 and §10 in `docs/specs/followups/action/`; `verifying-releases.md`; the migration-plan step | `actionlint`, `zizmor --persona=auditor`, `shellcheck` clean on the folder, run locally and noted in the PR; `verify.sh`'s tamper cases run against a local fixture archive and `SHA256SUMS`, and the provenance cases against alpha.1's archive | — (O1 decided first) |
-| 2. Publish | `2-publish` | `xping-dev/action` and `xping-dev/action-tests` created with §8.1's settings; §9 green on 4 OSes against the first release; §13 filled in; `v1.0.0` released and listed; the SHA handed to Spec 043's `pins.json` | §9 | 1 (and CLI `v2.0.0-alpha.1` released with immutable releases on) |
+| 2. Publish | `2-publish` | `xping-dev/action` created with §8.1's settings; §9 green on 4 OSes against the first release; §13 filled in; `v1.0.0` released and listed; the SHA handed to Spec 043's `pins.json` | §9 | 1 (and CLI `v2.0.0-alpha.1` released with immutable releases on) |
 
-Done when: `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §9 is green in `xping-dev/action-tests` for the released SHA, and §13 has a result for every *(expected)*.
+Done when: `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §9 is green in `xping-dev/action` for the released SHA, and §13 has a result for every *(expected)*.

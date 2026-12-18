@@ -1,4 +1,4 @@
-# action.yml uses no other action today; this keeps the first one that is added current.
+# Keeps the actions the workflows use current.
 version: 2
 updates:
   - package-ecosystem: github-actions
