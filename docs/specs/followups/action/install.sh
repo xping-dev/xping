@@ -46,6 +46,11 @@ if ! [[ "${VERSION:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
   fail "version must be an exact Xping version such as 2.0.0; there is no 'latest'."
 fi
 
+# The token is the job's: it goes only to the job's own GitHub. github.com releases can't be installed from GHES or GHE.com.
+if [ "${GITHUB_SERVER_URL:-}" != https://github.com ]; then
+  fail "This action installs only in jobs on github.com. On GitHub Enterprise, install Xping by hand: https://github.com/xping-dev/xping/blob/main/docs/reference/verifying-releases.md"
+fi
+
 binary=xping
 case "$RUNNER_OS/$RUNNER_ARCH" in
   Linux/X64)   archive="xping-$VERSION-linux-x64.tar.gz" ;;

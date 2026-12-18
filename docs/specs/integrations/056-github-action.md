@@ -71,7 +71,7 @@ Tools the runner needs: `bash`, `gh`, `tar` (Linux, macOS) or `pwsh` (Windows), 
 
 The steps, in order. Each failure stops the step with §6's message; nothing later runs. Specs 057 and 058 follow the same contract with their own tools (§11).
 
-1. **Inputs and tools.** `version` matches §3.2's pattern; the runner is in §3.3; `gh` is on `PATH` and reports at least the minimum version. `gh` is first called after step 2's folder exists, so even `gh --version` never uses the runner's home.
+1. **Inputs and tools.** `GITHUB_SERVER_URL` is `https://github.com`, so a GHES or GHE.com job's token never goes to github.com (§12); `version` matches §3.2's pattern; the runner is in §3.3; `gh` is on `PATH` and reports at least the minimum version. `gh` is first called after step 2's folder exists, so even `gh --version` never uses the runner's home.
 2. **Fresh folder.** `mktemp -d "$RUNNER_TEMP/xping-XXXXXX"`. Never a shared or earlier folder: a self-hosted runner's leftovers are not trusted. No `actions/cache` or tool cache either, so no earlier job can leave an `xping` binary for a later one. `gh`'s own state goes there too: the step sets `GH_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` to subfolders of this folder, so its config and the Sigstore trust-root cache are neither read from nor left in the runner's home. `GH_TELEMETRY=false` and `GH_NO_UPDATE_NOTIFIER=1` turn off `gh`'s own telemetry and update check, and `GH_REPO`, `GH_DEBUG`, `DEBUG`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` are unset. The cost is one download per job, about the size of one archive; GitHub's release download count then roughly tracks CI runs, the public adoption signal of pre-spec §11.10.
 3. **Download.** `gh release download "v$VERSION" --repo xping-dev/xping --pattern "<archive>" --pattern SHA256SUMS --dir "<folder>"`, with `GH_TOKEN` from `token` and `GH_HOST=github.com`, so a runner's `GH_HOST` or `GH_REPO` can't point it elsewhere. No release: `gh` fails. `gh` exits 0 when at least one pattern matched, so the step then checks that both `<archive>` and `SHA256SUMS` exist in the folder; a missing one is the same download failure (§6), naming the missing file.
 4. **Checksum.** `SHA256SUMS` lists every release file, one per line; exactly one line must have `<archive>` as its name field (`<64 lowercase hex>  <archive>`), other lines are ignored; the archive's SHA-256 (`sha256sum`, else `shasum -a 256`) must equal it. This catches a corrupt or truncated download with a clear message. It doesn't prove origin: both files come from the same release.
@@ -111,6 +111,7 @@ Each is a failed step: an `::error title=xping install::<message>` annotation, t
 | When | Message |
 |---|---|
 | `version` empty or not matching §3.2's pattern | `version must be an exact Xping version such as 2.0.0; there is no 'latest'.` The value is not echoed: a newline in it would start a workflow command. Every annotation is built from fixed text and values already checked (§3.3, the pattern), plus `gh`'s message with `%`, `\r` and `\n` escaped as `%25`, `%0D`, `%0A`. |
+| Job not on github.com (`GITHUB_SERVER_URL`) | `This action installs only in jobs on github.com. On GitHub Enterprise, install Xping by hand: https://github.com/xping-dev/xping/blob/main/docs/reference/verifying-releases.md` |
 | Runner not in §3.3 | `No Xping build for <os>/<arch>. Builds: Linux X64, Linux ARM64, Windows X64, macOS ARM64.` |
 | `gh` missing or too old | `The GitHub CLI (gh) <minimum> or later is needed to verify the download; it is preinstalled on GitHub-hosted runners.` |
 | Download fails | `Could not download <archive> and SHA256SUMS from the v<version> release of xping-dev/xping: <gh's message>` |
@@ -213,7 +214,7 @@ Then, outside this repository: create `xping-dev/action`, copy the folder's cont
 | Cache | None (§4 step 2). |
 | Where it downloads from | The GitHub release of `xping-dev/xping` only; no input changes it. |
 | Action versioning | Immutable `vX.Y.Z` releases, no moving major tag, users pin by SHA (§8.1). |
-| GitHub Enterprise Server | Out of scope: `GH_HOST` is fixed to `github.com`, and a GHES job token can't read github.com. A GHES team installs by hand (`verifying-releases.md`) until asked. |
+| GitHub Enterprise Server, GHE.com | Out of scope: `GH_HOST` is fixed to `github.com`, and such a job's token is not github.com's. Step 1 stops before any `gh` call, so the token never leaves for github.com. A GHES team installs by hand (`verifying-releases.md`) until asked. |
 | `container:` jobs | Supported when the image has §3.3's tools and glibc; not tested. |
 | New diagnostics or exit codes | None (§6). |
 
