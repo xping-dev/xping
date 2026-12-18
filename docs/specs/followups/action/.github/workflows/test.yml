@@ -153,4 +153,4 @@ jobs:
             echo '```'
             grep -oE 'sin6?_port=htons\([0-9]+\).*(inet_addr|inet_pton)\([^)]*\)' "$trace" | sort | uniq -c || true
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"   # the log too: the API returns no job summary
