@@ -50,6 +50,23 @@ cosign verify-attestation "$IMAGE" --type cyclonedx \
 
 Pin the image by digest in CI (`ghcr.io/xping-dev/xping@sha256:…`), not by tag.
 
+## What the GitHub Action checks
+
+[`xping-dev/action`](https://github.com/xping-dev/action) makes these checks on every install, before it runs anything it downloaded:
+
+1. The archive matches its line in `SHA256SUMS`.
+2. Its provenance names `release.yml` in `xping-dev/xping`, the tag `v<version>` and a GitHub-hosted runner. To make the same check by hand (`gh` 2.102.0 or later):
+
+```sh
+gh attestation verify "$FILE" --repo xping-dev/xping \
+  --cert-identity "https://github.com/xping-dev/xping/.github/workflows/release.yml@refs/tags/v$VERSION" \
+  --cert-oidc-issuer https://token.actions.githubusercontent.com \
+  --source-ref "refs/tags/v$VERSION" \
+  --deny-self-hosted-runners
+```
+
+A failed check fails the job. No input turns the checks off.
+
 ## What Xping does at runtime
 
 No network calls except to your CI provider's API, with the token your CI job provides. No telemetry. No LLM calls. A test in the repository (`NoCloudDependencyTests`) fails the build if the CLI's dependency graph contains a telemetry client or the code names an Xping service endpoint.

@@ -1,70 +1,58 @@
 # xping-dev/action
 
-> Skeleton prepared in xping-dev/xping (`docs/specs/followups/action/`). `action.yml` sits at the repository root.
-
-Runs [xping](https://github.com/xping-dev/xping) in GitHub Actions. The action is a thin wrapper:
-1. It downloads the exact xping release you pin.
-2. It checks the download against `SHA256SUMS` and verifies its build provenance (`gh attestation verify`).
-3. It runs the command.
-
-The CLI does all the work. Pin this action by commit SHA.
-
-## Pull requests: `check`
+Installs [Xping](https://github.com/xping-dev/xping) in a GitHub Actions job: one exact version, verified, on `PATH`. It runs nothing. Your workflow runs `xping` in its own steps, so each step shows its command and its credentials.
 
 ```yaml
-on: pull_request
-permissions:
-  contents: read
-  pull-requests: write   # the PR comment
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@<sha>
+      - uses: actions/checkout@<sha> # vX
         with:
-          fetch-depth: 0   # TODO(spec): merge-base depth instead of full history
-      - run: dotnet test --logger trx
-      - uses: xping-dev/action@<sha> # v2.0.0-alpha.1
+          persist-credentials: false
+      - uses: xping-dev/action@<sha> # v1.0.0
         with:
-          version: 2.0.0-alpha.1
-          results: '**/TestResults/*.trx'
+          version: '2.0.0'
+      - run: xping capture -- dotnet test
 ```
 
-Fork PRs get a read-only token, so `check` cannot comment on them. TODO(spec): a `workflow_run` job that posts the comment from a trusted context (never `pull_request_target`).
+Don't write the whole workflow by hand: `xping init` does it. [CI setup](https://github.com/xping-dev/xping/blob/main/docs/reference/ci.md) describes the jobs and the permissions each one needs.
 
-## Default branch: `record`
+## Inputs and outputs
 
-```yaml
-on:
-  push:
-    branches: [main]
-permissions:
-  contents: write   # push to the history branch; this job only
-jobs:
-  record:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@<sha>
-      - run: dotnet test --logger trx
-      - uses: xping-dev/action@<sha> # v2.0.0-alpha.1
-        with:
-          command: record
-          version: 2.0.0-alpha.1
-          results: '**/TestResults/*.trx'
-```
-
-Exclude the history branch (`xping-history`) from branch protection and from CI triggers.
-
-## Inputs
-
-| Input | Default | |
+| Input | Required | |
 |---|---|---|
-| `command` | `check` | `check`, `record` or `compact` |
-| `version` | required | exact xping version |
-| `results` | | result files or globs, one per line |
-| `args` | | extra CLI arguments |
-| `token` | `github.token` | GitHub API token |
+| `version` | yes | Exact Xping version, without `v`. No `latest` and no ranges. |
+| `token` | no | Token `gh` uses to download the release and look up its provenance. Default: the job token. It needs no permission and is never passed to `xping`. |
 
-The smoke test in `.github/workflows/test.yml` needs the first xping release (`v2.0.0-alpha.1`) to exist.
+| Output | |
+|---|---|
+| `version` | The installed version. |
+| `path` | The folder that holds `xping`, also added to `PATH`. |
 
-Output `exit-code`: see [exit codes](https://github.com/xping-dev/xping/blob/main/docs/reference/exit-codes.md).
+## Rules
+
+- **Pin the action by commit SHA.** There is no moving `v1` tag. Dependabot proposes updates.
+- **Install early:** right after checkout and toolchain setup, before any step that runs repository code.
+- **Install once per job.** Jobs don't share `PATH`.
+- **Put credentials on the `xping` step only**, never on the install step. `record` and `compact` use the history writer credential from the `xping-history` environment, not `contents: write` on the job token.
+- **Don't fetch the history branch.** `check`, `record` and `compact` fetch it themselves.
+- **SARIF upload is your workflow's step.** See [SARIF](https://github.com/xping-dev/xping/blob/main/docs/reference/sarif.md).
+- **Fork pull requests** have a read-only token, so `check` writes the step summary instead of a comment.
+
+## Supported runners
+
+| Runner | Build |
+|---|---|
+| Linux X64, Linux ARM64 | glibc only; Alpine containers are not supported |
+| Windows X64 | |
+| macOS ARM64 | |
+
+GitHub-hosted runners have every tool the action needs. A self-hosted runner needs `bash`, `gh` 2.102.0 or later, `sha256sum` or `shasum`, and `tar` (Linux, macOS) or `pwsh` (Windows). Run `record` and `compact` on GitHub-hosted or ephemeral runners: on a persistent runner that also runs pull requests, their code could replace those tools.
+
+## What is verified
+
+Before anything from the download runs, the action checks that:
+
+1. the archive matches the release's `SHA256SUMS`;
+2. its build provenance says that `xping-dev/xping`'s release workflow built it, from the tag `v<version>`, on a GitHub-hosted runner.
+
+Then it checks that the binary reports the version you asked for. Verification can't be turned off. To check a release by hand, see [Verifying a release](https://github.com/xping-dev/xping/blob/main/docs/reference/verifying-releases.md).
+
+The action downloads only from `xping-dev/xping`'s GitHub release, and fetches the Sigstore and GitHub trust roots that the provenance check needs. It sends nothing about your repository. Nothing is cached between jobs.
