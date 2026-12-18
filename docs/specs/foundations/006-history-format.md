@@ -124,7 +124,7 @@ Never written: failure message, stack trace, display name, source file and line,
 The projection takes one environment of the assembled run (Spec 023's `EnvironmentRun`, §6.2 there) and:
 
 1. Keeps only attempts whose session's `run.runAttempt` equals `RunProjectionOptions.RunAttempt`, absent equal to absent. Earlier attempts' runs (legs a re-run didn't repeat, Spec 022 §7.1; Spec 082) belong to the file their own job wrote.
-2. Drops tests with an `Indistinct` attempt left: an execution marked `identity.indistinct` (Spec 002 §7), or one Spec 023 §5.5 couldn't tell apart across sessions.
+2. Drops tests with an `Indistinct` attempt left: an execution marked `identity.indistinct` (Spec 002 §7), or one Spec 023 §5.5 couldn't tell apart across sessions. A test with a `SharedKey` attempt left (cases Spec 002 §7 step 3 demoted to one key, Spec 023 §5.5) is written as one method-level run instead of steps 5–9: `fail` when any counted attempt is `fail` or `timeout`, else `pass`, never `flaky`; no `durationMs` or `timeoutBudget`; for `fail`, one attempt (number 1, `initial`) with the first failing case's outcome, signature and excerpt, and no duration.
 3. Keeps **counted attempts** only: outcome `passed` → `pass`; `failed` → `fail`; `timeout` → `timeout`. `skipped`, `notExecuted` and `inconclusive` aren't counted. A test with no counted attempt isn't written.
 4. Groups the tests left by `(key, target)`. When two share it (two assemblies with one FQN), the first in Spec 023's order is written.
 5. Keeps Spec 023's attempt order (session, origin, number) and writes its assembled `Number` as `number`. Duplicates across files are already removed there.

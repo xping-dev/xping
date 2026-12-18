@@ -47,6 +47,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IHistoryStoreFactory>(sp => sp.GetRequiredService<HistoryStores>());
         services.AddSingleton(CheckAnalyzers.Set);
         services.AddSingleton(ResultServices.Default);
+        services.AddSingleton(Capture.CaptureServices.Default);
 
         // The C# writer (Spec 042 §13).
         services.AddSingleton(FingerprintServices.Default);

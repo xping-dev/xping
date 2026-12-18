@@ -41,4 +41,13 @@ public static class ExitCodes
 
     /// <summary>Xping failed unexpectedly. Same value as <c>EX_SOFTWARE</c>.</summary>
     public const int InternalError = 70;
+
+    /// <summary>
+    /// <c>capture</c> only: the test command was found but couldn't be started (not a regular file,
+    /// not executable). As <c>env</c> and POSIX shells use it.
+    /// </summary>
+    public const int CommandNotExecutable = 126;
+
+    /// <summary><c>capture</c> only: the test command was not found. As <c>env</c> and POSIX shells use it.</summary>
+    public const int CommandNotFound = 127;
 }

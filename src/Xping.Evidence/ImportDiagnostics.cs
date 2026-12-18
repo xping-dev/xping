@@ -228,18 +228,93 @@ public static class ImportDiagnostics
         ArgumentNullException.ThrowIfNull(counts);
 
         int total = counts.Values.Sum();
-        string reasons = string.Join(
-            ", ",
-            counts.Where(c => c.Value > 0)
-                .OrderBy(c => c.Key)
-                .Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Value} {Wording(c.Key)}")));
-
         return DiagnosticCodes.Create(
             DiagnosticCodes.StoredSessionsNotSelected,
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"{total} stored {(total == 1 ? "session was" : "sessions were")} not read as this run's: {reasons}. To read a session anyway, pass its file with --results; files are read without selection."),
+                $"{total} stored {(total == 1 ? "session was" : "sessions were")} not read as this run's: {Reasons(counts)}. To read a session anyway, pass its file with --results; files are read without selection."),
             store);
+    }
+
+    /// <summary>
+    /// XPD033: a capture group can't be read (Spec 080 §6.4): its summary is unreadable or of a newer
+    /// major. A warning, as for a store: <c>capture</c> wrote it, and it must not fail the check.
+    /// </summary>
+    /// <param name="group">The group's folder.</param>
+    /// <param name="reason">Why, as a sentence.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic CaptureGroupUnreadable(string group, string reason) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionUnreadable, "A capture group was skipped: " + reason, group);
+
+    /// <summary>XPD033: one session file of a capture group can't be read (Spec 080 §6.4).</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="reason">Why, as a sentence.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic CaptureSessionUnreadable(string path, string reason) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionUnreadable,
+            "A capture group's session was skipped: " + reason + " The rest of the group is read.",
+            path);
+
+    /// <summary>XPD034: CI selection left groups of the capture folder out (Spec 080 §6.2).</summary>
+    /// <param name="folder">The capture folder.</param>
+    /// <param name="counts">How many groups were left out, per reason.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic CaptureGroupsNotSelected(string folder, IReadOnlyDictionary<SessionSkipReason, int> counts)
+    {
+        ArgumentNullException.ThrowIfNull(counts);
+
+        int total = counts.Values.Sum();
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionsNotSelected,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"{total} {(total == 1 ? "group" : "groups")} in the capture folder {(total == 1 ? "was" : "were")} not read as this run's: {Reasons(counts)}. To read a group anyway, pass its folder with --results."),
+            folder);
+    }
+
+    /// <summary>
+    /// XPD035: no group in the capture folder records this CI run, so the latest ones without a run
+    /// were read by time (Spec 080 §6.2).
+    /// </summary>
+    /// <param name="folder">The capture folder.</param>
+    /// <param name="count">How many groups were read.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic CaptureGroupsSelectedByTime(string folder, int count) =>
+        DiagnosticCodes.Create(
+            DiagnosticCodes.StoredSessionsSelectedByTime,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"No group in the capture folder records this CI run, so the latest {count} {(count == 1 ? "group" : "groups")} without a run {(count == 1 ? "was" : "were")} read by time. They may include an older run. A capture step that ran without the CI variables (in a container, say) writes such groups."),
+            folder);
+
+    /// <summary>
+    /// XPD070: in CI with no <c>--results</c>, this run's capture groups were read instead of config
+    /// <c>results</c> or the session store (Spec 080 §6.3).
+    /// </summary>
+    /// <param name="patterns">The config patterns not read; empty when it was the store.</param>
+    /// <param name="store">The store not read; null when there is none.</param>
+    /// <returns>The diagnostic.</returns>
+    public static Diagnostic ResultsFromCaptureOnly(IReadOnlyList<string> patterns, string? store)
+    {
+        ArgumentNullException.ThrowIfNull(patterns);
+
+        string notRead = patterns.Count > 0
+            ? $"config results ({string.Join(", ", patterns.Select(p => $"'{p}'"))})"
+            : $"the session store ({store})";
+        return DiagnosticCodes.Create(
+            DiagnosticCodes.ResultsFromCaptureOnly,
+            $"Capture groups were read, so {notRead} was not. Wrap every test step in xping capture, or pass --results.");
+    }
+
+    private static string Reasons(IReadOnlyDictionary<SessionSkipReason, int> counts)
+    {
+        return string.Join(
+            ", ",
+            counts.Where(c => c.Value > 0)
+                .OrderBy(c => c.Key)
+                .Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Value} {Wording(c.Key)}")));
 
         static string Wording(SessionSkipReason reason) => reason switch
         {

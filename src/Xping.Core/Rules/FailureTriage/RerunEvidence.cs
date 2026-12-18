@@ -107,7 +107,7 @@ internal static class RerunEvidence
             OutcomeClass outcome = FailingGroups.Class(attempt.Execution.Outcome);
 
             // A collided attempt may be another test's: never a re-run (Spec 023 §5.5).
-            if (i == failing.FailureIndex || attempt.Indistinct || outcome == OutcomeClass.None)
+            if (i == failing.FailureIndex || attempt.Indistinct || attempt.SharedKey || outcome == OutcomeClass.None)
                 continue;
 
             TriageSource source = SourceOf(attempt, group.RunAttempt);

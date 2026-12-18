@@ -1,12 +1,10 @@
 ---
 spec: "080"
-status: on-hold
+status: done
 depends_on: ["001", "002", "005", "008", "020", "021", "022", "023", "024", "081"]
 ---
 
 # Spec 080: `xping capture`
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phase 2 checks signal forwarding on a cancelled GitHub run; phase 3 runs `capture -- dotnet test` end to end on a real sample and times it. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-080-xping-capture) (Q3, Q29, Q30). This file says exactly what to build.
 > Contract: the command and its exit codes (§3, §9), the capture folder and `summary.json` (§5, new `schema/capture.schema.json`), and how `check` and `record` read capture groups beside `--results`, config `results` and the store (§6). Code: `CaptureCommand` and `CapturePipeline` in `Xping.Cli/Capture`; pure selection and evidence in `Xping.Core/Capture`; group reading in `Xping.Evidence/Capture`.
@@ -78,11 +76,11 @@ None of these stops the command from running.
 
 - **Program lookup.** `capture` resolves `argv[0]` itself, so it can tell 126 from 127 and see batch files. A name with a directory separator is a path from the working directory. Otherwise `PATH`, in order, preceded on Windows by the working directory (as `cmd.exe` and `CreateProcess` search it first); on Windows each directory is tried with the name as given when its extension is in `PATHEXT` (`npm.cmd`, `dotnet.exe`), then with each `PATHEXT` extension appended (`.COM;.EXE;.BAT;.CMD` when unset), as `cmd.exe` does. Not found: exit 127. Found but not a regular file, or not executable on Unix, or the start fails for any other reason: exit 126. The message names the program and the reason.
 - **Start.** `ProcessStartInfo` with `ArgumentList` (no shell), `UseShellExecute = false`, no redirection: the child inherits stdin, stdout and stderr, so output reaches the log byte for byte and a terminal keeps its colours. Same working directory and environment. Nothing is added to the environment.
-- **Signals (Unix).** From the first child's start until it exits, `capture` handles SIGINT, SIGTERM, SIGHUP and SIGQUIT itself (`PosixSignalRegistration`, `Cancel = true`), so it never dies before a child, nor between re-run invocations, and always exits with the first run's code. A signal after the first run is a cancel (§4.5). SIGTERM, SIGHUP and SIGQUIT are forwarded to the running child, the first run or a re-run invocation (`kill(2)` through P/Invoke), so a CI cancel stops a re-run at once instead of waiting out the budget. SIGINT is forwarded only when `capture` is not in the foreground process group of a controlling terminal (`tcgetpgrp` on `/dev/tty` differs from `getpgrp()`, or there is no `/dev/tty`): in the foreground, Ctrl+C already reached the whole group, child included, and a second SIGINT makes many runners abort hard. Whether stdin is a terminal says nothing about this (`< /dev/null` in a terminal). `capture` then waits for the child. *(expected)*: CI cancellation sends SIGINT or SIGTERM to the step's process only; phase 2 checks GitHub's.
+- **Signals (Unix).** From the first child's start until it exits, `capture` handles SIGINT, SIGTERM, SIGHUP and SIGQUIT itself (`PosixSignalRegistration`, `Cancel = true`), so it never dies before a child, nor between re-run invocations, and always exits with the first run's code. A signal after the first run is a cancel (§4.5). SIGTERM, SIGHUP and SIGQUIT are forwarded to the running child, the first run or a re-run invocation (`kill(2)` through P/Invoke), so a CI cancel stops a re-run at once instead of waiting out the budget. SIGINT is forwarded only when `capture` is not in the foreground process group of a controlling terminal (`tcgetpgrp` on `/dev/tty` differs from `getpgrp()`, or there is no `/dev/tty`): in the foreground, Ctrl+C already reached the whole group, child included, and a second SIGINT makes many runners abort hard. Whether stdin is a terminal says nothing about this (`< /dev/null` in a terminal). `capture` then waits for the child. *(measured, GitHub Actions, 2026-12-16, `samples/capture/README.md`)*: a cancel sends SIGINT to the step's process only, 2 s after the cancel. That process is the step's shell unless the step runs `exec xping capture -- …`: without `exec`, `capture` and the child get nothing, the shell ends 14 s later and the runner kills `capture` as an orphan at the end of the job (no cancelled group; a re-run leaves `state: rerunning`). With `exec`, `capture` forwards SIGINT and exits with the command's code. `docs/reference/ci.md` says to run `capture` with `exec`.
 - **Signals (Windows).** Ctrl+C and Ctrl+Break go to every process on the console, child included. `capture` sets `Console.CancelKeyPress`'s `e.Cancel = true` over the same span and forwards nothing.
 - **Exit.** Waits for the child. The code is mapped once (§9) and never changed after.
 
-A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.6: `capture` writes a group with `state: cancelled` and no sessions (§5.2), and exits with the command's code.
+A signal that comes while a child is starting reaches it as soon as `capture` tracks it (on Windows the child's tree is killed: the console's Ctrl+C came before it), and no re-run invocation starts after one. A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.6: `capture` writes a group with `state: cancelled` and no sessions (§5.2), and exits with the command's code.
 
 ### 4.3 Importing the first run
 
@@ -91,11 +89,11 @@ A cancel (a forwarded signal, or Ctrl+C) during the first run skips §4.3–§4.
 3. **Nothing read** (no file written during the run, or every file failed): XPD067, naming the patterns or the store. The group is written with `firstRun.files: 0` and no sessions; there is nothing to re-run.
 4. **Assembly.** `RunAssembler.Assemble` over the first-run sessions gives `TestRun` R1 (Spec 023), for selection only. The sessions are written to the group unchanged (§5): same `sessionId`, same `producer`, same attempts. So a file read again by `check` (§6.3) is one session (Spec 023 §5.1), and SDK retries stay `sdkRetry` (Spec 032 §5).
 
-### 4.4 Selecting failed tests (`CaptureSelection`, pure)
+### 4.4 Selecting failed tests (`RerunSelection`, pure)
 
 From R1, per environment, the tests that **fail** by Spec 032 §4.1: the last step attempt failed (`failed` or `timeout`); a test with an `Indistinct` attempt fails when any step attempt failed. A test that passed on a framework retry is not selected: the step saw it pass.
 
-- Each failed test gives a `RerunTest` (Spec 081 §3) from its failure attempt's execution, with `Indistinct` set when the identity says so **or** any of its attempts is `Indistinct` in R1. Spec 081 skips those (XPD049).
+- Each failed test gives a `RerunTest` (Spec 081 §3) from its failure attempt's execution, with `Indistinct` set when the identity says so **or** any of its attempts is `Indistinct` or `SharedKey` in R1 (Spec 023 §5.5). Spec 081 skips those (XPD049).
 - **Cap**, on runnable tests only. `RerunPlanner.Plan` is pure, so `capture` plans once with every failed test, drops the keys the plan skipped (any `RerunSkipReason`, reported once as XPD049), takes the remaining keys in ordinal order up to `--max-tests`, and plans again with those. The rest are not re-run, reason `testCap`. So tests Spec 081 can't re-run never use up the cap.
 - One key in several targets or assemblies is one `RerunTest` (Spec 081 dedupes by key) and several **selected tests** `(key, target, assembly)`: the filter re-runs the method in every target, and §4.6 keeps each target's execution.
 - `--max-tests 0`, `--reruns 0`, or no failed test: no re-runs. The group holds the first run only.
@@ -126,11 +124,11 @@ Attempts never stop early on outcomes: attempt 2 runs even when attempt 1 failed
 
 ### 4.6 Re-run evidence (`RerunEvidence`, pure)
 
-Per attempt, for each selected test, the execution comes from the **first invocation, in plan order,** whose `Keys` hold the test's key and whose sessions hold a match (Spec 081 §1):
+Per attempt, for each selected test, the execution comes from the **first invocation, in plan order,** whose `Keys` hold the test's key and whose sessions hold a match (Spec 081 §1). Each invocation's sessions are assembled first (Spec 023), so a TRX and a JUnit report of one re-run are one test, not two attempts:
 
 - **Match.** Same `identity.key`, and the same `target` when the selected test has one; the same `identity.assembly` when both have one. When the selected test has no target, the key alone (JunitXml.TestLogger writes none, Spec 020 §17).
-- **Several matches of one test** (same key, target and assembly, as a framework or SDK retry inside the re-run writes) are that test's attempts: all are kept, in their own attempt order.
-- **Matches in two targets or assemblies** for one selected test (the first run had no target and the re-run ran two): not re-run, reason `ambiguous`. Never a guess.
+- **Several matches of one test** (same key, target and assembly, as a framework or SDK retry inside the re-run writes) are that test's attempts: all are kept, in Spec 023's attempt order.
+- **Matches in two targets or assemblies** for one selected test (the first run had no target and the re-run ran two): not re-run, reason `ambiguous`. Never a guess. An absent target or assembly is not a second one: when a report without them and one with them both match, the fuller one is kept.
 - **No match** in any invocation that ran: not re-run, reason `noResult` (the filter missed it, or the project rejected the option, Spec 081 §6).
 
 The kept execution is written as:
@@ -205,13 +203,12 @@ Each file is written as `<name>.tmp`, then renamed. A write that fails is one XP
   "firstRun": { "files": 3, "sessions": ["session-…json.gz"], "failedTests": 4 },
   "rerun": {
     "runner": "dotnetTestVSTest",
-    "unavailable": null,
     "selectedTests": 3,
     "attempts": [
-      { "number": 1, "session": "session-…json.gz", "durationMs": 21000,
+      { "number": 1, "sessions": ["session-…json.gz"], "durationMs": 21000,
         "invocations": [ { "scope": "method", "keys": 3, "state": "ran", "exitCode": 1, "durationMs": 21000 } ] }
     ],
-    "notReRun": [ { "key": "fqn:Acme.Tests.CartTests.Total", "target": "net10.0", "reason": "testCap" } ]
+    "notReRun": [ { "key": "fqn:Acme.Tests.CartTests.Total", "target": "net10.0", "assembly": "Acme.Tests", "reason": "testCap" } ]
   }
 }
 ```
@@ -226,10 +223,12 @@ Each file is written as `<name>.tmp`, then renamed. A write that fails is one XP
 | `command.program` | `argv[0]`'s file name only. Arguments are not recorded: they can hold secrets (`-p:Token=…`), and the artifact leaves the job. |
 | `command.exitCode` | `capture`'s exit code (§9). A signaled child and one that called `exit(128 + n)` look the same through `Process.ExitCode`, so no kind is recorded. A command that never started writes no group. |
 | `firstRun` | Files read, session file names, failed tests (§4.4). |
+| `rerun` | Absent when no re-run was planned (no failed test, a cap of 0, a cancelled first run). |
 | `rerun.runner` | Spec 081's `RerunRunner`, camelCase. |
-| `rerun.unavailable` | Spec 081's `RerunUnavailableReason` (camelCase), or `null`. |
+| `rerun.unavailable` | Spec 081's `RerunUnavailableReason` (camelCase). Absent when something can be re-run: writers never write `null` (`schema/README.md`). |
+| `rerun.attempts[].sessions` | The attempt's session files, one per first-run environment that read an execution (§4.7). |
 | `rerun.attempts[].invocations[]` | Per invocation: `scope` (`method`, `test`), key count, state (§4.5), exit code when `ran`. No argv (secrets, as above). |
-| `rerun.notReRun[]` | Selected tests without a re-run execution in some attempt, with the first reason: `testCap`, `timeCap`, `cancelled`, `notCmdSafe`, `notStarted`, `noResult`, `ambiguous`, `unavailable`, or Spec 081's skip reasons (`indistinct`, `customName`, `tooLong`, `noValue`). |
+| `rerun.notReRun[]` | Failed tests (`key`, `target`, `assembly`) without a re-run execution in some attempt, with the first reason: `testCap`, `timeCap`, `cancelled`, `notCmdSafe`, `notStarted`, `noResult`, `ambiguous`, `unavailable`, or Spec 081's skip reasons (`indistinct`, `customName`, `tooLong`, `noValue`). |
 
 `check` and `record` read only `schemaVersion`, `captureId`, `startedAt`, `endedAt`, `run`, `headCommit` and the session files (§6). The writer puts `schemaVersion` and `captureId` first. The rest is for people and for `--verbose`. A reader accepts major 1 and ignores unknown fields; a newer major makes the group unreadable (XPD033, §6.4). `capture.schema.json` follows Spec 001 §5's versioning.
 
@@ -243,15 +242,16 @@ A directory is a **group** when it holds a `summary.json` whose head is a JSON o
 
 Used wherever the capture folder itself is read (§6.3), never for a group named directly.
 
-- **CI** (the import context has a `Run`): Spec 022 §7.1's rules on `summary.json`'s `run`: (1) it has one; (2) `provider` and `runId` equal the context's; (3) `runAttempt` absent on both sides or at most the context's. (4) Rule 4 itself, on the selected groups' sessions: an execution of an earlier run attempt is dropped when a session of a later run attempt with the same `environment.key` covers the same `(identity.assembly, target)`. So GitHub matrix legs that share a key keep the attempt-1 evidence of legs "Re-run failed jobs" didn't repeat. Groups not selected: one XPD034 for the capture folder with counts per reason. When none matches but some have no `run`, the run-less groups go through the local chain below (in a re-run their sessions are dropped first, Spec 082 §5.1), with XPD035, and with one difference: an empty group can anchor the chain, so a containerized step that read nothing this run never brings in an older run's group.
-- **Local** (no `Run`): only groups whose `headCommit` is HEAD or an ancestor of it (`git merge-base --is-ancestor`) count; a group from another branch, or one without `headCommit` while HEAD exists, is never current. Among them, Spec 022 §7.2's chain on groups: the newest non-empty group (by `startedAt`) anchors; a group joins when its `endedAt` is at or after `floor − 2 minutes`, moving `floor` to its `startedAt`. Within the chain, an execution of an older group's first-run session is dropped when a newer group's first run has an execution with the same `(identity.key, target)` (the key, not the assembly: JUnit outside .NET has none, and Spec 022's absent-assembly rule would keep both), and that older group's re-run executions of the same tests go with it. So `capture` of unit tests then of integration tests reads both; running the same project twice reads the newer. Changes since are Spec 039 §6's (XPD054).
+- **CI** (the import context has a `Run`): Spec 022 §7.1's rules on `summary.json`'s `run`: (1) it has one; (2) `provider` and `runId` equal the context's; (3) `runAttempt` absent on both sides or at most the context's. (4) Rule 4 itself, on the selected groups' sessions: an execution of an earlier run attempt is dropped when a session of a later run attempt with the same `environment.key` covers the same `(identity.assembly, target)`. So GitHub matrix legs that share a key keep the attempt-1 evidence of legs "Re-run failed jobs" didn't repeat. Groups not selected: one XPD034 for the capture folder with counts per reason. When none matches (an empty group of this run counts as a match: its capture read nothing) but some have no `run`, the run-less groups go through the local chain below (in a re-run their sessions are dropped first, Spec 082 §5.1), with XPD035, and with one difference: an empty group can anchor the chain, so a containerized step that read nothing this run never brings in an older run's group.
+- **Local** (no `Run`): only groups whose `headCommit` is HEAD or an ancestor of it (`git merge-base --is-ancestor`) count; a group from another branch, or one without `headCommit` while HEAD exists, is never current. Among them, Spec 022 §7.2's chain on groups: the newest non-empty group (by `startedAt`) anchors; a group joins when its `endedAt` is at or after `floor − 2 minutes`, moving `floor` to its `startedAt`. Within the chain, an execution of an older group's first-run session is dropped when a newer group's first run has an execution with the same `(identity.key, target)`, unless their assemblies, or their `environment.key`s, are both present and differ: those are two tests (Spec 023 §5.2). An absent assembly matches any (JUnit outside .NET has none, and Spec 022's absent-assembly rule would keep both), and that older group's re-run executions of the same tests go with it. So `capture` of unit tests then of integration tests reads both; running the same project twice reads the newer. Changes since are Spec 039 §6's (XPD054).
 
 ### 6.3 Where groups come from
 
 | Input | Read |
 |---|---|
 | No `--results`, CI | The capture folder's selected groups. **When any is selected, config `results` and the store are not read:** `capture` already read them for this run, and reading them again would add files written outside the captured run (another step, an old file). When none is selected: config `results`, else the store, as before (Spec 023 §4.1). |
-| No `--results`, `check --local` | Config `results` is never read locally (Spec 039 §4.4). The chained groups §6.2 selects locally when the anchor's `endedAt` is at or after the start of the store's latest run (Spec 022 §7.2's `floor`), or the store has no run; otherwise the store's latest run. One, never both. |
+| No `--results`, `check --local` | Config `results` is never read locally (Spec 039 §4.4). The chained groups §6.2 selects locally, unless the store's latest run (Spec 022 §7.2) holds a session that started after the anchor's `endedAt`: then that run. One, never both. Store sessions that started within a selected group's `startedAt`–`endedAt` don't count and are not read: the capture wrote them, and they chain with a `dotnet test` started moments after it. |
+| No `--results`, no run, not `--local` (`check --provider none`) | Config `results` when there are any, as before; else as `check --local`. |
 | `--results` naming a group | That group, whole, without selection; only Spec 082 §5's attempt check applies, as to every session file. |
 | `--results` naming a capture folder (a directory named `capture` whose parent is named `.xping`) | §6.2's selection. |
 | A walk (Spec 023 §4.2.1) meeting a group | That group, whole; it is not entered as files. |
@@ -265,9 +265,9 @@ Reading a group and the result files it was built from in one call (`--results` 
 
 ### 6.4 Reader API (`Xping.Evidence`)
 
-- `ResultReader.ListAsync` takes the context's `RunContext?` (it needs it for §6.2 before deciding whether config `results` is read) and `captureGroups` (default `true`; `capture` passes `false`, §4.3). `ResultListing` gains `Groups` (group folders to read, in path order). Local mode lists the chained groups §6.2 selects and the store; `ImportAsync` applies §6.3's rule after store selection.
+- `ResultReader.ListAsync` takes the context's `RunContext?` (it needs it for §6.2 before deciding whether config `results` is read) and `captureGroups` (default `true`; `capture` passes `false`, §4.3). `ResultListing` gains `Groups` (`CaptureSelection`s: each named or walked group, then each capture folder's selection, with its groups in path order) and `NewerOfGroupsAndStore` (locally, §6.3's one-or-the-other rule). The reader takes a `GitRunner` for §6.2's HEAD check. Local mode lists the chained groups §6.2 selects and the store; `ImportAsync` applies §6.3's rule after store selection.
 - `ImportAsync` reads each group's sessions after the listed files, in group order, then the store. They are stamped as any session file (Spec 008 §9: their own environment wins, the context's `run` fills in).
-- An unreadable `summary.json` or a newer major: the group is skipped with XPD033, which now names a store or a capture group. An unreadable session file in a group: XPD033, the rest of the group is read. Not errors, as for a store: `capture` wrote them, and one damaged file must not fail the check.
+- An unreadable `summary.json` or a newer major: the group is skipped with XPD033, which now names a store or a capture group. An unreadable session file in a group: XPD033, the rest of the group is read, and the file is `failed` in `inputs.results[]`. `backfill` skips the run, as for any file it can't read (Spec 052). Not errors, as for a store: `capture` wrote them, and one damaged file must not fail the check.
 - `inputs.results[]` (Spec 007) lists each group's session files, as files.
 
 ## 7. Output
@@ -324,7 +324,7 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 | Re-run raw files | In the system temp folder, deleted at the end (§4.5). In the repo, a `**/*.trx` glob would read them as first-run results. |
 | Stale first-run files | Only files written during the first run (§2) are imported. An earlier run's TRX in `TestResults/` is not this run. |
 | Which tests | Spec 032 §4.1's "fails" on the first run. Indistinct ones go to Spec 081, which skips them visibly. Cap by key order. |
-| Caps | 10 tests, 2 attempts, the first run's wall time (at least 60 s) for all re-runs: re-runs at most double the step. Phase 3 measures them (§16). |
+| Caps | 10 tests, 2 attempts, the first run's wall time (at least 60 s) for all re-runs: re-runs at most double the step. Measured in phase 3 and kept (below). |
 | Early stop | None: both attempts run (§4.5). |
 | Identity of a re-run execution | The first run's identity and target (§4.6). A re-run read from TRX when the first run was JUnit would otherwise be another test. |
 | Config errors | XPD068, the command still runs, nothing is captured (§4.1). Q29 allows no exit 2. |
@@ -332,12 +332,21 @@ Diagnostics of the first-run import (XPD001–XPD005, XPD036–XPD041) are print
 | Command arguments in `summary.json` | Not recorded: they may hold secrets and the artifact leaves the job (§5.2). |
 | Re-run output | Passed through (§7). |
 | Ctrl+C forwarding | Not in a terminal, where the process group already delivers it (§4.2). |
+- **Caps, measured** (phase 3, 2026-12-17; macOS arm64, .NET SDK 10.0.404, xUnit v3 on MTP, `capture -- dotnet test --project … --report-xunit-junit`; times from `summary.json`). An attempt costs a fixed start-up plus the selected tests' own time, not the size of the suite: Spec 081 batches every selected test into one filter, and the build is skipped.
+
+  | Project | First run | Re-run | Attempt 1 | Attempt 2 | Re-runs add |
+  |---|---|---|---|---|---|
+  | `samples/rerun/xunit-v3` (4 tests, 3 fail) | 1.9 s | 3 tests | 1.1 s | 1.0 s | 2.1 s |
+  | Same, plus 10 failing tests of 200 ms and 300 passing of 20 ms (two runs) | 9.5–9.9 s | 10 of 13 (3 `testCap`) | 2.4–2.5 s | 2.4–2.5 s | 4.9–5.0 s |
+
+  Each attempt is two invocations (Spec 081 §6): `--filter`, which xUnit v3 rejects (exit 5) in about 0.3 s, then `--filter-method` (0.7 s for 3 trivial tests; 2.15 s for 10 tests of 200 ms). So two attempts add about 2 × (1 s + the selected tests' time): half the first run on a 10-second suite, less on a real one. The 60 s floor is never reached here; it bounds slow or hanging tests, where a re-run costs what the test does. The defaults stay: 10 tests cover a usual failing PR, the second attempt costs as little as the first, and the time cap keeps the worst case at double the step.
+- **Demoted theory cases share one key** (settled before phase 2). Spec 002 §7 step 3 gives every case of a demoted method the method key without `identity.indistinct`, so §4.4 would re-run it and §4.6 would read its cases' executions as one test's attempts: one case that fails beside two that pass reads as flaky, or the failure is missed. It happened without `capture` too (`check` on a truncated-name theory). Fixed in run assembly: one session with several executions of a test in one slot sets `SharedKey` on its attempts (Spec 023 §5.5); XP005 and §4.4 treat it as `Indistinct`. History keeps one method-level run: failed when any case failed, never flaky (Spec 006 §5.2). Cost: demoted theories get no re-run evidence. Not `Indistinct` itself: Spec 006's projection drops those.
 
 ## 11. Fixtures
 
 | Path | Content |
 |---|---|
-| `samples/capture/fake-runner/` | A small console app, `FakeRunner`, built by `Xping.Cli.IntegrationTests` (a project reference that doesn't reference the assembly). Reads a scenario file: tests with an outcome per run number (a counter file next to it, no sleeps), `--only <fqn>` to run one, `--results <dir>`, `--exit <n>`, `--kill-self <signal>` (Unix). Writes JUnit (Spec 020's generic shape) with timestamps. |
+| `samples/capture/fake-runner/` | A small console app, `FakeRunner`, built by `Xping.Cli.IntegrationTests` (a project reference that doesn't reference the assembly) and listed in `Xping.slnx`, so a solution build gives it the tests' configuration. Reads a scenario file: tests with an outcome per run number (a counter file next to it, no sleeps), `--only <fqn>` to run one, `--results <dir>`, `--exit <n>`, `--kill-self <signal>` (Unix). Writes JUnit (Spec 020's generic shape) with timestamps. |
 | `samples/capture/scenarios/*.json` | `fail-first-run-only`, `fail-always`, `exit-5`, `no-results`, `twelve-failures`, `sigterm`. |
 | `samples/capture/groups/` | Hand-built groups for the reader tests: complete, `rerunning`, cancelled (empty), a coverage `Summary.json` (not a group), a newer major, other runs and attempts for §6.2. |
 
@@ -349,22 +358,22 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 
 - `TestsThatFailedLastAreSelected` / `SkippedTestsDontUseUpTheCap` / `RetriesInsideAReRunAreKeptInOrder` / `AFrameworkRescueIsNotSelected` / `TimeoutsAreSelected` / `IndistinctTestsGoToThePlanFlagged` / `TheCapTakesKeysInOrdinalOrder` / `OneKeyInTwoTargetsIsOneRerunTestAndTwoSelections`
 - `TheFirstInvocationThatRanATestWins` / `ATestOutsideTheInvocationsKeysIsDropped` / `UnselectedCasesAreDropped` / `KeyAloneMatchesWhenTheFirstRunHadNoTarget` / `TwoMatchesAreAmbiguous` / `NoMatchIsNoResult`
-- `ReRunExecutionsKeepTheFirstRunsIdentityAndTarget` / `AttemptNumbersFollowTheFirstRunsHighest` / `ASessionIsPartialWhenAnInvocationWasCut`
+- `ReRunExecutionsKeepTheFirstRunsIdentityAndTarget` / `AttemptNumbersFollowTheFirstRunsHighest` / `ASessionIsPartialWhenAnInvocationWasCut` / `ReRunsFollowTheirFirstRunsEnvironment`
 
 `Xping.Evidence.Tests/Capture`:
 
-- `AGroupIsRecognizedByItsSummary` / `ACoverageSummaryIsNotAGroup` / `AnEmptyGroupIsNeverSelected` / `ANewerMajorSkipsTheGroupWithXPD033`
-- `CiSelectsThisRunsGroups` / `ALaterAttemptReplacesOnlyTheProjectsItReRan` / `ALocalGroupFromAnotherBranchIsNotRead` / `LocallyChainedGroupsAreReadTogether` / `AnEmptyRunlessGroupAnchorsTheFallback` / `RunlessGroupsAreNotPrunedInCi` / `StoreSessionsInsideAGroupsSpanAreDropped` / `ReplacingConfigResultsIsXPD070` / `NamingXpingReadsTheStoreAndTheGroups` / `GroupsWithoutARunAreTheFallback` / `OtherRunsAreXPD034`
+- `AGroupIsRecognizedByItsSummary` / `ALongSummaryIsStillAGroup` / `ACoverageSummaryIsNotAGroup` / `AnEmptyGroupIsNeverSelected` / `ANewerMajorSkipsTheGroupWithXPD033`
+- `CiSelectsThisRunsGroups` / `ALaterAttemptReplacesOnlyTheProjectsItReRan` / `ALocalGroupFromAnotherBranchIsNotRead` / `LocallyChainedGroupsAreReadTogether` / `OneNameInTwoProjectsIsTwoTests` / `AnEmptyRunlessGroupAnchorsTheFallback` / `StoreSessionsInsideAGroupsSpanAreDropped` / `ReplacingConfigResultsIsXPD070` / `NamingXpingReadsTheStoreAndTheGroups` / `GroupsWithoutARunAreTheFallback` / `OtherRunsAreXPD034`
 - `SelectedGroupsReplaceConfigResultsAndTheStore` / `WithoutAGroupConfigResultsAreRead` / `ResultsOptionReplacesEverything` / `ANamedGroupIsReadWhole` / `AWalkReadsGroupsNotTheirFiles` / `AWalkOfXpingSelectsCaptureGroups`
-- `LocallyTheNewerOfGroupAndStoreIsRead` / `AFileAndItsGroupAreReadOnce`
+- `LocallyTheNewerOfGroupAndStoreIsRead` / `ARunRightAfterACaptureIsNewerThanIt` / `AFileAndItsGroupAreReadOnce`
 
 `Xping.Cli.Tests/Capture` (a fake process starter and a fake clock; no real processes):
 
 - `NoCommandIsAUsageError` / `CaptureOptionsAfterTheSeparatorGoToTheCommand` / `BadCapValuesAreUsageErrors`
 - `AnInvalidConfigWarnsAndStillRunsTheCommand` / `NoResultsIsXPD067`
 - `OnlyFilesWrittenDuringTheRunAreRead` / `TheTimeBudgetKillsTheRunningInvocation` / `NoInvocationStartsAfterTheBudget` / `ANonCmdSafeBatchFileIsNeverStarted` / `AnInPlaceTemplateRestoresTheFirstRunsFiles` / `RestoringHappensWhenAReRunFails` / `AFailedRestoreKeepsTheTempCopy`
-- `ARerunPhaseFailureKeepsTheExitCode` / `ACancelDuringReRunsKeepsTheExitCode` / `TheGroupIsWrittenBeforeReRuns` / `OtherRunsGroupsArePrunedInCi` / `ThisRunsGroupsAreNeverPruned` / `LocallyTenGroupsAreKept`
-- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `ReRunsFollowTheirFirstRunsEnvironment` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `ALongSummaryIsStillAGroup` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
+- `ARerunPhaseFailureKeepsTheExitCode` / `ACancelDuringReRunsKeepsTheExitCode` / `TheGroupIsWrittenBeforeReRuns` / `OtherRunsGroupsArePrunedInCi` / `ThisRunsGroupsAreNeverPruned` / `RunlessGroupsAreNotPrunedInCi` / `LocallyTenGroupsAreKept`
+- `PathExtIsTriedOnWindows` / `ANameWithAnExtensionIsFoundAsGiven` / `ASignalBetweenInvocationsKeepsTheExitCode` / `ACutInvocationsFilesAreMovedAside` / `ASecondCaptureReadsItsOwnFiles` / `SignalsReachReRunChildren` / `TheWorkingDirectoryIsSearchedFirstOnWindows` / `CaptureOutlivesCtrlC` / `SigintIsNotForwardedInTheForeground` (Unix) / `AFileWithoutTheExecuteBitIs126` (Unix)
 
 `Xping.Cli.IntegrationTests/Capture` (real processes; CI variables removed from the child's environment, as Spec 081 §13):
 
@@ -380,7 +389,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 
 ## 13. Risks
 
-- **Extra CI time** (breakdown). Bounded by the three caps; phase 3 measures them on the .NET sample and adjusts the defaults in the same PR.
+- **Extra CI time** (breakdown). Bounded by the three caps; measured in phase 3 on the .NET sample: two attempts add about 2 × (1 s + the selected tests' time), and the defaults stay (§10).
 - **Side effects of re-runs** (shared databases, files). A re-run is the same test the team already runs; it runs alone, after the others, so it may see state they left. That is the "order-dependent" evidence (Spec 032 §8), not noise.
 - **Read as a retry tool** (breakdown). The exit-code rule (§9), the closing line of §7 and the docs say "evidence only".
 - **Re-run format differs from the first run's.** Spec 081's VSTest builder writes TRX; a first run read from JUnit signs the same failure differently (Spec 021 §17). XP005's verdict doesn't depend on it, but its message loses "the same way". Spec 081 could match the first run's format from the argv later.
@@ -389,7 +398,6 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 - **Two `capture` calls at once in one workspace** may read each other's result files (written during both runs). Rare in CI; locally, run them one after the other.
 - **Containers without CI variables** write groups without `run`; CI selection falls back to the newest such group (XPD035). Passing the variables into the container, or `--env`, fixes the key (Spec 008 §15).
 - **Signal forwarding** (§4.2) is documented behaviour, not yet captured on each provider. Phase 2 checks a cancelled GitHub run.
-- **Demoted theory cases share one key** (open; found reviewing Spec 081, settle before phase 2). Spec 002 §7 step 3 gives every case of a demoted method the method key without marking it `indistinct`, so §4.4 doesn't skip it and §4.6 would keep all its cases' re-run executions as one test's attempts: one case that always fails beside two that pass would read as flaky. Candidate fix: a selected test with several first-run executions in one attempt slot is `Indistinct`.
 
 ## 14. Conflicts found while writing this spec
 
@@ -407,7 +415,7 @@ Integration tests run the fake runner through a template, `capture.rerunCommand:
 | Where | Change |
 |---|---|
 | `Xping.Core/ExitCodes.cs`, `docs/reference/exit-codes.md` | `CommandNotExecutable = 126`, `CommandNotFound = 127`, both "`capture` only"; the page gets a "`capture`" section: the command's code passes through. |
-| `Xping.Core/Capture/` (new) | `CaptureSelection` (§4.4), `RerunEvidence` (§4.6), `CaptureAttemptSession` (§4.7). Pure. |
+| `Xping.Core/Capture/` (new) | `RerunSelection` (§4.4; `CaptureSelection` is §6.4's group selection), `RerunEvidence` (§4.6), `CaptureAttemptSession` (§4.7). Pure. |
 | `Xping.Evidence/Capture/` (new) | `CaptureSummary` model, reader and writer (§5.2), `CaptureGroups` (§6.1, §6.2). |
 | `Xping.Evidence/Results/ResultReader.cs` | §6.3, §6.4. |
 | `Xping.Cli/Capture/` (new) | `CaptureCommand`, `CapturePipeline`, `ProgramLookup`, `ChildProcess` (start, wait, kill tree, signal forwarding through `PosixSignalRegistration` and `kill(2)`), `ResultFileMover`. |

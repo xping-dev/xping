@@ -2,17 +2,18 @@
 // Copyright (c) Xping
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
-using Xping.Testing;
 
-namespace Xping.Providers.GitHub.Tests.Api;
+namespace Xping.Testing.Providers;
 
 /// <summary>
-/// Answers from the recorded responses of <c>samples/providers/github/api/</c> (Spec 047 §8) and the
+/// Answers from the recorded responses of <c>samples/providers/&lt;provider&gt;/api/</c> (Spec 047 §8) and the
 /// ones a test sets. A request without an answer fails the test, so a wrong URL never goes unseen.
 /// </summary>
-internal sealed class RecordedApi : HttpMessageHandler
+internal sealed class RecordedApi(string provider) : HttpMessageHandler
 {
     private readonly Dictionary<string, Func<CancellationToken, Task<HttpResponseMessage>>> _answers = new(StringComparer.Ordinal);
 
@@ -23,15 +24,19 @@ internal sealed class RecordedApi : HttpMessageHandler
     public List<string> Headers { get; } = [];
 
     /// <summary>The body of a recorded response.</summary>
-    public static JsonNode Body(string name) => File(name)["body"]!;
+    public static JsonNode Body(string provider, string name) => File(provider, name)["body"]!;
 
     /// <summary>Serves a recorded response, at its own path and query or at <paramref name="at"/> (<c>GET /path?query</c>).</summary>
     public RecordedApi Serve(string name, string? at = null)
     {
-        JsonNode file = File(name);
+        JsonNode file = File(provider, name);
         (string Name, string Value)[] headers =
             [.. file["headers"]!.AsObject().Select(header => (header.Key, header.Value!.GetValue<string>()))];
-        return On(at ?? file["request"]!.GetValue<string>(), file["status"]!.GetValue<int>(), file["body"]!.ToJsonString(), headers);
+
+        // A body that isn't JSON (a sign-in page) is recorded as a string.
+        JsonNode body = file["body"]!;
+        string text = body.GetValueKind() == JsonValueKind.String ? body.GetValue<string>() : body.ToJsonString();
+        return On(at ?? file["request"]!.GetValue<string>(), file["status"]!.GetValue<int>(), text, headers);
     }
 
     /// <summary>Serves a response a test writes.</summary>
@@ -57,7 +62,10 @@ internal sealed class RecordedApi : HttpMessageHandler
 
     public static HttpResponseMessage Respond(int status, string body, params (string Name, string Value)[] headers)
     {
-        var response = new HttpResponseMessage((HttpStatusCode)status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        string? type = headers.FirstOrDefault(header => header.Name.Equals("content-type", StringComparison.OrdinalIgnoreCase)).Value;
+        var content = new StringContent(body, Encoding.UTF8);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(type ?? "application/json");
+        var response = new HttpResponseMessage((HttpStatusCode)status) { Content = content };
         foreach ((string name, string value) in headers)
         {
             if (!name.StartsWith("content-", StringComparison.OrdinalIgnoreCase))
@@ -77,6 +85,6 @@ internal sealed class RecordedApi : HttpMessageHandler
         return await answer(cancellationToken).ConfigureAwait(false);
     }
 
-    private static JsonNode File(string name) =>
-        JsonNode.Parse(System.IO.File.ReadAllText(RepositoryPaths.Combine("samples", "providers", "github", "api", name + ".json")))!;
+    private static JsonNode File(string provider, string name) =>
+        JsonNode.Parse(System.IO.File.ReadAllText(RepositoryPaths.Combine("samples", "providers", provider, "api", name + ".json")))!;
 }

@@ -135,7 +135,7 @@ public sealed class FailureTriageHistoryTests
     [Fact]
     public void ThisCommitBeatsHistory()
     {
-        Assert.Equal("rerun/passedOnRerun/frameworkRetry", Verdict(With(BrokenHistory(), Initial(Fail(), Pass(AttemptOrigin.FrameworkRetry, 2)), Job(Capture, 1, 5, Fail()))));
+        Assert.Equal("rerun/passedOnRerun/frameworkRetry", Verdict(With(BrokenHistory(), Initial(Fail(), Pass(AttemptOrigin.FrameworkRetry, 2)), Job(CaptureProducer, 1, 5, Fail()))));
         Assert.Equal("orderDependent/passedAlone/capture", Verdict(With(CleanHistory(), Initial(Fail()), CaptureRerun(5, Pass(AttemptOrigin.XpingRerun, 2)))));
         Assert.Equal("investigate/failedEveryRerun/capture", Verdict(With(FlakyHistory(), Initial(Fail()), CaptureRerun(5, Fail(AttemptOrigin.XpingRerun, 2)))));
     }

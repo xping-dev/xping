@@ -11,6 +11,8 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>xping</ToolCommandName>
     <RollForward>Major</RollForward>
+    <!-- The LibraryImport stubs for capture's signal forwarding (kill, tcgetpgrp) are generated as unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!--

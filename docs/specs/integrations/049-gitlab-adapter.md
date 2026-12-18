@@ -34,7 +34,7 @@ Version notes below are GitLab's docs as of 2026-12 (GitLab 19.x).
 
 ### 3.1 What is recorded
 
-Merged results pipelines, merge trains and project access tokens on gitlab.com need Premium, so the recordings run in a throwaway gitlab.com group on a free 30-day Ultimate trial, with a public project, a fork of it by a throwaway "contributor" account, and a second, private project for §10 item 8. The Free-tier and oldest-version checks run on a self-managed CE instance this spec sets up (Docker, one shell runner, the oldest minor still getting security fixes; its version goes into §16). Spec 010 had none (§11.1 there), so nothing on self-managed GitLab is verified yet. **The group and the contributor's fork are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
+Merged results pipelines, merge trains and project access tokens on gitlab.com need Premium, so the recordings run in a throwaway gitlab.com group on a free 30-day Ultimate trial, with a public project, a fork of it by a throwaway "contributor" account, and a second, private project for §10 item 8. No self-managed instance is set up (§13): at this stage it costs more than it tells, so nothing on self-managed GitLab is verified, as in Spec 010 (§11.1 there). Free-tier behaviour comes from GitLab's docs. **The group and the contributor's fork are deleted after phase 3's real runs (§10)**, which need the same setup; until then the fixtures stay on the phase branches. So kept ids and SHAs point nowhere once anything is public (§3.2).
 
 | Fixture | Trigger | Checks |
 |---|---|---|
@@ -55,7 +55,6 @@ Merged results pipelines, merge trains and project access tokens on gitlab.com n
 | `parallel` | a job with `parallel: 2` | `CI_NODE_INDEX`, `CI_NODE_TOTAL`, the ` 1/2` suffix dropped from `Job.Name` |
 | `matrix` | a job with `parallel: matrix` of two legs | the name form (`rspec: [2.7, mysql]` †), the leg; `CI_JOB_GROUP_NAME` (GitLab 17.10+) as a cross-check (§4.4) |
 | `retry` | `push-default` with its job retried after a forced failure | a new `CI_JOB_ID` (the job attempt) and `CI_JOB_STARTED_AT` |
-| `self-managed` | `push-default` and `mr` on the self-managed CE instance | a self-managed `CI_SERVER_URL` and `CI_API_V4_URL`; which variables the oldest supported version lacks; runner type candidates (§3.3) |
 
 Each fixture is two files in `samples/providers/gitlab/<fixture>/`: `env` (§3.2's format) and `expected.json`, written as Spec 047 §3.1 says. Fixtures with several jobs hold one folder per job (`parallel-1`, …). These replace Spec 008's hand-written GitLab fixtures. Hand-written ones stay only for what a real run can't produce: a malformed SHA or IID, a non-JSON `CI_RUNNER_TAGS`, a relative URL root (§10 item 12 decides its `ServerUrl`).
 
@@ -76,17 +75,17 @@ A maintainer downloads the artifacts and runs `samples/providers/gitlab/recorder
 - names, each to its own placeholder (never in a value of a key ending `_SHA`, which stay as recorded; `--check` fails if such a value is neither empty, 40 or 64 hex characters, nor, for `CI_COMMIT_SHORT_SHA`, 8 or more): group → `xping-fixtures`, project → `context-fixtures`, private project → `private-fixtures`, the contributor's namespace and fork → `contributor` and `context-fixtures`, maintainer → `maintainer`, the project access tokens' bot users (`project_<id>_bot_<hash>`) → `xping-bot` and `xping-read-bot`, the self-managed host → `gitlab.example.com` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
 - `GITLAB_USER_EMAIL`, `CI_COMMIT_AUTHOR`'s address and every `email` or `public_email` in responses → `<login>@example.com`; `GITLAB_USER_NAME`, `CI_COMMIT_AUTHOR`'s name and a person's `name` in responses → the login; `avatar_url` → empty string;
 - user ids (`GITLAB_USER_ID`, `id` of any user object (`author`, `/user`, `owner`), `creator_id`, and any other `*_id` naming a user) → fixed values `1` to `9`, one per account in order of first appearance: the maintainer, the contributor, both project access tokens' bot users (`api` and `read_api`, §8) and the self-managed instance's accounts outlive the group, and every login is in the names file. Project, group, pipeline, job, MR and note ids are kept: they belong to the deleted group;
-- `CI_RUNNER_SHORT_TOKEN` (the start of the runner's authentication token) → `xxxxxxxx`; the self-managed runner's `CI_RUNNER_DESCRIPTION` → `runner-1` and its `CI_RUNNER_ID` → `1`; paths under its builds directory → `/builds`. gitlab.com hosted runner descriptions and ids are kept.
+- `CI_RUNNER_SHORT_TOKEN` (the start of the runner's authentication token) → `xxxxxxxx`. gitlab.com hosted runner descriptions and ids are kept.
 
 SHAs are kept. `scrub.sh --check <dir> <names-file>` is Spec 047 §3.2's check.
 
 ### 3.3 Runner type
 
-GitLab documents no variable that says whether a runner is GitLab-hosted. Phase 1 compares `push-default` (gitlab.com hosted) and `self-managed`, as Spec 048 §3.3 does: a variable that differs between the two only by kind of runner and is set by the runner on both becomes `Runner.Type`'s source. Runner tags and descriptions don't qualify: a team chooses them. If none qualifies, the cell is `—` on GitLab for good, and Spec 008 §4 and Spec 024 §4.2 drop the †.
+GitLab documents no variable that says whether a runner is GitLab-hosted, and finding one needs a runner of each kind side by side, as Spec 048 §3.3 does. Only gitlab.com hosted runners are recorded (§3.1), so `Runner.Type` is `—` on GitLab, and Spec 008 §4 and Spec 024 §4.2 drop the †. Runner tags and descriptions don't qualify either way: a team chooses them.
 
 ### 3.4 Tests
 
-- `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` gives `expected.json` byte for byte, and no XPD020, except `self-managed` when §16 records a variable the old version lacks (its `expected.json` lists the XPD020 then).
+- `EveryRecordedFixtureReadsAsExpected` (theory over the folders): `ReadContext` on the fixture's `env` gives `expected.json` byte for byte, and no XPD020.
 - `TheFixturesAreScrubbed`: no email outside `@example.com`; user ids are `1` to `9`; names are only the placeholders; no `CI_JOB_TOKEN`, `CI_BUILD_TOKEN`, `CI_JOB_JWT*`, `CI_REPOSITORY_URL`, `CI_REGISTRY_PASSWORD`, `CI_DEPENDENCY_PROXY_PASSWORD` or `CI_DEPLOY_PASSWORD` key; no `gitlab-ci-token:`, `glpat-`, `glcbt-`, `glrt-`, `glptt-` or `gldt-` anywhere; no JWT shape (Spec 048 §3.4); `CI_RUNNER_SHORT_TOKEN`, where present, is `xxxxxxxx` (also in `scrub.sh --check`); every `*_SHA` value is empty, 40 or 64 hex characters, or (`CI_COMMIT_SHORT_SHA`) 8 or more.
 - `AMultiLineValueRoundTrips` (`tests/Shared`): with the GitLab option, a JSON-string value reads back with its line breaks and a plain value with `=` and spaces reads as is; without it, a value starting with `"` reads as is.
 
@@ -144,7 +143,7 @@ Verdict: the assumption holds for the shell `init`'s templates use (bash, Spec 0
 
 Spec 008 §4's `CI_MERGE_REQUEST_DIFF_BASE_SHA` stays the diff base. It is an ancestor of the MR's head, so a shallow clone only deepens the head's side, and it is in a fork's history (Spec 011 §4.3).
 
-GitLab 19.7 added `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (an experiment, behind a feature flag off by default, which gitlab.com customers can't turn on): "the SHA of the target branch commit that the pipeline is based on". It is not read. On detached pipelines it is the target tip, which a shallow clone must deepen back to the fork point (Spec 011 §4.3 gives up after about 2 100 commits), and a fork may not have it at all. It would help only on a fast-forward merge train (no merge commit, Spec 011 §16), and only if it names the previous car rather than the target tip. §10 item 6 records both values on such a train; if it names the previous car, Spec 008 takes it for `MergeQueue` runs only, outside the fork, and this spec says so.
+GitLab 19.7 added `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` (an experiment, behind a feature flag off by default, which gitlab.com customers can't turn on): "the SHA of the target branch commit that the pipeline is based on". It is not read. On detached pipelines it is the target tip, which a shallow clone must deepen back to the fork point (Spec 011 §4.3 gives up after about 2 100 commits), and a fork may not have it at all. It would help only on a fast-forward merge train (no merge commit, Spec 011 §16), and only if it names the previous car rather than the target tip. Checking that needs a self-managed EE instance (gitlab.com customers can't turn the flag on), which this spec doesn't set up (§10 item 6, §13), so it stays unread and Spec 011 §16's risk stands.
 
 ## 5. No provider API
 
@@ -210,22 +209,22 @@ Spec 008 §3.2, §4 and §13 updated in this PR; Spec 026 §4.1 and its tests to
 
 ## 10. Real-run checks
 
-Done once in the test group (§3.1) and on the self-managed instance after Specs 011, 026, 035, 036, 038 and 040 are built, with a pre-release `xping` binary and Spec 057's component (or the binary on `PATH` if it isn't built). Each result is written into the spec named, in the same PR, and summarized in §16 here.
+Done once in the test group (§3.1) after Specs 011, 026, 035, 036, 038 and 040 are built, with a pre-release `xping` binary and Spec 057's component (or the binary on `PATH` if it isn't built). Each result is written into the spec named, in the same PR, and summarized in §16 here.
 
 | # | Check | Result goes to |
 |---|---|---|
-| 1 | Code Quality on an MR, per tier: the MR's report on Free (self-managed CE), the pipeline's Code Quality tab on Premium, markers in the diff on Ultimate (gitlab.com trial), as GitLab's docs say; the base report from `record`'s `[]` on `main`; a fork MR's report (pipeline in the fork) shows on the target MR | Spec 036 §15 |
-| 2 | The log section (`section_start` with `[collapsed=true]`) collapses on gitlab.com and the oldest CE | Spec 036 §15 |
+| 1 | Code Quality on an MR on the gitlab.com trial: the MR's report, the pipeline's Code Quality tab and the markers in the diff, as GitLab's docs say (Free's MR report stays from the docs); the base report from `record`'s `[]` on `main`; a fork MR's report (pipeline in the fork) shows on the target MR | Spec 036 §15 |
+| 2 | The log section (`section_start` with `[collapsed=true]`) collapses on gitlab.com | Spec 036 §15 |
 | 3 | The MR note: written by the token's bot user, found and updated on a re-run (`sort=desc`); the 403 text with a `read_api` token; the job token's answer to a note `POST` | Spec 035 §9.2, §9.4; Spec 010 T9 |
 | 4 | A note and a Code Quality description holding `@user`, `!12`, `#1`, `~label`, `%m`, `$12`, `&12` and a URL, each behind U+2060: nothing links or notifies | Spec 035 §17, Spec 036 §15 |
 | 5 | Shallow MR pipelines (`GIT_DEPTH` 20, the default, and 1), detached, merged results and merge train: Spec 011's fetch by SHA and deepening from `origin`, with the runner's default credential setup and with `FF_GIT_URLS_WITHOUT_TOKENS` on | Spec 011 §16 |
-| 6 | `merge-train-ff`: whether `CI_COMMIT_SHA` has one parent; what `CI_MERGE_REQUEST_DIFF_BASE_SHA` and `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` hold for the second car; `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` with its flag on. Needs a self-managed **EE** instance at 19.7 or later with a trial license (CE has no merge trains; gitlab.com flags can't be turned on); without one the item is recorded as not run and §4.6 stays as is | Spec 011 §4.2, §16; §4.6 |
+| 6 | `merge-train-ff`: whether `CI_COMMIT_SHA` has one parent; what `CI_MERGE_REQUEST_DIFF_BASE_SHA` and `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` hold for the second car; `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` with its flag on. **Dropped (2026-12-17):** the flag needs a self-managed EE instance at 19.7 or later, which this spec doesn't set up (§13). The fast-forward train itself is still recorded (`merge-train-ff`, §3.1) and its parents noted in §16; §4.6 stays as is | Spec 011 §4.2, §16; §4.6 |
 | 7 | `dotnet test \| tee log` with a failing test: the job fails under bash (the .NET SDK image), BusyBox sh (an Alpine image without bash) and `pwsh` (a gitlab.com Windows runner) | Spec 086 §5.5, §15; §4.5 |
 | 8 | Fork MR pipelines in the fork and run in the parent: no note in either; Code Quality in both; history read anonymously from the public project and refused (XPD042) from the private one in the fork; read with the job token when run in the parent | Spec 026 §4.1; §4.3 |
 | 9 | `child-mr`: the MR variables reach the child, and `check` there finds the MR; whether the child's Code Quality report shows on the MR (if not, `docs/reference/ci.md` says to run `check` in the parent pipeline) | §4.1, Spec 036 §15 |
 | 10 | Spec 024 † names: the matrix form, shard suffix, `CI_RUNNER_TAGS` format, runner type candidates (§3.3) | Spec 024 §4.2, §5.2 and Spec 008 §4 |
 | 11 | `check` on `mr` and `record` on `push-default` make no call in the `provider` stage | Spec 038 §7.1 |
-| 12 | The self-managed instance under a relative URL root (`external_url 'http://gitlab.example.com/gitlab'`): whether `CI_SERVER_URL` holds `/gitlab`. If not, Spec 026's clone URL takes `CI_MERGE_REQUEST_PROJECT_URL`, else `CI_PROJECT_URL`, instead of `ServerUrl` + path | Spec 026 §3.1 |
+| 12 | **Dropped (2026-12-17):** whether a self-managed instance under a relative URL root puts `/gitlab` in `CI_SERVER_URL`. It needs a self-managed instance (§13); Spec 026's clone URL stays `ServerUrl` + path, unverified for such servers | Spec 026 §3.1 (unchanged) |
 
 Spec 026's history fetch and push are checked by Spec 010 and Spec 026, not here.
 
@@ -264,14 +263,14 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 - The note client (Spec 035), Code Quality and the log section (Spec 036), the history remote and the writer credential (Spec 026), the writer credential's form (Spec 010), the component (Spec 057). The read credential's GitLab rule is this spec's (§6).
 - Backfill from pipeline test reports (Spec 054). The attempt store (Spec 082) is GitHub-only for now (its O1).
 - `external_pull_request_event` pipelines (GitLab CI for a GitHub repo): `Other`, no recording.
-- Self-managed versions older than the oldest one still getting security fixes.
+- Self-managed GitLab: no instance is set up or tested (decided 2026-12-17: not worth it before there are self-managed users). The reader treats `CI_SERVER_URL` and `CI_API_V4_URL` as on gitlab.com. Versions older than the oldest one still getting security fixes are out of scope for good.
 
 ## 14. Decisions
 
 | Question | Decision |
 |---|---|
 | How to verify Spec 008's GitLab reader | Recorded env per pipeline kind and job shape, scrubbed, with an expected context each (§3). Hand-written only for what a real run can't produce. |
-| Where to record | A throwaway gitlab.com group on an Ultimate trial (merged results, merge trains, project access tokens), plus a self-managed CE this spec sets up for Free and the oldest version (§3.1; Spec 010 had none). |
+| Where to record | A throwaway gitlab.com group on an Ultimate trial (merged results, merge trains, project access tokens) only. No self-managed instance (§13): Free comes from GitLab's docs, and checks 6 and 12 are dropped (§10). |
 | Provider API | None: everything is in env (§5). No XPD021 on GitLab. |
 | A truncated description | Used as is; no call to read the rest (§4.2). |
 | Child pipelines | With MR variables, as their MR; otherwise `Other`, never writing history (§4.1). |
@@ -288,7 +287,8 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 ## 15. Risks
 
 - **A long description loses its tail.** A claim (Q28) after 2 700 characters is missed; the finding's level never depends on a claim. Open point: read the full text with the job token (`GET /projects/:id/merge_requests/:iid`, allowed for it) when the flag says it was cut. One call, only then; it would make the job token an API credential, which §6 keeps it from today.
-- **Fast-forward merge trains** keep Spec 011 §16's risk (earlier cars' changes in a car's diff) until §10 item 6 finds a base that excludes them.
+- **Fast-forward merge trains** keep Spec 011 §16's risk (earlier cars' changes in a car's diff): §10 item 6, which could have found a base that excludes them, is dropped.
+- **Self-managed GitLab is untested** (§13). Older versions may lack a variable (read as `null` with XPD020, the safe failure), a relative URL root may break Spec 026's clone URL, and Free-tier Code Quality is as GitLab documents it. Revisit when a self-managed team asks.
 - **Default-branch child pipelines record no history** (§4.1): a team whose default-branch tests run only in children has no history (`check` still runs on MRs, without baselines). Open point: read such children as `Push` when the parent's source can be proven (no variable says it today).
 - **Children share keys.** A child and its parent (or two children) with a job of the same name share an environment key (Spec 024 §5.2); `--env` separates them. MR children only read baselines, so nothing is written under the shared key by this spec.
 - **The comment token in parent-run fork pipelines.** `XPING_GITLAB_TOKEN` is unprotected (MR pipelines run on unprotected refs), so a fork author whose pipeline a member runs in the parent can declare `xping-comment` in their configuration and read it. GitLab warns the member before it runs. Spec 043 §17 says so.
@@ -305,7 +305,8 @@ Filled in by phase 3 (§10). Until then every check is open.
 
 - **Spec 008 §3.2** read `parent_pipeline` as `Other`, so MR child pipelines had no PR. Children with MR variables now read as their MR (§4.1); Spec 008 updated.
 - **Spec 008 §4 and Spec 026 §4.1** gave fork MR pipelines run in the parent no read credential, though they have the parent's job token. Changed (§6); both updated.
-- **Spec 011 §16** proposed `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` for fast-forward trains; GitLab's docs now point to `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` for MR changes, which §10 item 6 checks before anything reads it (§4.6). Spec 011 §16 updated.
+- **Spec 011 §16** proposed `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` for fast-forward trains; GitLab's docs now point to `CI_MERGE_REQUEST_PIPELINE_BASE_SHA` for MR changes, which nothing reads, since checking it needs a self-managed EE instance (§4.6, §10 item 6). Spec 011 §16 updated.
+- **Self-managed GitLab dropped (2026-12-17).** The spec set up a self-managed CE instance (and EE for check 6) for the Free tier, the oldest version, runner type and a relative URL root. At this stage that costs more than it tells: the `self-managed` fixture and checks 6 and 12 are dropped, check 1 and 2 run on gitlab.com only, `Runner.Type` is `—` on GitLab (§3.3), and the gap is a risk (§15). Specs 011 §16, 036 §15 and 054 (§9, §10 check 1) updated.
 - **Spec 086 §5.5** said GitLab's "shell executor runs with `pipefail`". It is every executor, and only where the shell supports it; PowerShell has none. Wording and a risk added to Spec 086 (§4.5).
 - **Spec 024 §4.2** waited for a variable with the job's requested tags. GitLab has none (§4.4); updated.
 - **Spec 036 §15** left Code Quality tiers to this spec. Filled from GitLab's docs (§14); updated.
