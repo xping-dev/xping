@@ -20,7 +20,7 @@ jobs:
     parameters:
       id: check-json
       command: xping check --format json --results results/junit.xml
-      stdout: file
+      stdout: tee
   - publish: $(Build.ArtifactStagingDirectory)/out
     artifact: check-$(System.JobAttempt)
     condition: always()
