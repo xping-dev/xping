@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  XPING_VERSION: 2.0.0-alpha.1
+  XPING_VERSION: 2.0.0-alpha.2
 
 jobs:
   install:

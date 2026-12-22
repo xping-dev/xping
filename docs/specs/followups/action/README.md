@@ -19,7 +19,7 @@ Don't write the whole workflow by hand: `xping init` does it. [CI setup](https:/
 | Input | Required | |
 |---|---|---|
 | `version` | yes | Exact Xping version, without `v`. No `latest` and no ranges. |
-| `token` | no | Token `gh` uses to download the release and look up its provenance. Default: the job token. It needs no permission and is never passed to `xping`. |
+| `token` | no | Token `gh` uses to download the release. Default: the job token. It needs no permission and is never passed to `xping`. |
 
 | Output | |
 |---|---|
@@ -51,7 +51,7 @@ GitHub-hosted runners have every tool the action needs. A self-hosted runner nee
 Before anything from the download runs, the action checks that:
 
 1. the archive matches the release's `SHA256SUMS`;
-2. its build provenance says that `xping-dev/xping`'s release workflow built it, from the tag `v<version>`, on a GitHub-hosted runner.
+2. its build provenance, from the release's signed provenance bundle, says that `xping-dev/xping`'s release workflow built it, from the tag `v<version>`, on a GitHub-hosted runner.
 
 Then it checks that the binary reports the version you asked for. Verification can't be turned off. To check a release by hand, see [Verifying a release](https://github.com/xping-dev/xping/blob/main/docs/reference/verifying-releases.md).
 
@@ -59,4 +59,4 @@ The action downloads only from `xping-dev/xping`'s GitHub release, and fetches t
 
 ## Development
 
-`.github/workflows/test.yml` installs the action at the commit under test on four runners and checks that bad versions and tampered downloads fail. `lint.yml` runs `actionlint`, `zizmor` and `shellcheck`. A release needs both green for the commit being tagged. `tests/tamper.sh . <version>` also runs locally; it needs an authenticated `gh`.
+`.github/workflows/test.yml` installs the action at the commit under test on four runners and checks that bad versions and tampered downloads fail. `lint.yml` runs `actionlint`, `zizmor` and `shellcheck`. A release needs both green for the commit being tagged. `tests/tamper.sh . <version>` also runs locally; it needs an authenticated `gh` to download the release, or a folder that already holds the files as a third argument.

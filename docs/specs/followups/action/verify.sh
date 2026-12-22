@@ -4,7 +4,8 @@
 #
 # Verifies a downloaded xping release archive (Spec 056 §4 steps 3 to 5 in xping-dev/xping):
 #   verify.sh <folder> <archive> <version>
-# <folder> holds <archive> and SHA256SUMS. gh needs GH_TOKEN or a login.
+# <folder> holds <archive>, SHA256SUMS and the provenance bundle xping-<version>.intoto.jsonl.
+# Needs no token: gh verifies against the bundle on disk and makes no API call.
 # Prints the archive's SHA-256 on stdout. Everything else goes to stderr.
 set -euo pipefail
 
@@ -17,10 +18,12 @@ fail() {
   exit 1
 }
 
-# 3. Both files arrived.
-for file in "$archive" SHA256SUMS; do
+bundle="xping-$version.intoto.jsonl"
+
+# 3. All three files arrived.
+for file in "$archive" SHA256SUMS "$bundle"; do
   if ! [ -f "$folder/$file" ]; then
-    fail "Could not download $archive and SHA256SUMS from the v$version release of xping-dev/xping: $file is missing."
+    fail "Could not download $archive, SHA256SUMS and $bundle from the v$version release of xping-dev/xping: $file is missing."
   fi
 done
 
@@ -49,6 +52,7 @@ fi
 
 # 5. Provenance, the proof of origin: built by release.yml, at this tag, on a GitHub-hosted runner.
 if ! gh attestation verify "$folder/$archive" \
+    --bundle "$folder/$bundle" \
     --repo xping-dev/xping \
     --cert-identity "https://github.com/xping-dev/xping/.github/workflows/release.yml@refs/tags/v$version" \
     --cert-oidc-issuer https://token.actions.githubusercontent.com \

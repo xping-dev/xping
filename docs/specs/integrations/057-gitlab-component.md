@@ -128,9 +128,9 @@ xping-install:
 
 `release.yml` already publishes the archives (Spec 056 §3.3's names) and `SHA256SUMS`, and attests their provenance with `actions/attest-build-provenance` and `subject-checksums`. That attestation is stored in GitHub's attestation API. It is not a release file, and reading it through the API (`gh attestation verify` without `--bundle`) needs a GitHub token. Without a token, it hits the unauthenticated rate limit of 60 requests per hour per IP, which shared gitlab.com runners would reach quickly.
 
-**Change:** `release.yml` copies the action's `bundle-path` output into `dist/` as **`xping-<version>.intoto.jsonl`** after the "Attest provenance" step, so `gh release create dist/*` publishes it. The file is the Sigstore bundle of the single provenance attestation that covers every file in `SHA256SUMS`. It is signed itself, so it isn't listed in `SHA256SUMS` and has no `.sigstore.json` of its own. With Spec 056 §8.2's immutable releases, it can't be swapped after publishing. `docs/reference/verifying-releases.md` documents it for verifying offline.
+**Change** (made by Spec 056 §8.2, 2026-12-22): `release.yml` copies the action's `bundle-path` output into `dist/` as **`xping-<version>.intoto.jsonl`** after the "Attest provenance" step, so `gh release create dist/*` publishes it. The file is the Sigstore bundle of the single provenance attestation that covers every file in `SHA256SUMS`. It is signed itself, so it isn't listed in `SHA256SUMS` and has no `.sigstore.json` of its own. With Spec 056 §8.2's immutable releases, it can't be swapped after publishing. `docs/reference/verifying-releases.md` documents it for verifying offline.
 
-Spec 056's action is unchanged: it reads the attestation through the API with the job token.
+Spec 056's action verifies against the same file with the same flags (Spec 056 §4 step 5), so all three installs make one check.
 
 ### 4.2 The verifier
 
@@ -297,8 +297,8 @@ No test in `xping-dev/xping` runs the component. Spec 043's template tests check
 | `docs/specs/followups/gitlab-component/.gitlab-ci.yml` | Rewritten for §10 and §9.2. The `xping-check` smoke job (Spec 039 §13's `--no-such-option` change) goes, because the component runs no command. |
 | `docs/specs/followups/gitlab-component/tests/` | New: the three child-pipeline files (§10), the script harness with its fake `curl`, the consumer block harness, and the fixture archive and `SHA256SUMS` for the local tamper cases. |
 | `docs/specs/followups/gitlab-component/README.md` | Rewritten for §5: the include, the rules, platforms, overriding `rules` and `tags`, self-managed (§5), what is verified (link to `verifying-releases.md`), and the link to `docs/reference/ci.md`. The `XPING_GITLAB_TOKEN`/`GITLAB_TOKEN` sections go: tokens are `init`'s and `docs/reference/ci.md`'s. The `TODO(spec)` list is settled (image: §3.1; forks: §8). Plus `LICENSE.md` and `SECURITY.md`. |
-| `.github/workflows/release.yml` | The "Attest provenance" step gets an `id`. A step after it copies `steps.<id>.outputs.bundle-path` to `dist/xping-$VERSION.intoto.jsonl` (§4.1). The release notes' sentence "Every file has a cosign bundle" is reworded: every file but `xping-<version>.intoto.jsonl`, which is itself a Sigstore bundle. |
-| `docs/reference/verifying-releases.md` | Verifying offline with the bundle (`gh attestation verify <file> --bundle xping-<version>.intoto.jsonl --repo xping-dev/xping`, no token needed), and a short section on what the GitLab component checks and that it can't be turned off. |
+| `.github/workflows/release.yml` | Done by Spec 056 §8.2: the bundle step (§4.1) and the release notes' sentence. |
+| `docs/reference/verifying-releases.md` | Verifying offline with the bundle is done by Spec 056; this spec adds a short section on what the GitLab component checks and that it can't be turned off. |
 | `docs/specs/followups/README.md` | The `gitlab-component/` row says "install-only component, Spec 057". |
 
 Then, outside this repository: create the gitlab.com project, copy the folder's contents to its root, apply §9.1's settings, cut `1.0.0` once the CLI's first release has the bundle file, and publish it in the Catalog. Spec 043's `pins.json` gets the component's SHA and version in the same release checklist.
@@ -370,7 +370,7 @@ Built on `feat/spec-057-gitlab-component` off `main`, one branch per phase (`pha
 
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Component | `1-component` | §3–§10 in `docs/specs/followups/gitlab-component/`; the `release.yml` bundle step (§4.1); `verifying-releases.md`; the `followups/README.md` row | `shellcheck -s sh` on the extracted script and a YAML parse of every file, run locally and noted in the PR; the harness's bad-input and tamper cases run locally against a fixture archive (the provenance case needs phase 2); `release.yml`'s dry run still green | — (O1 decided) |
-| 2. Publish | `2-publish` | The gitlab.com project created with §9.1's settings; §10 green against the first release that has the bundle file; §14 filled in; `1.0.0` released in the Catalog; the SHA handed to Spec 043's `pins.json` | §10 | 1 (CLI `v2.0.0-alpha.1` released with the bundle file) |
+| 1. Component | `1-component` | §3–§10 in `docs/specs/followups/gitlab-component/`; `verifying-releases.md`; the `followups/README.md` row | `shellcheck -s sh` on the extracted script and a YAML parse of every file, run locally and noted in the PR; the harness's bad-input and tamper cases run locally against a fixture archive (the provenance case needs phase 2); `release.yml`'s dry run still green | — (O1 decided) |
+| 2. Publish | `2-publish` | The gitlab.com project created with §9.1's settings; §10 green against the first release that has the bundle file; §14 filled in; `1.0.0` released in the Catalog; the SHA handed to Spec 043's `pins.json` | §10 | 1 (CLI `v2.0.0-alpha.2`, the first release with the bundle file) |
 
 Done when `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §10 is green in the gitlab.com project for the released SHA, and §14 has a result for every *(expected)*.
