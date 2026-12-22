@@ -1,6 +1,6 @@
 ---
 spec: "048"
-status: in-progress
+status: done
 depends_on: ["008", "011", "024", "026", "035", "036", "047"]
 ---
 
@@ -133,7 +133,7 @@ The reader never has a title on Azure DevOps (no variable holds it, Spec 008 §4
 
 ### 5.3 Fork PRs
 
-A fork PR build in Azure Repos runs in the base project. Its `System.AccessToken` may be limited to read (§10, item 6). The lookups only read, so they run as on any PR; `Comment` stays unavailable (`ForkPullRequest`, Q8), and the summary carries the report (Spec 036). If the token is withheld on fork builds, `Tokens.Api` is absent and the lookups give no diagnostic, as Spec 008 §5's `NoToken` says; Spec 038's note names the missing token.
+A fork PR build in Azure Repos runs in the base project. Its `System.AccessToken` is set when mapped, and both lookups succeed with it (check 6, §16). The lookups only read, so they run as on any PR; `Comment` stays unavailable (`ForkPullRequest`, Q8), and the summary carries the report (Spec 036). If the token is withheld on fork builds, `Tokens.Api` is absent and the lookups give no diagnostic, as Spec 008 §5's `NoToken` says; Spec 038's note names the missing token.
 
 ## 6. `GetPullRequestOfRunAsync`
 
@@ -269,17 +269,28 @@ No CLI change: Spec 047 §7's no-redirect handler covers this client (whichever 
 
 ## 15. Risks
 
-- **`SYSTEM_JOBID` ≠ the timeline record id.** Microsoft documents the variable as the job attempt's id, not as the record's. Check 3 (§10) confirms it. If they differ, §4.1 falls back to Spec 047's rule (the `inProgress` record of `type: "Job"` whose `workerName` is `Runner.Name`, ambiguous → `null`), and this spec says so.
+- **`SYSTEM_JOBID` ≠ the timeline record id.** Microsoft documents the variable as the job attempt's id, not as the record's. Check 3 found them equal on every job shape (§16), so no fallback is built. If Microsoft changes it, the lookup finds no record and the job start is `null` with XPD021, never a wrong one.
 - **`SYSTEM_PIPELINESTARTTIME` is undocumented.** It may go away or change format; then the run start comes from the build (§4.1), one more call on every `record`.
-- **Every PR `check` makes two calls and every `record` two or three.** Each has a 10 s timeout and all share 30 s; a slow Azure DevOps shows in the `provider` stage. Check 4 measures it; Spec 038 gets a target then.
-- **Repository protection settings.** "Protect access to repositories in YAML pipelines" limits the token to repos the job checks out. Spec 043's `check` and `record` check out `self`; a team that adds `checkout: none` loses the lookups (XPD021, 401/403). Check 8.
-- **Fork builds.** If Azure Repos withholds the token from fork PR builds, those PRs get no PR text: XP003's PR-description claims (Q28) see only commit messages. The finding's level doesn't depend on a claim, so nothing is blocked wrongly.
+- **Every PR `check` makes two calls and every `record` two or three** (check 4: 0.3–0.75 s for the `provider` stage). Each has a 10 s timeout and all share 30 s; a slow Azure DevOps shows in the `provider` stage.
+- **Repository protection settings.** "Protect access to repositories in YAML pipelines" limits the token to repos the job checks out. Spec 043's `check` and `record` check out `self`, and with it the lookups and the thread work (check 8); a team that adds `checkout: none` loses the lookups (XPD021, 401/403).
+- **Fork builds.** Azure Repos gave the fork build the token (check 6). Should it ever withhold it, those PRs get no PR text: XP003's PR-description claims (Q28) see only commit messages. The finding's level doesn't depend on a claim, so nothing is blocked wrongly.
 - **Recorded env goes stale.** A renamed variable reads as `null` with XPD020, the safe failure; re-recording is a few pipeline runs.
 - **Fixtures in a public repo.** Names, emails, GUIDs and descriptors are scrubbed, `x-vss-userdata` dropped, `scrub.sh --check` and `TheFixturesAreScrubbed` guard it, and the projects are deleted.
 
 ## 16. Results
 
-Filled in by phase 3 (§10). Until then every check is open.
+Run on 2026-12-18 on Microsoft-hosted `ubuntu-latest` agents in the test project, with an `xping` built for `linux-x64` from phase 3 and put on `PATH` (Spec 058's task isn't built). Runs are named by build ID: the organization's and project's names stay out of this repo (§3.2). The pipelines are in `samples/providers/azure-devops/recorder/real-runs/`. The project had "Limit job authorization scope to current project" and "Protect access to repositories in YAML pipelines" on for every run.
+
+| # | Result | Run |
+|---|---|---|
+| 1 | Pass. `##vso[task.uploadsummary]` attaches the file from stdout (`--format text`) and from stderr (`--format json`); two `check` steps in one job give two sections, each named "Xping" from `Xping.md`. `<details>`, `<summary>` and `<sub>` render; no tag shows as text. No fallback needed. | 54 |
+| 2 | **Failed, fixed.** Azure Repos refuses `git fetch --deepen` ("Server does not support --deepen") and `--shallow-exclude`, so a `fetchDepth: 1` PR build stopped with XPD024. Fetching by SHA works, and so does `--depth=<n>` by SHA. Spec 011 §4.3 now deepens with `--depth` on every provider. After the change a depth-1 checkout deepened to 21 commits, the merge base was found and the merge commit's first parent was the base. | 37 (failed), 40 |
+| 3 | Pass. `SYSTEM_JOBID` is the job's timeline record id. The recorded job start equals the record's `startTime` for a plain job, both `matrix` legs, a `parallel` slice, a job without `SYSTEM_PIPELINESTARTTIME` and both attempts of a retried job. The retry's attempt 1 record is gone from the timeline its attempt 2 reads. On the retry `SYSTEM_PIPELINESTARTTIME` and the build's `startTime` both move to the retry. The second slice shares the first slice's environment key, so its run file wasn't written (`record --fan-in` is the shard layout, Spec 024). | 41, attempts 1 and 2 |
+| 4 | Pass. `check` on a PR: 2 calls (repository, pull request). `record` on `main`: 2 (timeline, repository); 3 without `SYSTEM_PIPELINESTARTTIME` (build, timeline, repository). The `provider` stage took 0.34–0.75 s, each call 22–520 ms, the first one slowest. Spec 038 keeps no target. | 40, 41 |
+| 5 | Settled from the §3 recordings in phase 1 (Spec 024 §4.2, §5.3, §14; Spec 008 §4). With one hosted parallel job, every hosted job of a run reports `AGENT_NAME=Azure Pipelines 1`. Arm64 isn't recorded: Microsoft-hosted Arm64 agents need a paid pool. | phase 1 |
+| 6 | Pass. On `pr-fork` a mapped `System.AccessToken` is set, both lookups return 200, and no thread is posted (XPD053); the summary has the report. | 43 |
+| 7 | Pass. The thread is created `closed`, written by "<project> Build Service"; a re-run finds it and updates its comment when the report changed, and writes nothing when it didn't. With "Contribute to pull requests" denied, the update gets 403 and XPD050 names that permission. | 49, 54, 57 |
+| 8 | Pass. Both settings on (runs 37–57): the lookups and the thread work with `checkout: self`. | 37–57 |
 
 ## 17. Conflicts found while writing this spec
 
