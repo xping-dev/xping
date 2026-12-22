@@ -1,0 +1,37 @@
+# One xping command with its HTTP requests traced (EventPipe, System.Net.Http: paths, no headers).
+parameters:
+- name: id
+  type: string
+- name: command
+  type: string
+- name: stdout
+  type: string
+  default: file   # file, or tee: also to the log, where the agent reads ##vso commands
+- name: unsetStart
+  type: boolean
+  default: false
+steps:
+- bash: |
+    set +e
+    out="$(Build.ArtifactStagingDirectory)/out"; mkdir -p "$out"
+    env | grep -E '^(SYSTEM_JOBID|SYSTEM_JOBATTEMPT|SYSTEM_JOBNAME|SYSTEM_PIPELINESTARTTIME|AGENT_NAME|BUILD_REASON)=' | sort > "$out/${{ parameters.id }}.env"
+    if [ "${{ parameters.unsetStart }}" = True ]; then unset SYSTEM_PIPELINESTARTTIME; fi
+    git rev-list --count HEAD > "$out/${{ parameters.id }}.depth-before" 2>&1
+    start=$(date +%s%N)
+    if [ "${{ parameters.stdout }}" = tee ]; then
+      ${{ parameters.command }} > >(tee "$out/${{ parameters.id }}.stdout") 2> >(tee "$out/${{ parameters.id }}.stderr" >&2)
+    else
+      ${{ parameters.command }} > "$out/${{ parameters.id }}.stdout" 2> "$out/${{ parameters.id }}.stderr"
+    fi
+    code=$?
+    echo "exit=$code ms=$(( ($(date +%s%N) - start) / 1000000 ))" > "$out/${{ parameters.id }}.exit"
+    git rev-list --count HEAD > "$out/${{ parameters.id }}.depth-after" 2>&1
+    sleep 2
+    exit 0
+  displayName: ${{ parameters.id }}
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+    XPING_HISTORY_TOKEN: $(System.AccessToken)
+    DOTNET_EnableEventPipe: 1
+    DOTNET_EventPipeOutputPath: $(Build.ArtifactStagingDirectory)/out/${{ parameters.id }}.nettrace
+    DOTNET_EventPipeConfig: 'System.Net.Http:0xFFFFFFFFFFFFFFFF:5'

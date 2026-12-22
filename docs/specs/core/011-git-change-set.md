@@ -49,7 +49,7 @@ In this order, first match wins:
 4. Spec 008 `DiffBase.Ref` (Azure DevOps): `refs/remotes/origin/<ref>`.
 5. `WorkingTree` mode: the target of `refs/remotes/origin/HEAD` (Q21: not the branch's upstream, which hides pushed commits). Missing → XPD024 with the hint `git remote set-head origin --auto` or `--base`.
 
-B from rules 2–4 can be missing from a shallow CI checkout. Then, when fetching is allowed, it is fetched once: a SHA with `git fetch <flags> origin <sha>`, a ref with `git fetch <flags> origin +refs/heads/<ref>:refs/remotes/origin/<ref>`. Every fetch in this spec uses the same flags: `--no-tags --no-recurse-submodules --no-write-fetch-head`, plus `--depth=1` (here) or `--deepen=<n>` (§4.3) only when `git rev-parse --is-shallow-repository` says the repo is shallow, so a full clone on a persistent agent never turns shallow. Still missing → XPD024.
+B from rules 2–4 can be missing from a shallow CI checkout. Then, when fetching is allowed, it is fetched once: a SHA with `git fetch <flags> origin <sha>`, a ref with `git fetch <flags> origin +refs/heads/<ref>:refs/remotes/origin/<ref>`. Every fetch in this spec uses the same flags: `--no-tags --no-recurse-submodules --no-write-fetch-head`, plus `--depth=1` (here) or `--depth=<n>` (§4.3) only when `git rev-parse --is-shallow-repository` says the repo is shallow, so a full clone on a persistent agent never turns shallow. Still missing → XPD024.
 
 ### 4.2 The provider's merge commit
 
@@ -71,7 +71,7 @@ M is `git merge-base B H`. With rule 2, M is B itself once the history is there.
 When `git merge-base` finds nothing:
 
 - The repo is not shallow (`git rev-parse --is-shallow-repository`) → the histories share no commit: XPD024.
-- Shallow, fetching allowed → deepen and try again: `git fetch <flags> --deepen=<n> origin <B> <H>`, with n = 100, then 400, then 1 600 (about 2 100 commits past the first boundary). After the third round → XPD024 naming B, H and how far it deepened, with the hint to check out with more history (`fetch-depth: 0` on GitHub, `GIT_DEPTH: 0` on GitLab, `fetchDepth: 0` on Azure DevOps). A failed fetch gives XPD024 with git's message and, when it is an authentication error, the hint to keep the checkout's credentials (`persist-credentials: true` on GitHub, `persistCredentials: true` on Azure DevOps).
+- Shallow, fetching allowed → deepen and try again: `git fetch <flags> --depth=<n> origin <B> <H>`, with n = 100, then 500, then 2 100, counted from B and H. `--depth`, not `--deepen`: Azure Repos refuses `--deepen` and `--shallow-exclude` ("Server does not support --deepen", Spec 048 §16); `--depth` works on all three providers. After the third round → XPD024 naming B, H and how far it deepened, with the hint to check out with more history (`fetch-depth: 0` on GitHub, `GIT_DEPTH: 0` on GitLab, `fetchDepth: 0` on Azure DevOps). A failed fetch gives XPD024 with git's message and, when it is an authentication error, the hint to keep the checkout's credentials (`persist-credentials: true` on GitHub, `persistCredentials: true` on Azure DevOps).
 - Shallow, fetching not allowed (`WorkingTree`, batch) → XPD024 at once.
 
 A round count, not a time limit, bounds the loop, so the same checkout always gives the same answer. Each fetch has its own timeout (§9). Deepening runs before Spec 038 reads the base config (Spec 005 §10), which needs M.
@@ -407,7 +407,7 @@ No new package, no new exit code. `check` stays `NotImplemented`: Spec 038 wires
 
 ## 16. Risks
 
-- **Fetching by SHA.** Fetching B and deepening name commits by SHA, rule 2 included (it fetches H^1 and deepens from H by SHA). GitHub and GitLab allow it; Azure Repos is unverified. If it refuses, only a `DiffBase.Ref` base still works (fetched by branch name), so every shallow Azure DevOps PR build fails with XPD024 until the checkout is deeper. Spec 048 checks both paths with a real pipeline.
+- **Fetching by SHA.** Fetching B and deepening name commits by SHA, rule 2 included (it fetches H^1 and deepens from H by SHA). GitHub, GitLab and Azure Repos allow it. Azure Repos was checked by Spec 048 §16 on 2026-12-18: a `fetchDepth: 1` PR build deepened to the merge base by SHA and found the merge commit's first parent, once §4.3 used `--depth` (it refuses `--deepen`).
 - **Checkouts without credentials.** Azure Pipelines drops the token after checkout unless `persistCredentials: true`; hardened GitHub workflows set `persist-credentials: false`. On a private repo every fetch then fails, and a shallow checkout gives XPD024 with the credentials hint (§4.3). `init` (Spec 043) writes checkouts that keep credentials, or deep enough ones.
 - **Deepening downloads full commits** (trees and blobs) on a non-partial clone. A repo with large binaries in history pays for it once per job. `init` (Spec 043) can set a checkout depth that covers most PRs.
 - **Pipeline files outside the built-in paths** (GitLab custom CI config path, Azure DevOps YAML elsewhere) are `Production` or `Other`, so XP010 misses them. Spec 086 may add a config key if teams ask; config v1 has none (Spec 005 §6.7).

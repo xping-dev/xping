@@ -512,7 +512,7 @@ M
 
 ### Risks
 - Huge diffs (generated files) blow the budget — a file cap skips the extra files with a diagnostic (Q24); git stage target 3 s.
-- Fetching by SHA is unverified on Azure Repos (Spec 048 checks).
+- Fetching by SHA works on Azure Repos; it refuses `--deepen`, so deepening uses `--depth` (Spec 048 §16).
 
 ### Why separate
 Pure IO module used by `check`, `--local`, batch mode and the fingerprint codemod.

@@ -1,0 +1,26 @@
+# Spec 048 §10 real-run checks, copied into the throwaway test repo with tools/xping-linux-x64.tar.gz
+# (a pre-release build) and results/junit.xml. Never runs in this repo. Maps System.AccessToken.
+# Spec 048 §10 checks 1, 2, 4, 6, 7, 8: check on a PR build (build validation), shallow.
+trigger: none
+pool:
+  vmImage: ubuntu-latest
+jobs:
+- job: check
+  steps:
+  - checkout: self
+    fetchDepth: 1
+    persistCredentials: true
+  - template: path.yml
+  - template: run.yml
+    parameters:
+      id: check-text
+      command: xping check --verbose --results results/junit.xml
+      stdout: tee
+  - template: run.yml
+    parameters:
+      id: check-json
+      command: xping check --format json --results results/junit.xml
+      stdout: file
+  - publish: $(Build.ArtifactStagingDirectory)/out
+    artifact: check-$(System.JobAttempt)
+    condition: always()

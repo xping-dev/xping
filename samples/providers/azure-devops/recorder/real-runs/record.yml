@@ -1,0 +1,32 @@
+# Spec 048 §10 real-run checks, copied into the throwaway test repo with tools/xping-linux-x64.tar.gz
+# (a pre-release build) and results/junit.xml. Never runs in this repo. Maps System.AccessToken.
+# Spec 048 §10 checks 3 and 4: record on main, on a plain job, matrix legs, parallel slices and a retry.
+trigger: none
+pool:
+  vmImage: ubuntu-latest
+jobs:
+- job: plain
+  steps:
+  - template: record-steps.yml
+- job: nostart
+  steps:
+  - template: record-steps.yml
+    parameters:
+      unsetStart: true
+- job: matrix
+  strategy:
+    matrix:
+      leg1: { LEG: one }
+      leg2: { LEG: two }
+  steps:
+  - template: record-steps.yml
+- job: sliced
+  strategy:
+    parallel: 2
+  steps:
+  - template: record-steps.yml
+- job: retried
+  steps:
+  - template: record-steps.yml
+    parameters:
+      failFirstAttempt: true

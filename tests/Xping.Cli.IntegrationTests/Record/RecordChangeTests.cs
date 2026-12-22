@@ -209,7 +209,6 @@ public sealed class RecordChangeTests : IDisposable
         string fetch = Assert.Single(calls, call => call.Split(' ').Contains("fetch"));
         Assert.Contains("--depth=1", fetch, StringComparison.Ordinal);
         Assert.Contains(_parent, fetch, StringComparison.Ordinal);
-        Assert.DoesNotContain(calls, call => call.Contains("--deepen", StringComparison.Ordinal));
         // Only §8's local ancestry check of the commit walk, never a merge-base search that would deepen.
         Assert.DoesNotContain(calls, call => call.Split(' ').Contains("merge-base") && !call.Contains("--is-ancestor", StringComparison.Ordinal));
     }

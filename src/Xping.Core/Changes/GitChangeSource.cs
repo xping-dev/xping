@@ -29,9 +29,9 @@ public sealed class GitChangeSource
     private const string LogFormat =
         "--format=%ae%x00%ce%x00%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x1f)%x00%B";
 
-    // §4.3: about 2 100 commits past the first boundary, bounded by rounds so a checkout always
-    // gives the same answer.
-    private static readonly int[] DeepenSteps = [100, 400, 1600];
+    // §4.3: depths counted from B and H, bounded by rounds so a checkout always gives the same
+    // answer. --depth, not --deepen: Azure Repos refuses --deepen (Spec 048 §16).
+    private static readonly int[] Depths = [100, 500, 2100];
 
     private readonly GitRunner _git;
 
@@ -212,16 +212,16 @@ public sealed class GitChangeSource
 
     /// <summary>The arguments of every fetch (§4.1): no tags, no submodules, no FETCH_HEAD, depth only on a shallow clone.</summary>
     /// <param name="shallow">Whether the repo is shallow.</param>
-    /// <param name="deepen">Commits to deepen by; null: fetch at depth 1.</param>
+    /// <param name="depth">The depth to fetch to, from the commits fetched; null: depth 1.</param>
     /// <param name="refspecs">What to fetch from <c>origin</c>.</param>
     /// <returns>The arguments.</returns>
-    internal static IReadOnlyList<string> FetchArguments(bool shallow, int? deepen, IReadOnlyList<string> refspecs)
+    internal static IReadOnlyList<string> FetchArguments(bool shallow, int? depth, IReadOnlyList<string> refspecs)
     {
         List<string> arguments = ["fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head"];
 
         // A full clone on a persistent agent must never turn shallow.
         if (shallow)
-            arguments.Add(deepen is { } n ? string.Create(CultureInfo.InvariantCulture, $"--deepen={n}") : "--depth=1");
+            arguments.Add(string.Create(CultureInfo.InvariantCulture, $"--depth={depth ?? 1}"));
         arguments.Add("origin");
         arguments.AddRange(refspecs);
         return arguments;
@@ -290,7 +290,7 @@ public sealed class GitChangeSource
         // Only a full SHA is fetched: a ref name (origin/main, a tag) must resolve locally.
         if (sha is null && fetch && IsFullSha(value))
         {
-            Fetch(repo, deepen: null, [value]);
+            Fetch(repo, depth: null, [value]);
             sha = repo.ResolveCommit(value);
         }
 
@@ -314,7 +314,7 @@ public sealed class GitChangeSource
         string? sha = repo.ResolveCommit(local);
         if (sha is null && fetch)
         {
-            Fetch(repo, deepen: null, [$"+refs/heads/{branch}:{local}"]);
+            Fetch(repo, depth: null, [$"+refs/heads/{branch}:{local}"]);
             sha = repo.ResolveCommit(local);
         }
 
@@ -343,7 +343,7 @@ public sealed class GitChangeSource
             return present;
         if (fetch)
         {
-            Fetch(repo, deepen: null, [sha]);
+            Fetch(repo, depth: null, [sha]);
             if (repo.ResolveCommit(sha) is { } fetched)
                 return fetched;
         }
@@ -375,11 +375,11 @@ public sealed class GitChangeSource
             if (rounds == MaxDeepenRounds)
             {
                 throw Fail($"No merge base of {baseSha} and {head} after deepening the shallow clone {MaxDeepenRounds} times "
-                    + string.Create(CultureInfo.InvariantCulture, $"(by {DeepenSteps.Sum()} commits). ")
+                    + string.Create(CultureInfo.InvariantCulture, $"(to {Depths[^1]} commits). ")
                     + DepthHint);
             }
 
-            Fetch(repo, DeepenSteps[rounds], [baseSha, head]);
+            Fetch(repo, Depths[rounds], [baseSha, head]);
             rounds++;
         }
     }
@@ -392,7 +392,7 @@ public sealed class GitChangeSource
         {
             try
             {
-                Fetch(repo, DeepenSteps[rounds], [parents[0], head]);
+                Fetch(repo, Depths[rounds], [parents[0], head]);
             }
             catch (ChangeSetException)
             {
@@ -403,10 +403,10 @@ public sealed class GitChangeSource
         }
     }
 
-    private static void Fetch(Repo repo, int? deepen, IReadOnlyList<string> refspecs)
+    private static void Fetch(Repo repo, int? depth, IReadOnlyList<string> refspecs)
     {
         GitResult result = repo.Run(
-            FetchArguments(repo.IsShallow(), deepen, refspecs),
+            FetchArguments(repo.IsShallow(), depth, refspecs),
             new GitRunOptions { Timeout = GitRunner.FetchTimeout });
         if (result.Succeeded)
             return;
