@@ -380,9 +380,21 @@ jobs:
           done
 
       - name: Attest provenance
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist/SHA256SUMS
+
+      # The installs (Specs 056, 057, 058) verify against this file with `gh attestation verify
+      # --bundle`, so they need no API lookup and no token. It is itself a Sigstore bundle, so it
+      # comes after the checksums and the signing loop: not in SHA256SUMS, no .sigstore.json.
+      - name: Publish the provenance bundle
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          test -s "$BUNDLE"
+          cp -- "$BUNDLE" "dist/xping-$VERSION.intoto.jsonl"
 
       - name: Push to NuGet
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
@@ -411,7 +423,8 @@ jobs:
           Container image: \`ghcr.io/xping-dev/xping:$VERSION\`
           .NET tool: \`dotnet tool install -g Xping.Cli --version $VERSION\`
 
-          Every file has a cosign bundle (\`*.sigstore.json\`) and a GitHub build provenance attestation.
+          Every file has a cosign bundle (\`*.sigstore.json\`) and a GitHub build provenance attestation,
+          except \`xping-$VERSION.intoto.jsonl\`: that file is the attestation itself, as a Sigstore bundle.
           How to verify: https://github.com/$GH_REPO/blob/v$VERSION/docs/reference/verifying-releases.md
           NOTES
           gh release create "v$VERSION" dist/* --verify-tag --title "v$VERSION" --notes-file notes.md --generate-notes "${flags[@]}"
