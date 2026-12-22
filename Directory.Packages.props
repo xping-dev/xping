@@ -12,7 +12,7 @@
 
   <ItemGroup Label="Config (Xping.Core)">
     <!-- The only maintained .NET YAML parser that keeps node positions (Spec 005 §13). -->
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!-- In-memory glob matching for every path list in .xping.yml (Spec 005 §7). -->
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.16" />
     <!-- JSON Schema 2020-12: validates .xping.yml at run time, and the session fixtures in tests.
@@ -22,7 +22,7 @@
 
   <ItemGroup Label="C# analysis">
     <!-- Chosen by Spec 009's spike; Spec 012 inherits it. Syntax trees only, in Xping.Analyzers.CSharp. -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
   </ItemGroup>
 
   <ItemGroup Label="Session (netstandard2.0)">
