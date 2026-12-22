@@ -254,6 +254,6 @@ public sealed class XpingAppTests
         var (exitCode, output, _) = Run("--version");
 
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.StartsWith("2.0.0-alpha.1", output, StringComparison.Ordinal);
+        Assert.StartsWith("2.0.0-alpha.2", output, StringComparison.Ordinal);
     }
 }
