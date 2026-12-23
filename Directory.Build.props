@@ -24,7 +24,7 @@
   <!-- One version for the whole repository. Override with -p:Version=... in the release workflow. -->
   <PropertyGroup>
     <VersionPrefix>2.0.0</VersionPrefix>
-    <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha.1</VersionSuffix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == ''">alpha.2</VersionSuffix>
   </PropertyGroup>
 
   <!-- Package metadata. -->

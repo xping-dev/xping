@@ -80,15 +80,16 @@ if ! gh_is_supported; then
   fail "The GitHub CLI (gh) $min_gh or later is needed to verify the download; it is preinstalled on GitHub-hosted runners."
 fi
 
-# 3. Download. gh succeeds when one pattern matched; verify.sh checks that both files are there.
+# 3. Download. gh succeeds when one pattern matched; verify.sh checks that all three files are there.
+bundle="xping-$VERSION.intoto.jsonl"
 if ! message=$(gh release download "v$VERSION" --repo xping-dev/xping \
-    --pattern "$archive" --pattern SHA256SUMS --dir "$folder" 2>&1); then
-  fail "Could not download $archive and SHA256SUMS from the v$VERSION release of xping-dev/xping: $(escape "$message")"
+    --pattern "$archive" --pattern SHA256SUMS --pattern "$bundle" --dir "$folder" 2>&1); then
+  fail "Could not download $archive, SHA256SUMS and $bundle from the v$VERSION release of xping-dev/xping: $(escape "$message")"
 fi
+unset GH_TOKEN   # the download is the only call that uses it; provenance is checked against the bundle
 
 # 4 and 5. Checksum, then provenance. Nothing from the archive is used before both pass.
 digest=$(bash "$here/verify.sh" "$folder" "$archive" "$VERSION")
-unset GH_TOKEN   # only gh gets the token, and gh is done
 
 # 6. Extract the binary and nothing else.
 extracted=true

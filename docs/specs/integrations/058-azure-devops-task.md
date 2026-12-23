@@ -21,7 +21,7 @@ Azure DevOps users get Xping through this task. `init`'s Azure pipelines (Spec 0
 It does one thing: **install**. For an exact version, on the agent that runs the job, the task:
 
 1. downloads a pinned `gh` and checks it against a digest compiled into the task;
-2. downloads the release archive for the agent, `SHA256SUMS` and the release's provenance bundle from the `v<version>` GitHub release of `xping-dev/xping` (Spec 057 §4.1 adds the bundle);
+2. downloads the release archive for the agent, `SHA256SUMS` and the release's provenance bundle from the `v<version>` GitHub release of `xping-dev/xping` (Spec 056 §8.2 adds the bundle, as Spec 057 §4.1 specified);
 3. checks the archive's checksum and verifies its build provenance with `gh attestation verify --bundle`, using Spec 056 §4 step 5's exact flags;
 4. extracts the binary, checks that it reports the version asked for, and prepends its folder to `PATH`.
 
@@ -255,7 +255,7 @@ No test in `xping-dev/xping` runs the task. Spec 043's template tests check the 
 |---|---|
 | `integrations/azure-devops/` | Deleted; the README's `integrations/` row goes. Its successor is the draft below. |
 | `docs/specs/followups/azure-devops-task/` | New draft of §9.1's files: `vss-extension.json`, `vss-extension.dev.json`, `overview.md`, `src/index.ts` (§3, §4, §7), `tasks/XpingInstallV1/task.json` and `icon.png`, `package.json`, `test/`, `azure-pipelines.yml` (§10), `.github/workflows/ci.yml` and `release.yml` (§9.3, §10), `.github/dependabot.yml`, `CODEOWNERS`, `LICENSE`, `SECURITY.md`. A row in `followups/README.md`. |
-| `docs/reference/verifying-releases.md` | A short section: what the Azure DevOps task checks and that it can't be turned off (after Spec 057's offline-bundle section). |
+| `docs/reference/verifying-releases.md` | A short section: what the Azure DevOps task checks and that it can't be turned off (after the offline-bundle section). |
 | `docs/specs/migration-plan.md` Phase 2 open items | The publisher ID item points to §13 O3. |
 
 Then, outside this repository: create the publisher and request verification, create `xping-dev/azure-pipelines-task` with §9.1's settings and the draft at its root, set up the test organization, cut `1.0.0`, and hand the version to Spec 043's `pins.json`.
@@ -321,7 +321,7 @@ Built on `feat/spec-058-azure-devops-task` off `main`, one branch per phase (`ph
 
 | Phase | Branch suffix | Covers | Tests | Depends on |
 |---|---|---|---|---|
-| 1. Task | `1-task` | §3–§10 in `docs/specs/followups/azure-devops-task/`; `integrations/azure-devops/` and its README row removed; `verifying-releases.md`; the migration-plan pointer | `tsc --strict`, `node --test` with the fakes and tamper cases, `tfx extension create` for both manifests, `actionlint` and `zizmor` on the workflows, run locally and noted in the PR | — (O1 decided; O2 decided; Spec 057 phase 1 [the bundle step]) |
-| 2. Publish | `2-publish` | Publisher created and verified (O3); the repository and test organization set up; §10's Azure pipeline green against the first release with the bundle file; the pinning check; §14 filled in; `1.0.0` published; the version handed to Spec 043's `pins.json` | §10 | 1 (CLI `v2.0.0-alpha.1` released with the bundle file) |
+| 1. Task | `1-task` | §3–§10 in `docs/specs/followups/azure-devops-task/`; `integrations/azure-devops/` and its README row removed; `verifying-releases.md`; the migration-plan pointer | `tsc --strict`, `node --test` with the fakes and tamper cases, `tfx extension create` for both manifests, `actionlint` and `zizmor` on the workflows, run locally and noted in the PR | — (O1 decided; O2 decided; Spec 056 §8.2 [the bundle step]) |
+| 2. Publish | `2-publish` | Publisher created and verified (O3); the repository and test organization set up; §10's Azure pipeline green against the first release with the bundle file; the pinning check; §14 filled in; `1.0.0` published; the version handed to Spec 043's `pins.json` | §10 | 1 (CLI `v2.0.0-alpha.2`, the first release with the bundle file) |
 
 Done when `dotnet build` is clean and `dotnet test` passes in this repository (unchanged code), §10 is green for the released version, and §14 has a result for every *(expected)*.
