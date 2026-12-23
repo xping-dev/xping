@@ -4,6 +4,7 @@
 // Copied from xping-dev/dashboard@f250a6e src/Infrastructure/Xping.Providers/VcsIntegration/AzureDevOps/AzureDevOpsApi.cs
 // (relicensed under MIT; see docs/specs/migration-plan.md, Q1).
 
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -35,6 +36,21 @@ internal static class AzureDevOpsApi
 
         return request;
     }
+
+    /// <summary>
+    /// The token refused, when a success status carries the HTML sign-in page (documented as a 203); else
+    /// <see langword="null"/>. A redirect to the page isn't followed and is already a failure.
+    /// </summary>
+    public static VcsCallFailure? SignInPage(HttpResponseMessage response, string operation) =>
+        response.IsSuccessStatusCode
+            && (response.StatusCode == HttpStatusCode.NonAuthoritativeInformation
+                || response.Content.Headers.ContentType?.MediaType == "text/html")
+            ? new VcsCallFailure(
+                VcsFailureKind.Unauthorized,
+                $"{operation} returned the Azure DevOps sign-in page (HTTP {(int)response.StatusCode})",
+                (int)response.StatusCode,
+                null)
+            : null;
 
     /// <summary>Three non-empty base64url parts joined by dots: a JWT. A PAT is one base32 or base64 run.</summary>
     public static bool IsJwt(string token)

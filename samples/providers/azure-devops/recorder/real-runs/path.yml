@@ -1,0 +1,8 @@
+# Spec 048 §10: the pre-release xping on PATH (no task, Spec 058 isn't built).
+steps:
+- bash: |
+    set -eu
+    mkdir -p "$(Agent.TempDirectory)/xping"
+    tar -xzf tools/xping-linux-x64.tar.gz -C "$(Agent.TempDirectory)/xping"
+    echo "##vso[task.prependpath]$(Agent.TempDirectory)/xping"
+  displayName: xping on PATH

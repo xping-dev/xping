@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Time.Testing;
 using Xping.Providers.Comments;
+using Xping.Testing.Providers;
 
 using SessionCiProvider = Xping.Session.Models.Runs.CiProvider;
 
@@ -19,7 +20,7 @@ public sealed class RecordedCommentTests : IDisposable
 
     private static readonly VcsCredential Credential = new("ghs_thejobstoken");
 
-    private readonly RecordedApi _api = new();
+    private readonly RecordedApi _api = new("github");
     private readonly HttpClient _http;
     private readonly GitHubVcsProvider _client;
 
@@ -33,7 +34,7 @@ public sealed class RecordedCommentTests : IDisposable
 
     // What GitHub gave the comment record-api.yml created.
     private static string RecordedRef =>
-        $$"""{"commentId":{{RecordedApi.Body("comment-created")["id"]!.GetValue<long>()}}}""";
+        $$"""{"commentId":{{RecordedApi.Body("github", "comment-created")["id"]!.GetValue<long>()}}}""";
 
     public void Dispose()
     {

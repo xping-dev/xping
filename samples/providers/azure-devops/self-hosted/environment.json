@@ -1,0 +1,16 @@
+{
+  "key": "linux-arm64/job:record-self-hosted:Test:unit",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "linux",
+    "arch": "arm64"
+  },
+  "job": {
+    "name": "record-self-hosted:Test:unit"
+  },
+  "runner": {
+    "name": "agent-1",
+    "type": "selfHosted",
+    "cpuCount": 4
+  }
+}

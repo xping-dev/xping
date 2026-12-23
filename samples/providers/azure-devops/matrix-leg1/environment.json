@@ -1,0 +1,18 @@
+{
+  "key": "linux-x64/image:ubuntu26/job:record-jobs:Test:matrix/leg:leg1",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26"
+  },
+  "job": {
+    "name": "record-jobs:Test:matrix",
+    "matrixLeg": "leg1"
+  },
+  "runner": {
+    "name": "Azure Pipelines 1",
+    "type": "hosted",
+    "cpuCount": 4
+  }
+}

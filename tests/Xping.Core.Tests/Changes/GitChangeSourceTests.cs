@@ -457,13 +457,15 @@ public sealed class GitChangeSourceTests
     [Fact]
     public void FetchesNeverRecurseIntoSubmodules()
     {
-        IReadOnlyList<string> full = GitChangeSource.FetchArguments(shallow: false, deepen: null, [OtherSha]);
-        IReadOnlyList<string> shallow = GitChangeSource.FetchArguments(shallow: true, deepen: null, [OtherSha]);
-        IReadOnlyList<string> deepen = GitChangeSource.FetchArguments(shallow: true, deepen: 400, [OtherSha]);
+        IReadOnlyList<string> full = GitChangeSource.FetchArguments(shallow: false, depth: null, [OtherSha]);
+        IReadOnlyList<string> shallow = GitChangeSource.FetchArguments(shallow: true, depth: null, [OtherSha]);
+        IReadOnlyList<string> deepen = GitChangeSource.FetchArguments(shallow: true, depth: 500, [OtherSha]);
 
         Assert.Equal(["fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "origin", OtherSha], full);
         Assert.Contains("--depth=1", shallow);
-        Assert.Contains("--deepen=400", deepen);
+        // Azure Repos refuses --deepen (Spec 048 §16).
+        Assert.Contains("--depth=500", deepen);
+        Assert.DoesNotContain(deepen, arg => arg.StartsWith("--deepen", StringComparison.Ordinal));
         Assert.All([full, shallow, deepen], args => Assert.Contains("--no-recurse-submodules", args));
     }
 

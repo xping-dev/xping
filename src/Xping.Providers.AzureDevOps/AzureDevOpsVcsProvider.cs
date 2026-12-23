@@ -157,7 +157,7 @@ internal sealed class AzureDevOpsVcsProvider(
             using HttpResponseMessage response = await http.SendAsync(request, ct).ConfigureAwait(false);
 
             // Azure DevOps rate-limits with 429 and Retry-After, which the shared mapping reads.
-            VcsCallFailure? failure = VcsHttpResponse.Map(response, operation, timeProvider.GetUtcNow()) ?? SignInPage(response, operation);
+            VcsCallFailure? failure = VcsHttpResponse.Map(response, operation, timeProvider.GetUtcNow()) ?? AzureDevOpsApi.SignInPage(response, operation);
 
             return failure is null ? await onSuccess(response).ConfigureAwait(false) : VcsCallResult<T>.Fail(failure);
         }
@@ -170,17 +170,6 @@ internal sealed class AzureDevOpsVcsProvider(
             return VcsCallResult<T>.Fail(malformed);
         }
     }
-
-    /// <summary>
-    /// Azure DevOps answers a revoked, expired or wrong PAT with 203 and its HTML sign-in page; that is
-    /// the token refused. A redirect to the page isn't followed and is already a failure.
-    /// </summary>
-    private static VcsCallFailure? SignInPage(HttpResponseMessage response, string operation) =>
-        response.StatusCode == System.Net.HttpStatusCode.NonAuthoritativeInformation ||
-        response.Content.Headers.ContentType?.MediaType == "text/html"
-            ? new VcsCallFailure(VcsFailureKind.Unauthorized,
-                $"{operation} returned the Azure DevOps sign-in page (HTTP {(int)response.StatusCode})", (int)response.StatusCode, null)
-            : null;
 
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken ct)
     {

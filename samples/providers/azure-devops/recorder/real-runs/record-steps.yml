@@ -1,0 +1,23 @@
+parameters:
+- name: unsetStart
+  type: boolean
+  default: false
+- name: failFirstAttempt
+  type: boolean
+  default: false
+steps:
+- checkout: self
+  fetchDepth: 2
+  persistCredentials: true
+- template: path.yml
+- template: run.yml
+  parameters:
+    id: record
+    command: xping record --verbose --results results/junit.xml
+    unsetStart: ${{ parameters.unsetStart }}
+- publish: $(Build.ArtifactStagingDirectory)/out
+  artifact: $(System.PhaseName)-$(System.JobPositionInPhase)-$(System.JobAttempt)
+  condition: always()
+- ${{ if parameters.failFirstAttempt }}:
+  - bash: test "$(System.JobAttempt)" != 1
+    displayName: fail the first attempt

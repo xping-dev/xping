@@ -1,0 +1,28 @@
+{
+  "request": "POST /xping-fixtures/ContextFixtures/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/2/threads?api-version=7.1",
+  "status": 403,
+  "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "pragma": "no-cache",
+    "content-length": "399",
+    "content-type": "application/json; charset=utf-8",
+    "expires": "-1",
+    "p3p": "CP=\"CAO DSP COR ADMa DEV CONo TELo CUR PSA PSD TAI IVDo OUR SAMi BUS DEM NAV STA UNI COM INT PHY ONL FIN PUR LOC CNT\"",
+    "x-frame-options": "SAMEORIGIN",
+    "x-ratelimit-cost": "0.01328",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "access-control-expose-headers": "Request-Context",
+    "x-content-type-options": "nosniff",
+    "x-cache": "CONFIG_NOCACHE",
+    "date": "Thu, 17 Dec 2026 12:19:09 GMT"
+  },
+  "body": {
+    "$id": "1",
+    "innerException": null,
+    "message": "TF401027: You need the Git 'PullRequestContribute' permission to perform this action. Details: identity 'Build\\00000000-0000-0000-0000-000000000001', scope 'repository'.",
+    "typeName": "Microsoft.TeamFoundation.Git.Server.GitNeedsPermissionException, Microsoft.TeamFoundation.Git.Server",
+    "typeKey": "GitNeedsPermissionException",
+    "errorCode": 0,
+    "eventId": 3000
+  }
+}
