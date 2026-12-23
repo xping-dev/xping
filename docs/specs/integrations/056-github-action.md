@@ -1,6 +1,6 @@
 ---
 spec: "056"
-status: in-progress
+status: done
 depends_on: []
 ---
 
@@ -246,6 +246,8 @@ Filled in by phase 2, 2026-12-22, from `xping-dev/action` PR #1's `test.yml` run
 - **Hosts (§12 O1):** the trace's DNS lookups were `api.github.com`, `release-assets.githubusercontent.com`, `tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`, all on O1's list. `github.com` itself wasn't looked up: `gh` asks the API for the asset and follows its redirect to the asset storage. The first run (50315405777, against alpha.1 with the attestations API) also looked up `tmaproduction.blob.core.windows.net`, where `gh` fetches the attestation bundle the API links to; the user's decision to verify from the release's bundle (§12) removed it.
 - **Immutable releases:** `v2.0.0-alpha.1` predates the setting (`isImmutable: false`). `v2.0.0-alpha.2` is immutable, a prerelease, and has all 25 assets, including `xping-2.0.0-alpha.2.intoto.jsonl`. Its release run had to be re-run once: GitHub didn't find a macOS arm64 runner within the job's limit and cancelled the job before anything was published.
 - **Marketplace:** the rule against workflow files in an action's repository is gone (§8.1); the name "Xping test guard" was free (§12 O3).
+- **`v1.0.0`:** tagged on `9e4fc90c7897d7237ef5ee2fcdf60740302a700e` (PR #1's merge into `main`, where Lint and Test, run 51336086606, are green) and released on 2026-12-23: immutable, not a prerelease, listed at https://github.com/marketplace/actions/xping-test-guard ("Code quality", "Testing"), with security contact `admin@xping.io`. Handed to Spec 043 §7.6's pins.
+- **macOS capacity:** GitHub's hosted macOS arm64 runners were short during phase 2. Four jobs (the alpha.2 release run, PR #354's dry run twice, the action's `main` Test run) were cancelled unstarted with "not acquired by Runner of type hosted" and passed on re-run. A re-run is the fix; nothing in the workflows changed.
 
 ## 14. Conflicts found while writing this spec
 
