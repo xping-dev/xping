@@ -105,10 +105,13 @@ public sealed class AzureDevOpsAdapterTests
     };
 
     [Fact]
-    public void ItHasNoLookupsYet()
+    public void AGitHubRepoGetsNoProviderApi()
     {
         using var http = new HttpClient();
+        ProviderContext here = _adapter.ReadContext(FakeEnvironment.Fixture("azure-devops", "pr")).Context;
+        ProviderContext elsewhere = _adapter.ReadContext(FakeEnvironment.Fixture("azure-devops", "github-repo-pr")).Context;
 
-        Assert.Same(NoProviderApi.Instance, _adapter.CreateApi(_adapter.ReadContext(new FakeEnvironment()).Context, ProviderSecrets.None, http));
+        Assert.True(_adapter.CreateApi(here, ProviderSecrets.None, http).IsSupported);
+        Assert.Same(NoProviderApi.Instance, _adapter.CreateApi(elsewhere, ProviderSecrets.None, http));
     }
 }

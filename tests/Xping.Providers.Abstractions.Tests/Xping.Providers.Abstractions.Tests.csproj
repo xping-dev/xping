@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Shared\Providers\*.cs" Exclude="..\Shared\Providers\FakeHttpHandler.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Providers\*.cs" Exclude="..\Shared\Providers\FakeHttpHandler.cs;..\Shared\Providers\RecordedApi.cs" Link="Shared\Providers\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

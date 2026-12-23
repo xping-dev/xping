@@ -65,5 +65,6 @@ docs/reference/commands.md text eol=lf
 src/Xping.Core/Rules/Guides/** text eol=lf
 samples/config/full.xping.yml text eol=lf
 
-# Recorded provider contexts are compared byte for byte (Spec 047 §3.3).
+# Recorded provider contexts are compared byte for byte (Spec 047 §3.3, Spec 048 §3.4).
 samples/providers/github/** text eol=lf
+samples/providers/azure-devops/** text eol=lf

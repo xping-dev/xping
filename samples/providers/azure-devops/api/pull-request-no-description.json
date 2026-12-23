@@ -1,0 +1,146 @@
+{
+  "request": "GET /xping-fixtures/ContextFixtures/_apis/git/repositories/context-fixtures/pullrequests/3?api-version=7.1",
+  "status": 200,
+  "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "pragma": "no-cache",
+    "content-length": "5574",
+    "content-type": "application/json; charset=utf-8; api-version=7.1",
+    "expires": "-1",
+    "p3p": "CP=\"CAO DSP COR ADMa DEV CONo TELo CUR PSA PSD TAI IVDo OUR SAMi BUS DEM NAV STA UNI COM INT PHY ONL FIN PUR LOC CNT\"",
+    "x-frame-options": "SAMEORIGIN",
+    "x-ratelimit-cost": "0.00864",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "access-control-expose-headers": "Request-Context",
+    "x-content-type-options": "nosniff",
+    "x-cache": "CONFIG_NOCACHE",
+    "date": "Thu, 17 Dec 2026 12:17:13 GMT"
+  },
+  "body": {
+    "repository": {
+      "id": "00000000-0000-0000-0000-000000000007",
+      "name": "context-fixtures",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007",
+      "project": {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "name": "ContextFixtures",
+        "description": "Throwaway: Spec 048 recordings. Will be deleted.",
+        "url": "https://dev.azure.com/xping-fixtures/_apis/projects/00000000-0000-0000-0000-000000000001",
+        "state": "wellFormed",
+        "revision": 29,
+        "visibility": "private",
+        "lastUpdateTime": "2026-12-16T15:17:05.987Z"
+      },
+      "size": 4994,
+      "remoteUrl": "https://xping-fixtures@dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures",
+      "sshUrl": "person@example.com:v3/xping-fixtures/ContextFixtures/context-fixtures",
+      "webUrl": "https://dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures",
+      "isDisabled": false,
+      "isInMaintenance": false
+    },
+    "pullRequestId": 3,
+    "codeReviewId": 3,
+    "status": "active",
+    "createdBy": {
+      "displayName": "contributor",
+      "url": "https://spsprodneu1.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000003/_apis/Identities/00000000-0000-0000-0000-000000000012",
+      "_links": {
+        "avatar": {
+          "href": ""
+        }
+      },
+      "id": "00000000-0000-0000-0000-000000000012",
+      "uniqueName": "contributor@example.com",
+      "imageUrl": "",
+      "descriptor": "D_4"
+    },
+    "creationDate": "2026-12-17T12:12:51.723349Z",
+    "title": "Change the README from a fork",
+    "sourceRefName": "refs/pull/3/source",
+    "targetRefName": "refs/heads/main",
+    "mergeStatus": "succeeded",
+    "isDraft": false,
+    "mergeId": "00000000-0000-0000-0000-000000000013",
+    "lastMergeSourceCommit": {
+      "commitId": "258ac52228c5063d1fc900e42759c3158e65bcf6",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/258ac52228c5063d1fc900e42759c3158e65bcf6"
+    },
+    "lastMergeTargetCommit": {
+      "commitId": "49c329092a17ead40620b509973363956726c6cd",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/49c329092a17ead40620b509973363956726c6cd"
+    },
+    "lastMergeCommit": {
+      "commitId": "ed347937fb4498428f0d8b57debbddfaf05751f2",
+      "author": {
+        "name": "contributor",
+        "email": "contributor@example.com",
+        "date": "2026-12-17T12:12:51Z"
+      },
+      "committer": {
+        "name": "contributor",
+        "email": "contributor@example.com",
+        "date": "2026-12-17T12:12:51Z"
+      },
+      "comment": "Merge pull request 3 from feature/fork-change into main",
+      "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/ed347937fb4498428f0d8b57debbddfaf05751f2"
+    },
+    "reviewers": [],
+    "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/3",
+    "_links": {
+      "self": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/3"
+      },
+      "repository": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007"
+      },
+      "workItems": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/3/workitems"
+      },
+      "sourceBranch": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/refs/pull/3/source"
+      },
+      "targetBranch": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/refs/heads/main"
+      },
+      "statuses": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/3/statuses"
+      },
+      "sourceCommit": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/258ac52228c5063d1fc900e42759c3158e65bcf6"
+      },
+      "targetCommit": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/commits/49c329092a17ead40620b509973363956726c6cd"
+      },
+      "createdBy": {
+        "href": "https://spsprodneu1.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000003/_apis/Identities/00000000-0000-0000-0000-000000000012"
+      },
+      "iterations": {
+        "href": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000007/pullRequests/3/iterations"
+      }
+    },
+    "supportsIterations": true,
+    "artifactId": "vstfs:///Git/PullRequestId/00000000-0000-0000-0000-000000000001%2f00000000-0000-0000-0000-000000000007%2f3",
+    "forkSource": {
+      "repository": {
+        "id": "00000000-0000-0000-0000-000000000014",
+        "name": "context-fixtures-fork",
+        "url": "https://dev.azure.com/xping-fixtures/00000000-0000-0000-0000-000000000001/_apis/git/repositories/00000000-0000-0000-0000-000000000014",
+        "project": {
+          "id": "00000000-0000-0000-0000-000000000001",
+          "name": "ContextFixtures",
+          "url": "https://dev.azure.com/xping-fixtures/_apis/projects/00000000-0000-0000-0000-000000000001",
+          "state": "unchanged",
+          "visibility": "unchanged",
+          "lastUpdateTime": "0001-01-01T00:00:00"
+        },
+        "remoteUrl": "https://xping-fixtures@dev.azure.com/xping-fixtures/ContextFixtures/_git/context-fixtures-fork",
+        "sshUrl": "person@example.com:v3/xping-fixtures/ContextFixtures/context-fixtures-fork",
+        "isFork": true
+      },
+      "name": "refs/heads/feature/fork-change",
+      "objectId": null,
+      "creator": null,
+      "url": null
+    }
+  }
+}

@@ -223,24 +223,29 @@ public sealed class EnvironmentCaptureTests
 
     [Fact]
     public void AnAzureMatrixJobNameIsTheLeg() =>
-        Assert.Equal(new JobIdentity { Name = "web-ci:Test:unit", MatrixLeg = "linux_net8" }, Capture("azure-devops", "pr").Job);
+        Assert.Equal(new JobIdentity { Name = "record-jobs:Test:matrix", MatrixLeg = "leg1" }, Capture("azure-devops", "matrix-leg1").Job);
 
     [Fact]
     public void AnAzureParallelSliceIsNoLeg() =>
-        Assert.Equal(new JobIdentity { Name = "shop-ci:Build:Test" }, Capture("azure-devops", "ci").Job);
+        Assert.Equal(new JobIdentity { Name = "record-jobs:Test:shards" }, Capture("azure-devops", "parallel-2").Job);
 
     [Fact]
-    public void TheDefaultStageIsLeftOut()
-    {
-        Assert.Equal(new JobIdentity { Name = "widgets-ci:test" }, Capture("azure-devops", "github-pr").Job);
-        Assert.Equal(new JobIdentity { Name = "web-release:release" }, Capture("azure-devops", "tag").Job);
-    }
+    public void TheDefaultStageIsLeftOut() =>
+        Assert.Equal(new JobIdentity { Name = "record-no-stages:unit" }, Capture("azure-devops", "no-stages").Job);
 
     [Fact]
     public void AMicrosoftHostedAgentHasAnImageAndASelfHostedOneNone()
     {
-        Assert.Equal("ubuntu24", Capture("azure-devops", "pr").RunnerClass!.Image);
-        Assert.Null(Capture("azure-devops", "pr-fork").RunnerClass!.Image);
+        Assert.Equal("ubuntu26", Capture("azure-devops", "pr").RunnerClass!.Image);
+        Assert.Null(Capture("azure-devops", "self-hosted").RunnerClass!.Image);
+    }
+
+    [Fact]
+    public void AnAzureAgentSaysWhetherItIsSelfHosted()
+    {
+        Assert.Equal(RunnerType.Hosted, Capture("azure-devops", "pr").Runner!.Type);
+        Assert.Equal(RunnerType.SelfHosted, Capture("azure-devops", "self-hosted").Runner!.Type);
+        Assert.Null(EnvironmentCapture.ReadRunner(CiProvider.AzureDevOps, Variables(("AGENT_ISSELFHOSTED", "maybe"))).Type);
     }
 
     [Theory]

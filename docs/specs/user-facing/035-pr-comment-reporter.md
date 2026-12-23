@@ -279,7 +279,7 @@ A comment counts as Xping's only when **its body starts with the marker** and **
 |---|---|---|
 | GitHub | `GET /user` → `login`. An installation token (`GITHUB_TOKEN`, an app token) gets 403 there (confirmed, Spec 047 §15): then any author with `type: "Bot"`. A person can't be a bot account. | `user.login`, or `user.type` |
 | GitLab | `GET /user` → `id` (project access tokens and personal tokens both answer) | `author.id`; system notes skipped (as today) |
-| Azure DevOps | `GET _apis/connectionData` → `authenticatedUser.id` | the thread's first comment's `author.id`; deleted threads skipped (as today) |
+| Azure DevOps | `GET _apis/connectionData` → `authenticatedUser.id` (the build service's id for `System.AccessToken`, confirmed, Spec 048 §16) | the thread's first comment's `author.id`; deleted threads skipped (as today) |
 
 - **Newest first.** GitLab lists with `sort=desc`; GitHub's issue comments API has no order parameter, so the client reads the `Link: rel="last"` page and walks back; Azure DevOps returns all threads in one call, oldest first, so the client walks them in reverse. The first own match wins, so with duplicates (two runs that both created one) the newest is updated and the rest are left alone.
 - The identity call is one more request per run; it fits the 3 s posting target (Spec 038).
@@ -300,7 +300,7 @@ Any `Failed` outcome is one **XPD050 `CommentNotPosted`** (warning). The exit co
 |---|---|
 | GitHub | ``the token needs `pull-requests: write` `` |
 | GitLab | ``XPING_GITLAB_TOKEN needs the `api` scope and the Reporter role or higher`` |
-| Azure DevOps | ``the build service needs "Contribute to pull requests" on the repository`` |
+| Azure DevOps | ``the build service needs "Contribute to pull requests" on the repository`` (a real 403 with that permission denied, Spec 048 §16 check 7) |
 
 Other kinds: `NotFound` ("pull request or comment not found"), `RateLimited` ("rate limited"), `Transient` ("the provider didn't answer"), `InvalidBody` ("the provider refused the comment"), `Unexpected` (no reason; a redirect, or a success whose body isn't the expected JSON). The shape: ``The PR comment was not posted: Creating the GitHub comment returned HTTP 403; the token needs `pull-requests: write`.`` Never the token, never a response body. The message goes through Spec 007's `MessageScrubber` like every diagnostic.
 

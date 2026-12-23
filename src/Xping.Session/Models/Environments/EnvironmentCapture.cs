@@ -14,7 +14,7 @@ namespace Xping.Session.Models.Environments;
 /// <remarks>
 /// Every key part comes from provider variables where the provider has them, the process
 /// (<see cref="HostFacts"/>) otherwise; never from a provider API. Variable names marked † in the
-/// spec are unverified until the provider specs (047–049) record fixtures; a wrong name reads as
+/// spec are unverified until the provider specs record fixtures; a wrong name reads as
 /// absent, which only makes the key coarser.
 /// </remarks>
 public static class EnvironmentCapture
@@ -162,7 +162,7 @@ public static class EnvironmentCapture
                 Name = Text("CI_RUNNER_DESCRIPTION"),
             },
 
-            // TODO(spec 048): a pool variable, if one exists (†); never the API.
+            // No variable holds the pool (Spec 048 §3.3), and the key never depends on the API.
             CiProvider.AzureDevOps => RunnerFacts.Unknown with
             {
                 Os = Text("AGENT_OS") switch
@@ -174,8 +174,16 @@ public static class EnvironmentCapture
                 },
                 Arch = Arch(Text("AGENT_OSARCHITECTURE")),
 
-                // Microsoft-hosted agents only (†).
+                // Microsoft-hosted agents only.
                 Image = Text("ImageOS"),
+
+                // Undocumented; the agent sets it on both kinds (Spec 048 §3.3).
+                Type = Text("AGENT_ISSELFHOSTED") switch
+                {
+                    "0" => RunnerType.Hosted,
+                    "1" => RunnerType.SelfHosted,
+                    _ => null,
+                },
                 Name = Text("AGENT_NAME"),
             },
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Not a CI provider."),
@@ -283,7 +291,7 @@ public static class EnvironmentCapture
         return new JobIdentity { Name = job is null || workflow is null ? null : workflow + ":" + job };
     }
 
-    // <pipeline>:<stage>:<job>, the default stage left out (†, Spec 048).
+    // <pipeline>:<stage>:<job>, the default stage left out (Spec 048).
     private static JobIdentity AzureJob(Func<string, string?> variables)
     {
         string? pipeline = Trimmed(variables("BUILD_DEFINITIONNAME"));

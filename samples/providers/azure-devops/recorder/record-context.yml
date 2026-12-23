@@ -1,0 +1,22 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# Fixtures pr and pr-fork (run by main's build validation policy), ci-default, ci-branch, tag, manual,
+# cross-project (a pipeline in the second project) and github-repo-pr (a copy in the GitHub repo).
+trigger:
+  branches:
+    include: ['*']
+  tags:
+    include: ['*']
+  paths:
+    exclude: [jobs, batched, no-stages, self-hosted]
+pr:
+  branches:
+    include: [main]
+
+stages:
+  - stage: Test
+    jobs:
+      - job: unit
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - template: record-steps.yml

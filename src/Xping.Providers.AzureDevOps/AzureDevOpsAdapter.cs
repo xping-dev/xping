@@ -12,8 +12,11 @@ using Xping.Session.Models.Runs;
 namespace Xping.Providers.AzureDevOps;
 
 /// <summary>The Azure Pipelines adapter (Spec 008 §8).</summary>
-public sealed class AzureDevOpsAdapter : ICiProviderAdapter
+/// <param name="time">The clock the API lookups' waits and time limit use; the system's when <see langword="null"/>.</param>
+public sealed class AzureDevOpsAdapter(TimeProvider? time = null) : ICiProviderAdapter
 {
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
     /// <inheritdoc />
     public CiProvider Provider => CiProvider.AzureDevOps;
 
@@ -39,8 +42,19 @@ public sealed class AzureDevOpsAdapter : ICiProviderAdapter
     }
 
     /// <inheritdoc />
-    /// <remarks>TODO(spec 048): the Azure DevOps lookups.</remarks>
-    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http) => NoProviderApi.Instance;
+    /// <remarks>
+    /// None for a repository hosted elsewhere (GitHub, Bitbucket): the Azure DevOps API knows nothing
+    /// about it (Spec 048 §7).
+    /// </remarks>
+    public IProviderApi CreateApi(ProviderContext context, ProviderSecrets secrets, HttpClient http)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(secrets);
+        ArgumentNullException.ThrowIfNull(http);
+        return context.RepositoryOnProvider
+            ? new AzureDevOpsProviderApi(context, secrets.Api, http, _time)
+            : NoProviderApi.Instance;
+    }
 
     /// <inheritdoc />
     public Comments.IVcsProvider CreateCommentClient(HttpClient http, TimeProvider time)

@@ -1,0 +1,62 @@
+{
+  "request": "GET /xping-fixtures/_apis/connectionData",
+  "status": 200,
+  "headers": {
+    "cache-control": "no-cache, no-store, must-revalidate",
+    "pragma": "no-cache",
+    "content-length": "1522",
+    "content-type": "application/json; charset=utf-8; api-version=7.2-preview.1",
+    "expires": "-1",
+    "p3p": "CP=\"CAO DSP COR ADMa DEV CONo TELo CUR PSA PSD TAI IVDo OUR SAMi BUS DEM NAV STA UNI COM INT PHY ONL FIN PUR LOC CNT\"",
+    "x-frame-options": "SAMEORIGIN",
+    "x-ratelimit-cost": "0.00061",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "access-control-expose-headers": "Request-Context",
+    "x-content-type-options": "nosniff",
+    "x-cache": "CONFIG_NOCACHE",
+    "date": "Thu, 17 Dec 2026 12:17:14 GMT"
+  },
+  "body": {
+    "authenticatedUser": {
+      "id": "00000000-0000-0000-0000-000000000008",
+      "descriptor": "Microsoft.TeamFoundation.ServiceIdentity;00000000-0000-0000-0000-000000000003:Build:00000000-0000-0000-0000-000000000001",
+      "subjectDescriptor": "D_3",
+      "providerDisplayName": "00000000-0000-0000-0000-000000000001",
+      "customDisplayName": "ContextFixtures Build Service (xping-fixtures)",
+      "isActive": true,
+      "properties": {
+        "Account": {
+          "$type": "System.String",
+          "$value": "00000000-0000-0000-0000-000000000001"
+        }
+      },
+      "resourceVersion": 2,
+      "metaTypeId": 255
+    },
+    "authorizedUser": {
+      "id": "00000000-0000-0000-0000-000000000008",
+      "descriptor": "Microsoft.TeamFoundation.ServiceIdentity;00000000-0000-0000-0000-000000000003:Build:00000000-0000-0000-0000-000000000001",
+      "subjectDescriptor": "D_3",
+      "providerDisplayName": "00000000-0000-0000-0000-000000000001",
+      "customDisplayName": "ContextFixtures Build Service (xping-fixtures)",
+      "isActive": true,
+      "properties": {
+        "Account": {
+          "$type": "System.String",
+          "$value": "00000000-0000-0000-0000-000000000001"
+        }
+      },
+      "resourceVersion": 2,
+      "metaTypeId": 255
+    },
+    "instanceId": "00000000-0000-0000-0000-000000000009",
+    "deploymentId": "00000000-0000-0000-0000-000000000010",
+    "deploymentType": "hosted",
+    "locationServiceData": {
+      "serviceOwner": "00000000-0000-0000-0000-000000000011",
+      "defaultAccessMappingMoniker": "PublicAccessMapping",
+      "lastChangeId": 128090133,
+      "lastChangeId64": 128090133
+    }
+  }
+}

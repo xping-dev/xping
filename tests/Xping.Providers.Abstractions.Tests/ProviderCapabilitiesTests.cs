@@ -34,6 +34,7 @@ public sealed class ProviderCapabilitiesTests
         ["pr"] = (PullRequestRun, null),
         ["pr, no PR"] = (PullRequestRun with { PullRequest = null }, null),
         ["pr, not on provider"] = (PullRequestRun with { RepositoryOnProvider = false }, null),
+        ["pr, not on provider, no api token"] = (PullRequestRun with { RepositoryOnProvider = false, Tokens = new TokenPresence(Api: false, HistoryWriter: true) }, null),
         ["pr, not on provider, no PR"] = (PullRequestRun with { RepositoryOnProvider = false, PullRequest = null }, null),
         ["pr, fork"] = (PullRequestRun with { PullRequest = new PullRequestRef { Number = 7, IsFork = true } }, null),
         ["pr, fork, no token"] = (PullRequestRun with { PullRequest = new PullRequestRef { Number = 7, IsFork = true }, Tokens = TokenPresence.None }, null),
@@ -65,6 +66,7 @@ public sealed class ProviderCapabilitiesTests
         { "pr, no PR", "Comment", CapabilityReason.NotAPullRequest },
         { "pr, not on provider, no PR", "Comment", CapabilityReason.NotAPullRequest },
         { "pr, not on provider", "Comment", CapabilityReason.UnsupportedRepository },
+        { "pr, not on provider, no api token", "Comment", CapabilityReason.UnsupportedRepository },
         { "pr, fork", "Comment", CapabilityReason.ForkPullRequest },
         { "pr, fork, no token", "Comment", CapabilityReason.ForkPullRequest },
         { "pr, fork unknown", "Comment", CapabilityReason.ForkUnknown },
@@ -94,6 +96,7 @@ public sealed class ProviderCapabilitiesTests
         // ApiLookups: UnsupportedRepository first; NotNeeded on GitLab, NotSupported, NoToken, a missing URL.
         { "pr", "ApiLookups", CapabilityReason.Available },
         { "pr, not on provider", "ApiLookups", CapabilityReason.UnsupportedRepository },
+        { "pr, not on provider, no api token", "ApiLookups", CapabilityReason.UnsupportedRepository },
         { "gitlab", "ApiLookups", CapabilityReason.NotNeeded },
         { "gitlab, not on provider", "ApiLookups", CapabilityReason.UnsupportedRepository },
         { "no lookups built", "ApiLookups", CapabilityReason.NotSupported },

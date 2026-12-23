@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\Providers\FakeEnvironment.cs" Link="Shared\Providers\FakeEnvironment.cs" />
     <Compile Include="..\Shared\Providers\FakeHttpHandler.cs" Link="Shared\Providers\FakeHttpHandler.cs" />
+    <Compile Include="..\Shared\Providers\RecordedApi.cs" Link="Shared\Providers\RecordedApi.cs" />
   </ItemGroup>
 
 </Project>

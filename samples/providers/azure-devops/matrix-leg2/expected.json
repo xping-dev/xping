@@ -1,0 +1,30 @@
+{
+  "provider": "azureDevOps",
+  "serverUrl": "https://dev.azure.com/xping-fixtures/",
+  "apiUrl": "https://dev.azure.com/xping-fixtures/",
+  "repository": "xping-fixtures/ContextFixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "runProject": "ContextFixtures",
+  "event": "push",
+  "runId": "13",
+  "jobAttempt": "1",
+  "jobId": "00000000-0000-0000-0000-000000000062",
+  "runStartedAt": "2026-12-16T18:37:59+00:00",
+  "commitSha": "49c329092a17ead40620b509973363956726c6cd",
+  "branch": "main",
+  "job": {
+    "name": "record-jobs:Test:matrix",
+    "matrixLeg": "leg2"
+  },
+  "runner": {
+    "os": "linux",
+    "arch": "x64",
+    "image": "ubuntu26",
+    "type": "hosted",
+    "name": "Azure Pipelines 1"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  }
+}

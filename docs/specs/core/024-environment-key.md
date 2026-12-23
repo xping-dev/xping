@@ -108,12 +108,12 @@ Host facts are the fallback for OS and architecture: provider variables win wher
 | Field | GitHub Actions | GitLab CI | Azure Pipelines | In the key |
 |---|---|---|---|---|
 | `runnerClass.os` | `RUNNER_OS` (`Linux`, `Windows`, `macOS`), else process | process | `AGENT_OS` (`Linux`, `Windows_NT`, `Darwin`), else process | yes |
-| `runnerClass.arch` | `RUNNER_ARCH` (`X86`, `X64`, `ARM`, `ARM64`), else process | process: `CI_RUNNER_EXECUTABLE_ARCH` is the runner manager's, and Kubernetes or autoscaling executors run jobs on other nodes | `AGENT_OSARCHITECTURE` (`X86`, `X64`, `ARM`, `ARM64` †), else process | yes |
-| `runnerClass.image` | `ImageOS` (hosted only) | — | `ImageOS` on Microsoft-hosted agents † | yes |
-| `runnerClass.pool` | — | — | a variable, if Spec 048 finds one †; never the API | yes |
+| `runnerClass.arch` | `RUNNER_ARCH` (`X86`, `X64`, `ARM`, `ARM64`), else process | process: `CI_RUNNER_EXECUTABLE_ARCH` is the runner manager's, and Kubernetes or autoscaling executors run jobs on other nodes | `AGENT_OSARCHITECTURE` (`X86`, `X64`, `ARM`, `ARM64`), else process | yes |
+| `runnerClass.image` | `ImageOS` (hosted only) | — | `ImageOS` on Microsoft-hosted agents | yes |
+| `runnerClass.pool` | — | — | — (no variable holds it, Spec 048 §3.3; never the API) | yes |
 | `runnerClass.tags` | — | `CI_RUNNER_TAGS` (JSON array; sorted ordinal, duplicates and blanks dropped) | — | **no** (below) |
 | `job.name`, `job.matrixLeg` | §5.1 | §5.2 | §5.3 | yes |
-| `runner.type` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | — † | — † | no |
+| `runner.type` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | — † | `AGENT_ISSELFHOSTED` (`0`, `1`; undocumented) | no |
 | `runner.cpuCount` | process | process | process | no |
 | `runner.name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` | no; sensitive |
 
@@ -152,12 +152,12 @@ One `.gitlab-ci.yml` per project, so the job name needs no pipeline prefix. Chil
 
 ### 5.3 Azure Pipelines
 
-- `job.name` = `<pipeline>:<stage>:<job>`: `BUILD_DEFINITIONNAME`, `SYSTEM_STAGENAME` and `SYSTEM_PHASENAME` (the job's name in YAML) †. A stage named `__default` (a pipeline without stages) is left out, with its `:`. Two pipelines in one repo with a job `Test` are two jobs. Renaming a pipeline starts new baselines.
-- `job.matrixLeg` = `SYSTEM_JOBNAME` †, which is the leg's name in a `strategy: matrix` job, unless it is:
+- `job.name` = `<pipeline>:<stage>:<job>`: `BUILD_DEFINITIONNAME`, `SYSTEM_STAGENAME` and `SYSTEM_PHASENAME` (the job's name in YAML). A stage named `__default` (a pipeline without stages) is left out, with its `:`. Two pipelines in one repo with a job `Test` are two jobs. Renaming a pipeline starts new baselines.
+- `job.matrixLeg` = `SYSTEM_JOBNAME`, which is the leg's name in a `strategy: matrix` job, unless it is:
   - equal to `SYSTEM_PHASENAME` or `__default`: not a matrix job;
   - `Job<SYSTEM_JOBPOSITIONINPHASE>` with `SYSTEM_TOTALJOBSINPHASE` above 1: a slice of `strategy: parallel`, a shard. Left out.
 
-Spec 048 confirms these names with recorded fixtures of a plain job, a matrix job and a `parallel` job, and updates this section.
+Confirmed by Spec 048's recorded fixtures of a plain job (`SYSTEM_JOBNAME` is `__default`), a pipeline without stages, a matrix job and a `parallel` job.
 
 ## 6. The key (`EnvironmentKey.Build`)
 
@@ -338,9 +338,9 @@ No new package, no new exit code, no new diagnostic code.
 - **GitHub matrix jobs without `--env` merge legs.** Spec 043 §7.7 documents it; Spec 023's XPD038 and Spec 040's second-leg report point to it.
 - **Reusable GitHub workflows.** Two caller jobs calling one reusable workflow share a key: both see the caller's file in `GITHUB_WORKFLOW_REF` and the inner job id in `GITHUB_JOB` (Spec 047 §15). `--env` separates them.
 - **Renaming a workflow file, pipeline or job starts new baselines.** Accepted: the name is all the provider gives, and a rename is rare.
-- **`†` variables may be wrong** (Azure DevOps job names, GitLab matrix naming). A wrong variable reads as absent or as another name. Either way the key stays stable per job, which is what baselines need. The provider specs verify them.
+- **`†` variables may be wrong** (GitLab matrix naming). A wrong variable reads as absent or as another name. Either way the key stays stable per job, which is what baselines need. The provider specs verify them.
 - **GitHub container jobs** don't see `ImageOS` (Spec 047 §15). Their key then lacks the image, which is stable per job, so baselines still build.
-- **Runner groups can be coarse.** GitLab's `CI_RUNNER_DESCRIPTION` names a runner registration that autoscaled VMs share, and Azure DevOps hosted agents may all report one `AGENT_NAME` †. Shards there fall into one group, and one slow shard is averaged with the rest: XP002 then gets a factor near 1 and gives no "slow runner" hint. It never gives a false one. A per-job id in the session would fix it (additive, Spec 001 §5), left until needed.
+- **Runner groups can be coarse.** GitLab's `CI_RUNNER_DESCRIPTION` names a runner registration that autoscaled VMs share, and Azure DevOps hosted agents may all report one `AGENT_NAME` (recorded: with one hosted parallel job, every job of a run ran on `Azure Pipelines 1`). Shards there fall into one group, and one slow shard is averaged with the rest: XP002 then gets a factor near 1 and gives no "slow runner" hint. It never gives a false one. A per-job id in the session would fix it (additive, Spec 001 §5), left until needed.
 - **GitLab architecture under emulation.** GitLab has no variable for the job machine's architecture, so an SDK in an emulated x64 host on an Arm64 node keys as x64 while the CLI keys as arm64. Rare on Linux runners; visible as two environments.
 - **Few slow tests.** Suites with fewer than 30 tests above 5 ms with 10 passing samples never get a factor. XP002 then gives its verdict without one (Spec 029).
 

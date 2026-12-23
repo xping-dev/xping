@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Text.Json;
 using Xping.Providers.Comments;
 
+using static Xping.Providers.LookupRequests;
+
 namespace Xping.Providers.GitHub;
 
 /// <summary>
@@ -15,12 +17,6 @@ namespace Xping.Providers.GitHub;
 /// </summary>
 internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? token, HttpClient http, TimeProvider time) : IProviderApi
 {
-    /// <summary>The time all lookups of one instance get, from the first one's start (§7).</summary>
-    internal static readonly TimeSpan Budget = TimeSpan.FromSeconds(30);
-
-    /// <summary>The largest response body read (§7).</summary>
-    internal const int MaxResponseBytes = 8 * 1024 * 1024;
-
     private const int PageSize = 100;
     private const int MaxJobPages = 10;
     private const int MaxPullPages = 3;
@@ -28,18 +24,16 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
     private const string ActionsRead = "actions: read";
     private const string PullRequestsRead = "pull-requests: read";
 
-    private static readonly TimeSpan BodyTimeout = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan DefaultRetryWait = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(10);
-
-    private static readonly Failure UnexpectedResponse = new(VcsFailureKind.Unexpected, null, "unexpected response");
-    private static readonly Failure TimeLimit = new(VcsFailureKind.Transient, null, "lookup time limit");
+    private readonly LookupRequests _requests = new(
+        http,
+        time,
+        uri => GitHubApi.Request(HttpMethod.Get, uri, token!.Token),
+        GitHubApi.RateLimitAsync);
 
     private readonly VcsRepositoryRef? _repository = RepositoryOf(context);
 
     // Also the pull request GetPullRequestOfRunAsync found, so that one can have its text read.
     private int? _pullRequest = context.PullRequest?.Number;
-    private long? _started;
 
     /// <inheritdoc />
     public bool IsSupported => true;
@@ -82,7 +76,7 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
 
         return LookupAsync<string>([field], async () =>
         {
-            (string? branch, Failure? failure) = await GetAsync(string.Empty, json => BranchName(json.Text("default_branch")), ct).ConfigureAwait(false);
+            (string? branch, Failure? failure) = await _requests.GetAsync(Address(string.Empty), json => BranchName(json.Text("default_branch")), ct).ConfigureAwait(false);
 
             // No permission to name: every job token can read its own repository (§5.1).
             return failure is null
@@ -102,8 +96,8 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
             if (_pullRequest is not { } number)
                 return Failed<PullRequestDetails>([title, description], "pull request number unknown");
 
-            (PullRequestDetails? details, Failure? failure) = await GetAsync(
-                string.Create(CultureInfo.InvariantCulture, $"pulls/{number}"),
+            (PullRequestDetails? details, Failure? failure) = await _requests.GetAsync(
+                Address(string.Create(CultureInfo.InvariantCulture, $"pulls/{number}")),
                 json => json.Text("title") is { Length: > 0 } text ? new PullRequestDetails(text, json.Text("body")) : null,
                 ct).ConfigureAwait(false);
 
@@ -158,7 +152,7 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
 
     private async Task<(DateTimeOffset? Value, Failure? Failure)> RunStartAsync(string path, CancellationToken ct)
     {
-        (string? started, Failure? failure) = await GetAsync(path, json => json.Text("run_started_at"), ct).ConfigureAwait(false);
+        (string? started, Failure? failure) = await _requests.GetAsync(Address(path), json => json.Text("run_started_at"), ct).ConfigureAwait(false);
         return failure is null ? Time(started) : (null, failure);
     }
 
@@ -173,8 +167,8 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
         bool complete = false;
         for (int page = 1; page <= MaxJobPages && !complete; page++)
         {
-            (Page<string?>? jobs, Failure? failure) = await GetAsync(
-                string.Create(CultureInfo.InvariantCulture, $"{path}/jobs?per_page={PageSize}&page={page}"),
+            (Page<string?>? jobs, Failure? failure) = await _requests.GetAsync(
+                Address(string.Create(CultureInfo.InvariantCulture, $"{path}/jobs?per_page={PageSize}&page={page}")),
                 json => Jobs(json, runner),
                 ct).ConfigureAwait(false);
             if (failure is not null)
@@ -199,8 +193,8 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
         List<PullRequestRef> found = [];
         for (int page = 1; page <= MaxPullPages; page++)
         {
-            (Page<PullRequestRef>? pulls, Failure? failure) = await GetAsync(
-                string.Create(CultureInfo.InvariantCulture, $"pulls?state=open&sort=updated&direction=desc&per_page={PageSize}&page={page}"),
+            (Page<PullRequestRef>? pulls, Failure? failure) = await _requests.GetAsync(
+                Address(string.Create(CultureInfo.InvariantCulture, $"pulls?state=open&sort=updated&direction=desc&per_page={PageSize}&page={page}")),
                 json => Pulls(json, match),
                 ct).ConfigureAwait(false);
             if (failure is not null)
@@ -257,21 +251,6 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
         };
     }
 
-    private static string? BranchName(string? value)
-    {
-        string? branch = ProviderEnvironment.BranchOf(value);
-        return branch is { Length: < 256 } && !branch.Any(char.IsControl) ? branch : null;
-    }
-
-    // ISO 8601 with an offset; without one the time would depend on this machine's zone.
-    private static (DateTimeOffset? Value, Failure? Failure) Time(string? value) =>
-        value is not null
-            && (value.EndsWith('Z') || (value.Length > 6 && value[^6] is '+' or '-'))
-            && DateTimeOffset.TryParseExact(
-                value, "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out DateTimeOffset time)
-            ? (time, null)
-            : (null, UnexpectedResponse);
-
     // ---- The preconditions ----
 
     private async Task<ApiLookup<T>> LookupAsync<T>(string[] fields, Func<Task<ApiLookup<T>>> lookup)
@@ -282,79 +261,11 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
         if (_repository is null)
             return Failed<T>(fields, "repository name has an unexpected shape");
 
-        _started ??= time.GetTimestamp();
+        _requests.Start();
         return await lookup().ConfigureAwait(false);
     }
 
-    // ---- One request ----
-
-    // One retry on a rate limit, a 5xx or no answer, as the comment client's calls (Spec 035 §9.3).
-    private async Task<(T? Value, Failure? Failure)> GetAsync<T>(string path, Func<JsonElement, T?> read, CancellationToken ct)
-        where T : class
-    {
-        TimeSpan left = Budget - time.GetElapsedTime(_started!.Value);
-        if (left <= TimeSpan.Zero)
-            return (null, TimeLimit);
-
-        using var deadline = new CancellationTokenSource(left, time);
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
-        try
-        {
-            (T? value, Failure? failure) = await SendAsync(path, read, linked.Token).ConfigureAwait(false);
-            if (failure is not { Kind: VcsFailureKind.RateLimited or VcsFailureKind.Transient })
-                return (value, failure);
-
-            TimeSpan wait = failure.RetryAfter ?? DefaultRetryWait;
-            if (wait > MaxRetryWait)
-                return (null, failure);
-
-            if (wait > TimeSpan.Zero)
-                await Task.Delay(wait, time, linked.Token).ConfigureAwait(false);
-            return await SendAsync(path, read, linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
-        {
-            // The deadline's own cancellation, never the caller's, which propagates.
-            return (null, TimeLimit);
-        }
-    }
-
-    private async Task<(T? Value, Failure? Failure)> SendAsync<T>(string path, Func<JsonElement, T?> read, CancellationToken ct)
-        where T : class
-    {
-        try
-        {
-            using HttpRequestMessage request = GitHubApi.Request(HttpMethod.Get, Address(path), token!.Token);
-            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-
-            // The client's timeout ends with the headers, so the body gets its own.
-            using var slow = new CancellationTokenSource(BodyTimeout, time);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, slow.Token);
-            await response.Content.LoadIntoBufferAsync(MaxResponseBytes, linked.Token).ConfigureAwait(false);
-
-            DateTimeOffset now = time.GetUtcNow();
-            VcsCallFailure? rateLimit = await GitHubApi.RateLimitAsync(response, path, now, ct).ConfigureAwait(false);
-            if (VcsHttpResponse.Map(response, path, now, rateLimit) is { } failure)
-                return (null, FailureOf(failure));
-
-            using JsonDocument json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
-            return read(json.RootElement) is { } value ? (value, null) : (null, UnexpectedResponse);
-        }
-        catch (HttpRequestException ex) when (ex.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
-        {
-            return (null, Reason("response too large"));
-        }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
-            || (ex is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            return (null, new Failure(VcsFailureKind.Transient, null, "the provider didn't answer"));
-        }
-        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
-        {
-            // InvalidOperationException: a string with a lone surrogate.
-            return (null, UnexpectedResponse);
-        }
-    }
+    // ---- The address ----
 
     private Uri Address(string path) =>
         _repository!.Address(
@@ -371,33 +282,11 @@ internal sealed class GitHubProviderApi(ProviderContext context, VcsCredential? 
             ? repository
             : null;
 
-    private static Failure FailureOf(VcsCallFailure failure) => new(
-        failure.Kind,
-        failure.HttpStatus,
-        failure.Kind switch
-        {
-            VcsFailureKind.Unauthorized => "unauthorized",
-            VcsFailureKind.Forbidden => "forbidden",
-            VcsFailureKind.NotFound => "not found",
-            VcsFailureKind.RateLimited => "rate limited",
-            VcsFailureKind.Transient => "the provider didn't answer",
-            _ when failure.HttpStatus is >= 300 and < 400 => "unexpected redirect",
-            _ => "unexpected response",
-        },
-        failure.RetryAfter);
-
-    private static Failure Reason(string reason) => new(VcsFailureKind.Unexpected, null, reason);
-
-    private static ApiLookup<T> Failed<T>(string[] fields, string reason) =>
-        new(default, ApiLookupStatus.Failed, [.. fields.Select(field => new LookupGap(field, null, reason, null))]);
-
     private static LookupGap Gap(string field, Failure failure, string? permission) => new(
         field,
         failure.Status,
         failure.Reason,
         failure.Kind is VcsFailureKind.Unauthorized or VcsFailureKind.Forbidden ? permission : null);
-
-    private sealed record Failure(VcsFailureKind Kind, int? Status, string Reason, TimeSpan? RetryAfter = null);
 
     private sealed record Page<T>(int Count, List<T> Matches);
 }

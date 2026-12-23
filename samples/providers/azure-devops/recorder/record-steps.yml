@@ -1,0 +1,16 @@
+# Spec 048 §3.2. Copied to /recorder in the throwaway test repo; never runs in this one. Maps no token.
+# The steps every env recorder job runs.
+steps:
+  - checkout: none
+  - task: Bash@3
+    displayName: Record
+    inputs:
+      targetType: inline
+      script: |
+        mkdir -p recorded
+        env | grep -E '^(SYSTEM_|BUILD_|AGENT_|PIPELINE_|RESOURCES_|TF_BUILD=|ImageOS=|ImageVersion=)' | grep -vE '^SYSTEM_ACCESSTOKEN=' | sort > recorded/env
+  - task: PublishPipelineArtifact@1
+    displayName: Publish
+    inputs:
+      targetPath: recorded
+      artifact: context-$(Build.Reason)-$(System.StageName)-$(System.PhaseName)-$(System.JobName)-$(System.JobAttempt)
