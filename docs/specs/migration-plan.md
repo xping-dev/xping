@@ -306,6 +306,7 @@ One-time setup before the first tag `v2.0.0-alpha.1`:
 3. **ghcr.io:** after the first push, make the `xping` package public and link it to the repository.
 4. **Repository settings:** enable private vulnerability reporting (SECURITY.md; **done 2026-11-27**). Optionally add required reviewers to the `release` environment.
 5. **nuget.org:** request the `Xping.*` ID prefix reservation (§5). Requested 2026-11-27, awaiting nuget.org's reply.
+6. **Immutable releases:** on in the repository settings, so a published release's files and tag can't change ([Spec 056](integrations/056-github-action.md) §8.2). **Found on 2026-12-17;** `v2.0.0-alpha.1` predates it and stays mutable.
 
 ### Phase 5: docs and cross-repo follow-ups (branch `docs/followups`, merged in #6)
 

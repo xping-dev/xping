@@ -14,5 +14,5 @@ Drafts prepared in Phase 5 of [the migration plan](../migration-plan.md). Once a
 | [`nuget-deprecation.md`](nuget-deprecation.md) | nuget.org, `Xping.Cli` 1.0.0-rc.1 … rc.8 and `Xping.Sdk.*` 1.0.0-rc | package owner, nuget.org UI ([Spec 063](../migration/063-old-product-wind-down.md) F2, F3) |
 | [`sdk-on-xping-session.md`](sdk-on-xping-session.md) | superseded by [Spec 061](../migration/061-session-writer-api.md) | PRs in both repos |
 | ~~`docs-repo/`~~ | **moved** to [xping-dev/docs](https://github.com/xping-dev/docs) (`8bec4bc`) | done 2026-11-26 |
-| [`action/`](action/) | new public repo `xping-dev/action` | copy to the new repo's root |
+| [`action/`](action/) | new public repo `xping-dev/action`: install-only action, [Spec 056](../integrations/056-github-action.md) | copy to the new repo's root |
 | [`gitlab-component/`](gitlab-component/) | new public project on gitlab.com | copy to the new project's root |
