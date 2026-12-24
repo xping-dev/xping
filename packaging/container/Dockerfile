@@ -3,7 +3,7 @@
 # Nothing is compiled here.
 #
 # Base: .NET runtime-deps 10.0 (Ubuntu 24.04), pinned by index digest. Dependabot bumps it.
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0@sha256:ab9c4d291fcbc3f644254386d417e41e7a49f84f0c8ea44df75fce346709245b
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0@sha256:14ef568e29509363c849d0817d7cce71220d0c8b14d30911546320c956c09329
 
 ARG TARGETARCH
 
