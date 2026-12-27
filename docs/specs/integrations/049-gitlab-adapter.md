@@ -181,7 +181,7 @@ No lookups (§5), so the GitLab API clients are Spec 035's note client, with Spe
 
 ## 8. Recorded API responses
 
-`samples/providers/gitlab/api/<name>.json`, Spec 047 §8's format, recorded with `curl -sS -D` by a `record-api` job in the test project (`record-api.sh`, started through the API with `RECORD_API=1` and `MR_IID`, which needs the project's "Minimum role to use pipeline variables" at Maintainer) and scrubbed by `scrub.sh` in the same run as the env fixtures. A gitlab.com trial allows one active project access token in the whole group, so the `api` token recorded first, was revoked, and the `read_api` token recorded `notes-forbidden` in a second run (2026-12-27). The two project access tokens (`api` scope, and `read_api` only for `notes-forbidden`) are CI/CD variables scoped to the environment `record-api`, which only that job declares; the job runs `curl` and nothing else, and saves only response headers and bodies, as artifacts with §3.2's `access: developer` and expiry. The job-token call uses `CI_JOB_TOKEN` in the same job. A fake `HttpMessageHandler` in `Xping.Providers.GitLab.Tests` serves them by method and path and fails the test on any request it has no file for.
+`samples/providers/gitlab/api/<name>.json`, Spec 047 §8's format, recorded with `curl -sS -D` by a `record-api` job in the test project (`record-api.sh`, started through the API with `RECORD_API=1` and `MR_IID`, which needs the project's "Minimum role to use pipeline variables" at Maintainer) and scrubbed by `scrub.sh` in the same run as the env fixtures. A gitlab.com trial allows one active project access token in the whole group, so the `api` token recorded first, was revoked, and the `read_api` token recorded `notes-forbidden` in a second run (2026-12-27). The two project access tokens (`api` scope, and `read_api` only for `notes-forbidden`) are CI/CD variables scoped to the environment `record-api`, which only that job declares; the job runs `curl` and nothing else, and saves only response headers and bodies, as artifacts with §3.2's `access: developer` and expiry. The job-token call uses `CI_JOB_TOKEN` in the same job. Each file's `request` is the path the client sends, `/api/v4` included, so the shared `RecordedApi` handler (`tests/Shared`) serves it by method, path and query and fails the test on any request it has no file for.
 
 | Name | Used by |
 |---|---|
@@ -192,7 +192,7 @@ No lookups (§5), so the GitLab API clients are Spec 035's note client, with Spe
 | `unauthenticated` (no token on the private project: `GET /projects/:path` answers 404 `Project Not Found`, not 401) | Spec 035 §9.4 |
 | `job-token-note` (`POST …/notes` with `JOB-TOKEN: $CI_JOB_TOKEN`: 401, as Spec 010 T9 found) | §6, Spec 010 T9 |
 | `rate-limited` (429 with `Retry-After` and `RateLimit-*`) | Spec 035 §9.3. Hand-written from GitLab's documented headers and marked so |
-| `redirect` (301 from `http://` to `https://`) | Spec 047 §7. Hand-written, marked so |
+| `redirect` (301 from `http://` to `https://`: gitlab.com's Cloudflare answers it before GitLab does) | Spec 047 §7. Hand-written, marked so |
 
 These replace Spec 035's hand-written GitLab responses. Response headers are kept except `set-cookie`, `x-request-id`, `x-gitlab-meta` (it holds the correlation id), `cf-ray`, `gitlab-lb` and `gitlab-sv`.
 
