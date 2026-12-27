@@ -1,0 +1,18 @@
+{
+  "key": "linux-x64/job:record",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "linux",
+    "arch": "x64",
+    "tags": [
+      "saas-linux-small-amd64"
+    ]
+  },
+  "job": {
+    "name": "record"
+  },
+  "runner": {
+    "name": "k8s.saas-linux-small-amd64.runners-manager.gitlab.com/default",
+    "cpuCount": 4
+  }
+}

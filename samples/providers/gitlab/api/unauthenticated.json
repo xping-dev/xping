@@ -1,0 +1,27 @@
+{
+  "request": "GET /projects/xping-fixtures%2Fprivate-fixtures",
+  "status": 404,
+  "headers": {
+    "date": "Sun, 27 Dec 2026 17:37:37 GMT",
+    "content-type": "application/json",
+    "content-length": "35",
+    "cf-cache-status": "BYPASS",
+    "cache-control": "no-store, private, max-age=0",
+    "server": "cloudflare",
+    "strict-transport-security": "max-age=31536000",
+    "vary": "Origin",
+    "content-security-policy": "default-src 'none'",
+    "nel": "{\"max_age\": 0}",
+    "ratelimit-limit": "500",
+    "ratelimit-name": "throttle_unauthenticated_api",
+    "ratelimit-observed": "1",
+    "ratelimit-remaining": "499",
+    "ratelimit-reset": "1798393118",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "SAMEORIGIN",
+    "x-runtime": "0.044148"
+  },
+  "body": {
+    "message": "404 Project Not Found"
+  }
+}

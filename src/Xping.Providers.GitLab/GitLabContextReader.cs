@@ -108,8 +108,10 @@ internal static class GitLabContextReader
                     ? null
                     : !string.Equals(sourceProject, targetProject, StringComparison.Ordinal),
 
-                // GitLab cuts the description at 2 700 characters; used as is (Spec 049 §4.2).
-                Title = env.Text("CI_MERGE_REQUEST_TITLE"),
+                // Every MR has a title, so a missing one is a broken run (Spec 049 §4.2). The description
+                // may be empty, which GitLab sets as an empty variable; it is cut at 2 700 characters and
+                // used as is, and the truncation flag isn't read.
+                Title = env.Required("CI_MERGE_REQUEST_TITLE"),
                 Description = env.Text("CI_MERGE_REQUEST_DESCRIPTION"),
             },
         };
