@@ -1,0 +1,98 @@
+# Spec 049 §3.2: records the env of every pipeline kind Xping handles. Included from the test project's
+# .gitlab-ci.yml, and run again as the child pipeline (trigger: include:). Never runs in this repo.
+#
+# No job here declares an environment or id_tokens, so no project CI/CD variable (all scoped to
+# environments) and no JWT reaches these jobs; the jq filter keeps CI_* and GITLAB_* only and drops
+# the job token and its copies. The artifacts hold real names until scrub.sh runs: developer access,
+# one day.
+
+stages: [record, child]
+
+.record:
+  stage: record
+  image: alpine:3.21
+  script:
+    - apk add --no-cache jq > /dev/null
+    - >-
+      jq -rn 'env | to_entries[] | select(.key | test("^(CI_|GITLAB_)"))
+      | select(.key | test("^(CI_JOB_TOKEN|CI_BUILD_TOKEN|CI_REGISTRY_PASSWORD|CI_DEPENDENCY_PROXY_PASSWORD|CI_DEPLOY_PASSWORD|CI_REPOSITORY_URL|CI_JOB_JWT.*)$") | not)
+      | "\(.key)=\(if (.value | test("[\n\r]|^\"")) then (.value | @json) else .value end)"' | sort > env
+  artifacts:
+    name: "$FIXTURE-$CI_JOB_NAME_SLUG-$CI_JOB_ID"
+    paths: [env]
+    access: developer
+    expire_in: 1 day
+
+# The pipeline kind, so that the artifact name says which fixture it is; MR fixtures that differ only
+# in the MR (description, fork) are told apart when they are downloaded.
+.kinds:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
+      variables: { FIXTURE: child }
+    - if: $CI_MERGE_REQUEST_EVENT_TYPE == "merge_train"
+      variables: { FIXTURE: merge-train }
+    - if: $CI_MERGE_REQUEST_EVENT_TYPE == "merged_result"
+      variables: { FIXTURE: mr-merged-results }
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      variables: { FIXTURE: mr }
+    - if: $CI_COMMIT_TAG
+      variables: { FIXTURE: tag }
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables: { FIXTURE: schedule }
+    - if: $CI_PIPELINE_SOURCE == "web"
+      variables: { FIXTURE: web }
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables: { FIXTURE: push-default }
+    - if: $CI_PIPELINE_SOURCE == "push"
+      variables: { FIXTURE: push-branch }
+
+record:
+  extends: .record
+  rules: !reference [.kinds, rules]
+
+# parallel and matrix: on pushes to the default branch only, to spend fewer minutes.
+parallel:
+  extends: .record
+  parallel: 2
+  variables: { FIXTURE: parallel }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+matrix:
+  extends: .record
+  parallel:
+    matrix:
+      - RUBY: "2.7"
+        DB: [mysql, postgres]
+  variables: { FIXTURE: matrix }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# child-mr and child-push: this file again as a child pipeline, whose record job is the child's.
+child:
+  stage: child
+  trigger:
+    include: record-context.yml
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_EVENT_TYPE == "detached"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Spec 049 §8: runs only in a pipeline started through the API with RECORD_API=1 and MR_IID set
+# (glab ci run). The environment scopes the two project access tokens to this job; it runs curl and
+# jq and saves response headers and bodies only.
+record-api:
+  stage: record
+  image: alpine:3.21
+  environment:
+    name: record-api
+    action: access
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "api" && $RECORD_API == "1" && $MR_IID
+  script:
+    - apk add --no-cache curl jq > /dev/null
+    - sh record-api.sh
+  artifacts:
+    name: "api-$CI_JOB_ID"
+    paths: [api]
+    access: developer
+    expire_in: 1 day

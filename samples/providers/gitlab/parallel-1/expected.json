@@ -1,0 +1,29 @@
+{
+  "provider": "gitLab",
+  "serverUrl": "https://gitlab.com",
+  "apiUrl": "https://gitlab.com/api/v4",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "push",
+  "runId": "3252683060",
+  "jobAttempt": "19340571998",
+  "runStartedAt": "2026-12-27T16:23:28+00:00",
+  "jobStartedAt": "2026-12-27T16:23:28+00:00",
+  "commitSha": "37fc48b75073ac5f9055fc88ce9f2757619a5b46",
+  "branch": "main",
+  "defaultBranch": "main",
+  "job": {
+    "name": "parallel"
+  },
+  "runner": {
+    "tags": [
+      "saas-linux-small-amd64"
+    ],
+    "name": "k8s.saas-linux-small-amd64.runners-manager.gitlab.com/default"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": true
+}

@@ -1,0 +1,53 @@
+{
+  "request": "POST /api/v4/projects/90797294/merge_requests/1/notes",
+  "status": 201,
+  "headers": {
+    "date": "Sun, 27 Dec 2026 17:37:34 GMT",
+    "content-type": "application/json",
+    "content-length": "767",
+    "cf-cache-status": "DYNAMIC",
+    "cache-control": "max-age=0, private, must-revalidate",
+    "etag": "W/\"d30e32853451c036147e80facf033fda\"",
+    "server": "cloudflare",
+    "strict-transport-security": "max-age=31536000",
+    "vary": "Origin",
+    "content-security-policy": "default-src 'none'",
+    "nel": "{\"max_age\": 0}",
+    "ratelimit-limit": "2000",
+    "ratelimit-name": "throttle_authenticated_api",
+    "ratelimit-observed": "3",
+    "ratelimit-remaining": "1997",
+    "ratelimit-reset": "1798393114",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "SAMEORIGIN",
+    "x-runtime": "0.289935"
+  },
+  "body": {
+    "id": 4582907158,
+    "type": null,
+    "body": "<!-- xping:check -->\nfirst",
+    "author": {
+      "id": 3,
+      "username": "xping-bot",
+      "public_email": null,
+      "name": "xping-bot",
+      "state": "active",
+      "locked": false,
+      "avatar_url": "",
+      "web_url": "https://gitlab.com/xping-bot"
+    },
+    "created_at": "2026-12-27T17:37:34.216Z",
+    "updated_at": "2026-12-27T17:37:34.216Z",
+    "system": false,
+    "noteable_id": 596765525,
+    "noteable_type": "MergeRequest",
+    "project_id": 90797294,
+    "resolvable": false,
+    "confidential": false,
+    "internal": false,
+    "imported": false,
+    "imported_from": "none",
+    "noteable_iid": 1,
+    "commands_changes": {}
+  }
+}

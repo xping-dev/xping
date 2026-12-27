@@ -1,0 +1,19 @@
+{
+  "key": "linux-x64/job:matrix/leg:2.7, mysql",
+  "keySource": "auto",
+  "runnerClass": {
+    "os": "linux",
+    "arch": "x64",
+    "tags": [
+      "saas-linux-small-amd64"
+    ]
+  },
+  "job": {
+    "name": "matrix",
+    "matrixLeg": "2.7, mysql"
+  },
+  "runner": {
+    "name": "k8s.saas-linux-small-amd64.runners-manager.gitlab.com/default",
+    "cpuCount": 4
+  }
+}

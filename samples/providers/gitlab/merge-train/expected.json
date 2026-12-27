@@ -1,0 +1,41 @@
+{
+  "provider": "gitLab",
+  "serverUrl": "https://gitlab.com",
+  "apiUrl": "https://gitlab.com/api/v4",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "mergeQueue",
+  "runId": "3252829953",
+  "jobAttempt": "19341395064",
+  "runStartedAt": "2026-12-27T17:47:12+00:00",
+  "jobStartedAt": "2026-12-27T17:47:13+00:00",
+  "commitSha": "4390484e013a1e6f0dd8eb5426293cdf34c9eb40",
+  "branch": "feature-empty",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 2,
+    "baseBranch": "main",
+    "headBranch": "feature-empty",
+    "headSha": "b68c585190306a2a16d4fb9ef45c6410c52ed317",
+    "isFork": false,
+    "title": "No description"
+  },
+  "diffBase": {
+    "sha": "37fc48b75073ac5f9055fc88ce9f2757619a5b46",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record"
+  },
+  "runner": {
+    "tags": [
+      "saas-linux-small-amd64"
+    ],
+    "name": "k8s.saas-linux-small-amd64.runners-manager.gitlab.com/default"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}
