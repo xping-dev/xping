@@ -1,5 +1,5 @@
 {
-  "request": "POST /projects/90797294/merge_requests/1/notes",
+  "request": "POST /api/v4/projects/90797294/merge_requests/1/notes",
   "status": 401,
   "headers": {
     "date": "Sun, 27 Dec 2026 17:37:36 GMT",

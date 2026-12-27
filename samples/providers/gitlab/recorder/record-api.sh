@@ -14,7 +14,7 @@ rec() {
   [ -n "$data" ] && set -- "$@" -H "Content-Type: application/json" --data "$data"
   status=$(curl "$@" "$CI_API_V4_URL$path")
   [ -s body.json ] || echo null > body.json
-  jq -n --arg request "$method $path" --argjson status "$status" --rawfile headers headers.txt --slurpfile body body.json '{
+  jq -n --arg request "$method /${CI_API_V4_URL#https://*/}$path" --argjson status "$status" --rawfile headers headers.txt --slurpfile body body.json '{
     $request, $status,
     headers: [$headers | split("\r\n")[] | select(test("^[A-Za-z0-9-]+:")) | capture("^(?<key>[^:]+): *(?<value>.*)$")
       | select(.key | ascii_downcase | IN("set-cookie", "x-request-id", "x-gitlab-meta", "cf-ray", "gitlab-lb", "gitlab-sv") | not)]

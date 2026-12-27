@@ -1,5 +1,5 @@
 {
-  "request": "GET /projects/90797294/merge_requests/1/notes?per_page=100&order_by=created_at&sort=desc&page=1",
+  "request": "GET /api/v4/projects/90797294/merge_requests/1/notes?per_page=100&order_by=created_at&sort=desc&page=1",
   "status": 200,
   "headers": {
     "date": "Sun, 27 Dec 2026 17:37:36 GMT",
