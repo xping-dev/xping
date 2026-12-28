@@ -117,7 +117,7 @@ gc.auto                       = 0
 maintenance.auto              = false
 ```
 
-So git treats missing blobs as promised by the remote, no hook from global config runs, and no background gc starts. Every call adds `GIT_NO_LAZY_FETCH=1`: blobs arrive only through the batch fetch below, never one request per blob (git ≥ 2.44 honours it; older git may still fetch lazily, which costs time, not correctness).
+So git treats missing blobs as promised by the remote, no hook from global config runs, and no background gc starts. Every call adds `GIT_NO_LAZY_FETCH=1`: blobs arrive only through the batch fetch below, never one request per blob (git ≥ 2.44 honours it, and so do older releases that took the May 2024 security fixes, such as Ubuntu's 2.43.0; older git may still fetch lazily, which costs time, not correctness).
 
 ### 5.2 Opening a snapshot
 
@@ -135,6 +135,7 @@ If stderr says the server ignored the filter (`filtering not recognized by serve
 - `ReadManyAsync(paths)`: blob IDs from the map; those not fetched yet in this snapshot go to one batch fetch, then one `git cat-file --batch` reads them all. Missing paths are left out (Spec 006 §11).
 - Batch fetch (confirmed on every provider, Spec 010 §11.4 F3): `git -c fetch.negotiationAlgorithm=noop fetch --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin history`, one object ID per line on stdin. This is how git fills a partial clone itself; one request for all blobs. The noop negotiation matters: without it the client sends the tip as a "have" and the server leaves out every blob reachable from it.
 - `ReadAsync(path)` is `ReadManyAsync([path])`.
+- Presence: `git rev-list --objects --no-object-names --no-walk --missing=print <snapshot commit>` lists the blobs that aren't here (`?<id>`) without fetching them; only the others go to `cat-file`. With `GIT_NO_LAZY_FETCH`, some git versions answer `cat-file` on a promised blob with `missing`, others (Ubuntu's 2.43.0, the .NET SDK image's) die with exit 128, so `cat-file` never gets one (Spec 049 §16, 2026-12-28). A blob ID passed to `rev-list` itself dies the same way, so the walk starts at the commit.
 - Size: `git cat-file --batch-check` gives each blob's size first; only blobs within 64 MiB go to `cat-file --batch`, in calls of at most 128 MiB of content each. One `ReadManyAsync` returns at most 512 MiB in total; more makes the history unavailable (XPD042). Real reads are far smaller (`check` ~22 MB, all shards and pending runs ~70 MB, Spec 006 §12). A larger blob is never read: it comes back as empty content, which `HistoryJson` rejects as invalid (XPD013, Spec 006 §9.3, naming the file). The store has no logger, so the size isn't logged. So the store never buffers more than the limit per file, though `GitRunner` drains output whole (Spec 011 §9).
 
 `HistoryView` reads in one batch (Spec 006 §9.1; two before FU-006-0001's fold markers), so a `check` makes one tip fetch plus one blob fetch: two requests. A forged or hand-edited tree, or a pending alias whose FQN shard wasn't requested, costs one more each.
@@ -145,7 +146,7 @@ A snapshot is pinned to its commit: later appends don't change what it lists or 
 
 ### 5.5 Local read
 
-`GitHistoryStore.LocalRef(git, repoRoot, ref)` reads `refs/remotes/origin/<ref>` in the developer's own repo (Q21, Spec 039). No fetch, `GIT_NO_LAZY_FETCH=1` (git ≥ 2.44; on older git a partial clone may still fetch a missing blob lazily from `origin`, as Spec 011 §9 accepts), read-only (writes throw `InvalidOperationException`). Used by `check --local`, and by any read command outside CI (no context means no remote URL and no credential). The ref missing, for example kept out by the Q15 negative refspec, is "no history"; `check --local` adds info XPD055 with the fetch command (Spec 039 §4.5). A blob missing from a partial clone (`cat-file` says `missing`) makes the history unavailable with XPD042 and the hint `git fetch --refetch --no-filter origin <ref>` (git ≥ 2.36; on older git, a fresh full clone): a plain fetch in a blobless clone applies the clone's filter and, with the commit already local, downloads nothing.
+`GitHistoryStore.LocalRef(git, repoRoot, ref)` reads `refs/remotes/origin/<ref>` in the developer's own repo (Q21, Spec 039). No fetch, `GIT_NO_LAZY_FETCH=1` (git ≥ 2.44; on older git a partial clone may still fetch a missing blob lazily from `origin`, as Spec 011 §9 accepts), read-only (writes throw `InvalidOperationException`). Used by `check --local`, and by any read command outside CI (no context means no remote URL and no credential). The ref missing, for example kept out by the Q15 negative refspec, is "no history"; `check --local` adds info XPD055 with the fetch command (Spec 039 §4.5). A blob missing from a partial clone (`rev-list` marks it, §5.3) makes the history unavailable with XPD042 and the hint `git fetch --refetch --no-filter origin <ref>` (git ≥ 2.36; on older git, a fresh full clone): a plain fetch in a blobless clone applies the clone's filter and, with the commit already local, downloads nothing.
 
 ### 5.6 Full fetch
 
@@ -367,14 +368,14 @@ Writes throw `HistoryStoreException`; the write commands (Specs 040, 041, 052, 0
 
 - Contract: `GitHistoryStoreContract : HistoryStoreContract` runs every Spec 006 §14 store test against the git store, plus the new `ABatchAppendIsOneCommit`, `ABatchAppendReportsExistingPathsAsAlreadyExists` and `ADuplicatePathInOneBatchIsRefused` (also run against `InMemoryHistoryStore`).
 - Reading:
-  - `AMissingRefIsNoHistory` / `OpeningDownloadsNoBlobs` (object count after `OpenAsync`) / `ReadManyFetchesMissingBlobsInOneRequest` (fetch calls counted through `GitRunner`) / `ASecondReadOfTheSameBlobDoesNotFetch`
+  - `AMissingRefIsNoHistory` / `OpeningDownloadsNoBlobs` (object count after `OpenAsync`) / `ReadManyFetchesMissingBlobsInOneRequest` (fetch calls counted through `GitRunner`) / `ASecondReadOfTheSameBlobDoesNotFetch` / `AGitThatDiesOnAPromisedBlobStillReads` (`cat-file` answering as Ubuntu's git 2.43.0 does, §5.3)
   - `AServerWithoutFilterSupportStillReadsWithXPD044` (remote with `uploadpack.allowFilter=false`) / `AServerRefusingBlobsByIdFallsBackWithXPD044` (`uploadpack.allowAnySHA1InWant=false` over protocol v0) / `ASnapshotStaysPinnedWhenTheServerRefusesBlobsByIdAndTheRefMoved` (the same remote; a push between open and read rewrites a file the snapshot reads)
   - `AReadOverTheTotalLimitIsXPD042` / `AnLsTreeOverTheOutputLimitIsXPD042`
   - `TheCheckoutIsNeverTouched` (status, refs and config of the customer repo unchanged)
   - `HistoryIsReadFromTheNamedRemoteNotOrigin` (`origin` points at a "fork" with a poisoned history branch; the store reads the target)
   - `ABlobOverTheLimitIsNeverReadAndIsInvalid` / `ATreeOverTheEntryLimitIsUnavailable` / `NonRegularEntriesAreNotListed`
   - `AnInsteadOfRewriteIsRefused` (global `url.<other>.insteadOf` for the history URL) / `OneInstanceRunsOneOperationAtATime`
-  - `ALocalReadNeverFetches` (remote URL unreachable) / `CheckLocalInCiReadsTheLocalRef` / `ALocalReadWithoutTheRemoteTrackingRefIsNoHistory` / `AMissingLocalBlobIsXPD042` (a blobless developer clone; the hint's command then makes the read work)
+  - `ALocalReadNeverFetches` (remote URL unreachable) / `CheckLocalInCiReadsTheLocalRef` / `ALocalReadWithoutTheRemoteTrackingRefIsNoHistory` / `AMissingLocalBlobIsXPD042` (a blobless developer clone; the hint's command then makes the read work) / `AMissingLocalBlobIsXPD042OnAGitThatDiesOnIt`
   - `AFullFetchHasEveryCommitAndBlob` (after an `OpenAsync` on the same store)
 - Writing:
   - `TheFirstAppendCreatesAnOrphanWithMeta` / `TwoFirstAppendsBothLand`

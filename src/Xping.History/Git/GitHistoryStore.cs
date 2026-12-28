@@ -319,7 +319,7 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         string repo = snapshot.Local ? _localRoot! : _wholeTipRepo ?? _repo!;
-        Dictionary<string, long> sizes = BlobSizes(repo, ids, cancellationToken);
+        Dictionary<string, long> sizes = BlobSizes(repo, snapshot.Version, ids, cancellationToken);
         if (sizes.Count < ids.Length)
         {
             if (snapshot.Local)
@@ -332,7 +332,7 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
             repo = FetchBlobs(repo, [.. ids.Where(id => !sizes.ContainsKey(id))], cancellationToken);
             if (repo == _wholeTipRepo)
                 EnsureCommit(repo, snapshot.Version, cancellationToken);
-            sizes = BlobSizes(repo, ids, cancellationToken);
+            sizes = BlobSizes(repo, snapshot.Version, ids, cancellationToken);
             if (sizes.Count < ids.Length)
             {
                 throw Fail(HistoryStoreFailure.Unreadable, string.Create(
@@ -379,10 +379,18 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
         return contents;
     }
 
-    private Dictionary<string, long> BlobSizes(string repo, string[] ids, CancellationToken cancellationToken)
+    // The sizes of the blobs this repo holds; a blob it lacks has none. cat-file only gets the blobs
+    // that are here: with lazy fetching off, git before 2.4x (Ubuntu's 2.43.0 in the .NET SDK image)
+    // dies on a promised blob instead of answering "missing" (Spec 026 §5.3).
+    private Dictionary<string, long> BlobSizes(string repo, string commit, string[] ids, CancellationToken cancellationToken)
     {
-        GitResult checkedIds = RunChecked(repo, ["cat-file", "--batch-check"], LocalOptions() with { Input = Lines(ids) }, cancellationToken);
+        HashSet<string> absent = MissingObjects(repo, commit, cancellationToken);
+        string[] present = [.. ids.Where(id => !absent.Contains(id))];
         Dictionary<string, long> sizes = new(StringComparer.Ordinal);
+        if (present.Length == 0)
+            return sizes;
+
+        GitResult checkedIds = RunChecked(repo, ["cat-file", "--batch-check"], LocalOptions() with { Input = Lines(present) }, cancellationToken);
         foreach (string line in checkedIds.OutputText.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             string[] parts = line.Split(' ');
@@ -391,6 +399,37 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
         }
 
         return sizes;
+    }
+
+    // `rev-list --missing=print` marks each object of the commit's tree that isn't here with "?" and
+    // never fetches it, on every git the store supports. A blob ID given to rev-list directly would
+    // die as cat-file does, so the walk starts at the commit, whose trees a blobless fetch brings.
+    // No object names: a path holding a line break can't forge a line.
+    private HashSet<string> MissingObjects(string repo, string commit, CancellationToken cancellationToken)
+    {
+        GitResult listed = Run(
+            repo,
+            ["rev-list", "--objects", "--no-object-names", "--no-walk", "--missing=print", commit],
+            LocalOptions() with { MaxOutputBytes = _limits.MaxTreeOutputBytes },
+            cancellationToken);
+        if (listed.OutputLimitReached)
+        {
+            throw Fail(HistoryStoreFailure.Unreadable, string.Create(
+                CultureInfo.InvariantCulture,
+                $"The history tree at {commit} lists more than {_limits.MaxTreeOutputBytes} bytes; history is untrusted and limited to {_limits.MaxTreeEntries} files"));
+        }
+
+        if (!listed.Succeeded)
+            throw Fail(HistoryStoreFailure.Unreadable, $"Listing the objects of the history tree at {commit} failed", listed.Error);
+
+        HashSet<string> missing = new(StringComparer.Ordinal);
+        foreach (string line in listed.OutputText.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line[0] == '?')
+                missing.Add(line[1..]);
+        }
+
+        return missing;
     }
 
     private void CatFile(string repo, List<string> ids, Dictionary<string, ReadOnlyMemory<byte>> contents, CancellationToken cancellationToken)
