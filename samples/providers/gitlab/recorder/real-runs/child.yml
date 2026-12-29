@@ -1,0 +1,16 @@
+# Spec 049 §10 check 9: check in a child pipeline of an MR pipeline. No note: the parent writes it.
+stages: [test]
+
+include:
+  - local: xping-job.yml
+
+# A child of an MR pipeline runs only the jobs whose rules match it: a job without rules adds nothing,
+# and the child would be empty (seen 2026-12-28).
+child-check:
+  extends: .xping
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "parent_pipeline"
+  script:
+    - bash run.sh child-check xping check --verbose --no-comment
+  artifacts:
+    reports: { codequality: xping-code-quality.json }
