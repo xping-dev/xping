@@ -1,6 +1,6 @@
 ---
 spec: "049"
-status: in-progress
+status: done
 depends_on: ["008", "010", "011", "024", "026", "035", "036", "038", "040", "047"]
 ---
 
@@ -290,8 +290,8 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 - **Self-managed GitLab is untested** (§13). Older versions may lack a variable (read as `null` with XPD020, the safe failure), a relative URL root may break Spec 026's clone URL, and Free-tier Code Quality is as GitLab documents it. Revisit when a self-managed team asks.
 - **Default-branch child pipelines record no history** (§4.1): a team whose default-branch tests run only in children has no history (`check` still runs on MRs, without baselines). Open point: read such children as `Push` when the parent's source can be proven (no variable says it today).
 - **Children share keys.** A child and its parent (or two children) with a job of the same name share an environment key (Spec 024 §5.2); `--env` separates them. MR children only read baselines, so nothing is written under the shared key by this spec.
-- **The comment token in parent-run fork pipelines.** `XPING_GITLAB_TOKEN` is unprotected (MR pipelines run on unprotected refs), so a fork author whose pipeline a member runs in the parent can declare `xping-comment` in their configuration and read it. GitLab warns the member before it runs. Spec 043 §17 says so.
-- **PowerShell and dash-only jobs can mask a test failure with a pipe** unseen by XP010 (§4.5).
+- **The comment token in parent-run fork pipelines.** `XPING_GITLAB_TOKEN` is unprotected (MR pipelines run on unprotected refs), so a fork author whose pipeline a member runs in the parent can declare `xping-comment` in their configuration and read it. GitLab warns the member before it runs. It also runs one there itself when the MR's author can push to the target (§16, check 8), who can read the variable anyway. Spec 043 §17 says so.
+- **Dash-only jobs and runners set to `pwsh` can mask a test failure with a pipe** unseen by XP010 (§4.5). Windows PowerShell on gitlab.com's Windows runners doesn't: the job fails (§16, check 7).
 - **Recorded env goes stale.** A renamed variable reads as `null` with XPD020, the safe failure; re-recording is a few pipeline runs.
 - **The trial ends** after 30 days. Recordings and the paid-tier checks fit in it; a re-recording after that needs a new trial or a Premium month.
 - **Fixtures in a public repo.** Names, emails, user ids and runner tokens are scrubbed, the job token and its copies never reach the file, `scrub.sh --check` and `TheFixturesAreScrubbed` guard it, and the group is deleted.
