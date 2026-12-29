@@ -9,11 +9,11 @@ using Xping.Testing.Providers;
 
 namespace Xping.Providers.GitLab.Tests;
 
+/// <summary>Spec 008 §13's and Spec 049 §12's reader cases, over the recorded fixtures where a run produced the case.</summary>
 public sealed class GitLabContextReaderTests
 {
-    private const string HeadSha = "9c8b7a6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b";
-    private const string BaseSha = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
-    private const string ForkHeadSha = "1d2c3b4a5f6e7d8c9b0a1f2e3d4c5b6a7f8e9d0c";
+    private const string Repository = "xping-fixtures/context-fixtures";
+    private const string DiffBaseSha = "37fc48b75073ac5f9055fc88ce9f2757619a5b46";
 
     private readonly GitLabAdapter _adapter = new();
 
@@ -44,59 +44,107 @@ public sealed class GitLabContextReaderTests
         ProviderContext context = Read("mr").Context;
 
         Assert.Equal(RunEvent.PullRequest, context.Event);
-        Assert.Equal(new Uri("https://gitlab.example.com"), context.ServerUrl);
-        Assert.Equal(new Uri("https://gitlab.example.com/api/v4"), context.ApiUrl);
-        Assert.Equal("acme/platform/widgets", context.Repository);
-        Assert.Equal("500100", context.RunId);
+        Assert.Equal(new Uri("https://gitlab.com"), context.ServerUrl);
+        Assert.Equal(new Uri("https://gitlab.com/api/v4"), context.ApiUrl);
+        Assert.Equal(Repository, context.Repository);
+        Assert.Equal("3252687798", context.RunId);
         Assert.Null(context.RunAttempt);
-        Assert.Equal(HeadSha, context.CommitSha);
-        Assert.Equal("feature/login", context.Branch);
+        Assert.Equal("feature-a", context.Branch);
         Assert.Equal("main", context.DefaultBranch);
-        Assert.Equal(new DiffBase(BaseSha, "main"), context.DiffBase);
-        Assert.Equal(new JobIdentity { Name = "test" }, context.Job);
-        Assert.Equal("shared-runner-3", context.Runner.Name);
+        Assert.Equal(new DiffBase(DiffBaseSha, "main"), context.DiffBase);
+        Assert.Equal(new JobIdentity { Name = "record" }, context.Job);
 
+        // A detached pipeline tests the head itself: CI_MERGE_REQUEST_SOURCE_BRANCH_SHA is empty.
         PullRequestRef pr = context.PullRequest!;
-        Assert.Equal(17, pr.Number);
-        Assert.Equal(("main", "feature/login"), (pr.BaseBranch, pr.HeadBranch));
-        Assert.Equal(HeadSha, pr.HeadSha);
+        Assert.Equal(1, pr.Number);
+        Assert.Equal(("main", "feature-a"), (pr.BaseBranch, pr.HeadBranch));
+        Assert.Equal(context.CommitSha, pr.HeadSha);
         Assert.False(pr.IsFork);
-        Assert.Equal("Add the login form", pr.Title);
-        Assert.Equal("Adds the login form.", pr.Description);
+        Assert.Equal("Add the cart", pr.Title);
+        Assert.Equal("Fixes the cart.\n\nSkip: flaky", pr.Description);
         Assert.Null(pr.Author);
     }
 
     [Fact]
-    public void AForkMergeRequest()
+    public void AMergedResultsPipelineTestsTheMergeCommit()
     {
-        ProviderContext context = Read("mr-fork").Context;
+        ProviderContext context = Read("mr-merged-results").Context;
 
-        Assert.Equal("acme/widgets", context.Repository);
-        Assert.Equal("main", context.DefaultBranch);
-        Assert.True(context.PullRequest!.IsFork);
-        Assert.Equal(ForkHeadSha, context.PullRequest.HeadSha);
-        Assert.Null(context.PullRequest.Description);
+        Assert.Equal(RunEvent.PullRequest, context.Event);
+        Assert.Equal("011337ce0f2da90b475b97767ba19e9f6fc518f7", context.CommitSha);
+        Assert.Equal("b68c585190306a2a16d4fb9ef45c6410c52ed317", context.PullRequest!.HeadSha);
     }
 
     [Fact]
-    public void AForkPipelineNamesTheTargetProject()
+    public void AnEmptyDescriptionIsNullWithoutXPD020()
     {
-        FakeEnvironment env = FakeEnvironment.Fixture("gitlab", "mr-fork-in-fork");
+        ProviderContextRead read = Read("mr-no-description");
+
+        Assert.Equal(string.Empty, Fixture("mr-no-description").GetVariable("CI_MERGE_REQUEST_DESCRIPTION"));
+        Assert.Null(read.Context.PullRequest!.Description);
+        Assert.Empty(read.Diagnostics);
+    }
+
+    [Fact]
+    public void AMissingDescriptionIsNullWithoutXPD020()
+    {
+        ProviderContextRead read = _adapter.ReadContext(Fixture("mr").With(("CI_MERGE_REQUEST_DESCRIPTION", null)));
+
+        Assert.Null(read.Context.PullRequest!.Description);
+        Assert.Empty(read.Diagnostics);
+    }
+
+    [Fact]
+    public void ATruncatedDescriptionIsUsedAsIs()
+    {
+        FakeEnvironment env = Fixture("mr-long-description");
+
+        Assert.Equal("true", env.GetVariable("CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED"));
+        Assert.Equal(env.GetVariable("CI_MERGE_REQUEST_DESCRIPTION"), _adapter.ReadContext(env).Context.PullRequest!.Description);
+        Assert.Equal(2700, _adapter.ReadContext(env).Context.PullRequest!.Description!.Length);
+    }
+
+    [Fact]
+    public void AMissingTitleOnAnMrIsXPD020()
+    {
+        ProviderContextRead read = _adapter.ReadContext(Fixture("mr").With(("CI_MERGE_REQUEST_TITLE", null)));
+
+        Assert.Null(read.Context.PullRequest!.Title);
+        AssertIncomplete(read, "CI_MERGE_REQUEST_TITLE");
+    }
+
+    [Fact]
+    public void AForkMergeRequestInTheFork()
+    {
+        FakeEnvironment env = Fixture("mr-fork");
         ProviderContext context = _adapter.ReadContext(env).Context;
 
-        Assert.Equal("acme/widgets", context.Repository);
+        Assert.Equal("contributor/context-fixtures", env.GetVariable("CI_PROJECT_PATH"));
+        Assert.Equal(Repository, context.Repository);
         Assert.Null(context.DefaultBranch);
         Assert.True(context.PullRequest!.IsFork);
-        Assert.Null(_adapter.ReadSecrets(env).HistoryReader);
+    }
+
+    [Fact]
+    public void AForkPipelineRunInTheParentKnowsTheDefaultBranch()
+    {
+        ProviderContext context = Read("mr-fork-parent").Context;
+
+        Assert.Equal(Repository, context.Repository);
+        Assert.Equal("main", context.DefaultBranch);
+        Assert.True(context.PullRequest!.IsFork);
     }
 
     [Fact]
     public void AChildPipelineOfAnMrIsAPullRequest()
     {
-        ProviderContext context = Read("child-mr").Context;
+        FakeEnvironment env = Fixture("child-mr");
+        ProviderContext context = _adapter.ReadContext(env).Context;
 
+        Assert.Equal("parent_pipeline", env.GetVariable("CI_PIPELINE_SOURCE"));
         Assert.Equal(RunEvent.PullRequest, context.Event);
-        Assert.Equal(17, context.PullRequest!.Number);
+        Assert.Equal(1, context.PullRequest!.Number);
+        Assert.Equal(new DiffBase(DiffBaseSha, "main"), context.DiffBase);
     }
 
     [Fact]
@@ -118,14 +166,34 @@ public sealed class GitLabContextReaderTests
     }
 
     [Fact]
-    public void AMergeTrainIsAMergeQueueWithItsMergeRequest()
+    public void AMultiProjectDownstreamIsOther()
     {
-        ProviderContext context = Read("merge-train").Context;
+        ProviderContext context = _adapter.ReadContext(Fixture("child-push").With(("CI_PIPELINE_SOURCE", "pipeline"))).Context;
+
+        Assert.Equal(RunEvent.Other, context.Event);
+        Assert.False(context.IsDefaultBranchRun);
+    }
+
+    [Fact]
+    public void ThePipelineBaseShaIsNotRead()
+    {
+        ProviderContext context = _adapter.ReadContext(Fixture("merge-train-ff")
+            .With(("CI_MERGE_REQUEST_PIPELINE_BASE_SHA", "98742d3eef3f57bb8ec0e0872280b5f0fdbbd692"))).Context;
+
+        Assert.Equal(new DiffBase(DiffBaseSha, "main"), context.DiffBase);
+    }
+
+    [Theory]
+    [InlineData("merge-train", 2)]
+    [InlineData("merge-train-ff", 3)]
+    public void AMergeTrainIsAMergeQueueWithItsMergeRequest(string fixture, int number)
+    {
+        ProviderContext context = Read(fixture).Context;
 
         Assert.Equal(RunEvent.MergeQueue, context.Event);
-        Assert.Equal(17, context.PullRequest!.Number);
-        Assert.Equal(HeadSha, context.PullRequest.HeadSha);
-        Assert.Equal(new DiffBase(BaseSha, "main"), context.DiffBase);
+        Assert.Equal(number, context.PullRequest!.Number);
+        Assert.Equal(Fixture(fixture).GetVariable("CI_MERGE_REQUEST_SOURCE_BRANCH_SHA"), context.PullRequest.HeadSha);
+        Assert.Equal(new DiffBase(DiffBaseSha, "main"), context.DiffBase);
         Assert.False(context.IsDefaultBranchRun);
     }
 
@@ -139,7 +207,18 @@ public sealed class GitLabContextReaderTests
         Assert.Null(context.PullRequest);
         Assert.Null(context.DiffBase);
         Assert.True(context.IsDefaultBranchRun);
-        Assert.Equal(new JobIdentity { Name = "rspec", MatrixLeg = "2.7, mysql" }, context.Job);
+    }
+
+    [Fact]
+    public void ABranchPushWithAnOpenMrHasNoPullRequest()
+    {
+        FakeEnvironment env = Fixture("push-branch");
+        ProviderContext context = _adapter.ReadContext(env).Context;
+
+        Assert.NotNull(env.GetVariable("CI_OPEN_MERGE_REQUESTS"));
+        Assert.Equal(RunEvent.Push, context.Event);
+        Assert.Null(context.PullRequest);
+        Assert.False(context.IsDefaultBranchRun);
     }
 
     [Fact]
@@ -149,23 +228,30 @@ public sealed class GitLabContextReaderTests
 
         Assert.Equal(RunEvent.Scheduled, context.Event);
         Assert.True(context.IsDefaultBranchRun);
-        Assert.Equal(new JobIdentity { Name = "test" }, context.Job);
     }
 
     [Fact]
     public void AWebPipelineIsManual()
     {
-        ProviderContext context = Read("manual").Context;
+        ProviderContext context = Read("web").Context;
 
         Assert.Equal(RunEvent.Manual, context.Event);
-        Assert.False(context.IsDefaultBranchRun);
+        Assert.True(context.IsDefaultBranchRun);
     }
+
+    [Theory]
+    [InlineData("parallel-1", "parallel", null)]
+    [InlineData("parallel-2", "parallel", null)]
+    [InlineData("matrix-1", "matrix", "2.7, mysql")]
+    [InlineData("matrix-2", "matrix", "2.7, postgres")]
+    public void ShardAndMatrixSuffixesAreParsed(string fixture, string name, string? leg) =>
+        Assert.Equal(new JobIdentity { Name = name, MatrixLeg = leg }, Read(fixture).Context.Job);
 
     [Fact]
     public void RunnerTagsAreSorted()
     {
-        Assert.Equal(["docker", "linux"], Read("mr").Context.Runner.Tags!);
-        Assert.Equal(["large", "linux"], Read("push-default").Context.Runner.Tags!);
+        Assert.Equal(["saas-linux-small-amd64"], Read("mr").Context.Runner.Tags!);
+        Assert.Equal(["docker", "linux"], _adapter.ReadContext(Fixture("mr").With(("CI_RUNNER_TAGS", "[\"linux\", \"docker\"]"))).Context.Runner.Tags!);
     }
 
     [Fact]
@@ -178,26 +264,36 @@ public sealed class GitLabContextReaderTests
     }
 
     [Fact]
-    public void TheOsAndArchitectureComeFromTheProcess()
+    public void TheRunnerNameIsTheTrimmedDescription()
+    {
+        // gitlab.com's hosted runners end their description with a space.
+        Assert.EndsWith(" ", Fixture("mr").GetVariable("CI_RUNNER_DESCRIPTION"), StringComparison.Ordinal);
+        Assert.Equal("k8s.saas-linux-small-amd64.runners-manager.gitlab.com/default", Read("mr").Context.Runner.Name);
+    }
+
+    [Fact]
+    public void TheOsArchitectureAndRunnerTypeComeFromNowhere()
     {
         RunnerFacts runner = Read("mr").Context.Runner;
 
         Assert.Null(runner.Os);
         Assert.Null(runner.Arch);
+        Assert.Null(runner.Type);
     }
 
     [Fact]
-    public void TheJobIdIsTheJobAttempt() =>
-        Assert.Equal("8800100", Read("mr").Context.JobAttempt);
+    public void TheJobIdIsTheJobAttempt()
+    {
+        Assert.Equal("19340571997", Read("push-default").Context.JobAttempt);
+        Assert.Equal("19340622017", Read("retry").Context.JobAttempt);
+        Assert.Equal(Read("push-default").Context.RunId, Read("retry").Context.RunId);
+    }
 
     [Fact]
     public void StartTimesComeFromEnv()
     {
-        ProviderContext context = Read("push-default").Context;
-
-        Assert.Equal(new DateTimeOffset(2026, 11, 30, 14, 0, 0, TimeSpan.Zero), context.RunStartedAt);
-        Assert.Equal(new DateTimeOffset(2026, 11, 30, 14, 2, 10, TimeSpan.Zero), context.JobStartedAt);
-        Assert.Equal(TimeSpan.Zero, context.JobStartedAt!.Value.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 12, 27, 16, 23, 28, TimeSpan.Zero), Read("push-default").Context.RunStartedAt);
+        Assert.Equal(new DateTimeOffset(2026, 12, 27, 16, 28, 26, TimeSpan.Zero), Read("retry").Context.JobStartedAt);
     }
 
     [Fact]
@@ -213,17 +309,16 @@ public sealed class GitLabContextReaderTests
     [Fact]
     public void TheJobIsEnvironmentCapturesReading()
     {
-        FakeEnvironment env = Fixture("push-default");
+        FakeEnvironment env = Fixture("matrix-1");
 
         Assert.Equal(EnvironmentCapture.ReadJob(CiProvider.GitLab, env.GetVariable), _adapter.ReadContext(env).Context.Job);
     }
 
     [Fact]
-    public void TheGitLabJobTokenIsNeverTheApiToken()
+    public void MalformedIidsAndShasAreXPD020()
     {
-        ProviderContext context = _adapter.ReadContext(Fixture("mr").With(("CI_JOB_TOKEN", "glcbt-job"))).Context;
-
-        Assert.Equal(TokenPresence.None, context.Tokens);
+        AssertIncomplete(_adapter.ReadContext(Fixture("mr").With(("CI_MERGE_REQUEST_IID", "1a"))), "CI_MERGE_REQUEST_IID");
+        AssertIncomplete(_adapter.ReadContext(Fixture("mr").With(("CI_COMMIT_SHA", "not-a-sha"))), "CI_COMMIT_SHA");
     }
 
     private static FakeEnvironment Fixture(string name) => FakeEnvironment.Fixture("gitlab", name);

@@ -1,0 +1,42 @@
+{
+  "provider": "gitLab",
+  "serverUrl": "https://gitlab.com",
+  "apiUrl": "https://gitlab.com/api/v4",
+  "repository": "xping-fixtures/context-fixtures",
+  "repositoryOnProvider": true,
+  "event": "pullRequest",
+  "runId": "3252687857",
+  "jobAttempt": "19340598212",
+  "runStartedAt": "2026-12-27T16:26:01+00:00",
+  "jobStartedAt": "2026-12-27T16:26:02+00:00",
+  "commitSha": "dbb8070d7be5cb2452a55789aa712696978b811a",
+  "branch": "feature-long",
+  "defaultBranch": "main",
+  "pullRequest": {
+    "number": 3,
+    "baseBranch": "main",
+    "headBranch": "feature-long",
+    "headSha": "dbb8070d7be5cb2452a55789aa712696978b811a",
+    "isFork": false,
+    "title": "A long description",
+    "description": "Line 001 of a long description, written to pass the 2 700 character cut.\nLine 002 of a long description, written to pass the 2 700 character cut.\nLine 003 of a long description, written to pass the 2 700 character cut.\nLine 004 of a long description, written to pass the 2 700 character cut.\nLine 005 of a long description, written to pass the 2 700 character cut.\nLine 006 of a long description, written to pass the 2 700 character cut.\nLine 007 of a long description, written to pass the 2 700 character cut.\nLine 008 of a long description, written to pass the 2 700 character cut.\nLine 009 of a long description, written to pass the 2 700 character cut.\nLine 010 of a long description, written to pass the 2 700 character cut.\nLine 011 of a long description, written to pass the 2 700 character cut.\nLine 012 of a long description, written to pass the 2 700 character cut.\nLine 013 of a long description, written to pass the 2 700 character cut.\nLine 014 of a long description, written to pass the 2 700 character cut.\nLine 015 of a long description, written to pass the 2 700 character cut.\nLine 016 of a long description, written to pass the 2 700 character cut.\nLine 017 of a long description, written to pass the 2 700 character cut.\nLine 018 of a long description, written to pass the 2 700 character cut.\nLine 019 of a long description, written to pass the 2 700 character cut.\nLine 020 of a long description, written to pass the 2 700 character cut.\nLine 021 of a long description, written to pass the 2 700 character cut.\nLine 022 of a long description, written to pass the 2 700 character cut.\nLine 023 of a long description, written to pass the 2 700 character cut.\nLine 024 of a long description, written to pass the 2 700 character cut.\nLine 025 of a long description, written to pass the 2 700 character cut.\nLine 026 of a long description, written to pass the 2 700 character cut.\nLine 027 of a long description, written to pass the 2 700 character cut.\nLine 028 of a long description, written to pass the 2 700 character cut.\nLine 029 of a long description, written to pass the 2 700 character cut.\nLine 030 of a long description, written to pass the 2 700 character cut.\nLine 031 of a long description, written to pass the 2 700 character cut.\nLine 032 of a long description, written to pass the 2 700 character cut.\nLine 033 of a long description, written to pass the 2 700 character cut.\nLine 034 of a long description, written to pass the 2 700 character cut.\nLine 035 of a long description, written to pass the 2 700 character cut.\nLine 036 of a long description, written to pass the 2 700 character cut.\nLine 037 of a long description, written to pass the 2 700 character c..."
+  },
+  "diffBase": {
+    "sha": "37fc48b75073ac5f9055fc88ce9f2757619a5b46",
+    "ref": "main"
+  },
+  "job": {
+    "name": "record"
+  },
+  "runner": {
+    "tags": [
+      "saas-linux-small-amd64"
+    ],
+    "name": "k8s.saas-linux-small-amd64.runners-manager.gitlab.com/default"
+  },
+  "tokens": {
+    "api": false,
+    "historyWriter": false
+  },
+  "isDefaultBranchRun": false
+}

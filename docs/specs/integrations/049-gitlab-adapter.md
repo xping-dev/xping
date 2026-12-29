@@ -1,12 +1,10 @@
 ---
 spec: "049"
-status: on-hold
+status: done
 depends_on: ["008", "010", "011", "024", "026", "035", "036", "038", "040", "047"]
 ---
 
 # Spec 049: GitLab Provider Adapter
-
-> **On hold (2026-12-03): needs work outside spec-runner.** Phase 3 is real runs on GitLab, with the results written back into this and other specs. spec-runner's agents only edit files and run the `dotnet` gates, so an unattended run would stall there or write up results it never got. Build it in an interactive session, not with spec-runner. Set `status: ready` only if that changes.
 
 > Scope settled in [`work-breakdown.md`](../work-breakdown.md#spec-049-gitlab-provider-adapter) (Q5, Q7, Q8, Q28). This file says exactly what to build.
 > Contract: no `IProviderApi` for GitLab: `GitLabAdapter.CreateApi` keeps returning `NoProviderApi` (Spec 008 §6). Recorded fixtures in `samples/providers/gitlab/`. Projects: `Xping.Providers.GitLab` and its tests; the shared env-fixture loader in `tests/Shared` (§3.2).
@@ -39,7 +37,7 @@ Merged results pipelines, merge trains and project access tokens on gitlab.com n
 | Fixture | Trigger | Checks |
 |---|---|---|
 | `mr` | MR pipeline (`detached`) from a branch | `merge_request_event`, `CI_MERGE_REQUEST_EVENT_TYPE=detached`, IID, title, description, `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA` empty so `HeadSha` = `CI_COMMIT_SHA`, `DiffBase`, `IsFork: false` |
-| `mr-no-description` | MR with an empty description | whether `CI_MERGE_REQUEST_DESCRIPTION` is empty or unset; either reads as `Description: null` (§4.2) |
+| `mr-no-description` | MR with an empty description | `CI_MERGE_REQUEST_DESCRIPTION` is set and empty (recorded); reads as `Description: null` (§4.2) |
 | `mr-long-description` | description of 3 000 characters over several lines | cut at 2 700, `CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED=true`; a multi-line value in the fixture format (§3.2) |
 | `mr-merged-results` | merged results pipeline (merge commit method) | `merged_result`; `CommitSha` the merge commit, `HeadSha` from `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA`, `CI_MERGE_REQUEST_TARGET_BRANCH_SHA` set |
 | `merge-train` | merge train, merge commit method | `merge_train` → `MergeQueue` with its MR |
@@ -54,9 +52,9 @@ Merged results pipelines, merge trains and project access tokens on gitlab.com n
 | `child-mr`, `child-push` | a `trigger: include:` child of `mr` and of `push-default` | `CI_PIPELINE_SOURCE=parent_pipeline`; whether the MR variables reach the child (§4.1) |
 | `parallel` | a job with `parallel: 2` | `CI_NODE_INDEX`, `CI_NODE_TOTAL`, the ` 1/2` suffix dropped from `Job.Name` |
 | `matrix` | a job with `parallel: matrix` of two legs | the name form (`rspec: [2.7, mysql]` †), the leg; `CI_JOB_GROUP_NAME` (GitLab 17.10+) as a cross-check (§4.4) |
-| `retry` | `push-default` with its job retried after a forced failure | a new `CI_JOB_ID` (the job attempt) and `CI_JOB_STARTED_AT` |
+| `retry` | `push-default`'s `record` job retried (GitLab retries a passed job too, so no forced failure) | a new `CI_JOB_ID` (the job attempt), `CI_JOB_STARTED_AT` and `CI_JOB_RETRY_COUNT=1`, the same `CI_PIPELINE_ID` |
 
-Each fixture is two files in `samples/providers/gitlab/<fixture>/`: `env` (§3.2's format) and `expected.json`, written as Spec 047 §3.1 says. Fixtures with several jobs hold one folder per job (`parallel-1`, …). These replace Spec 008's hand-written GitLab fixtures. Hand-written ones stay only for what a real run can't produce: a malformed SHA or IID, a non-JSON `CI_RUNNER_TAGS`, a relative URL root (§10 item 12 decides its `ServerUrl`).
+Each fixture is two files in `samples/providers/gitlab/<fixture>/`: `env` (§3.2's format) and `expected.json`, written as Spec 047 §3.1 says. Fixtures with several jobs hold one folder per job (`parallel-1`, `parallel-2`, `matrix-1`, `matrix-2`). Recorded 2026-12-27 on gitlab.com 19.8 hosted runners (`saas-linux-small-amd64`, image `alpine:3.21`). These replace Spec 008's hand-written GitLab fixtures. Hand-written ones stay only for what a real run can't produce: a malformed SHA or IID, a non-JSON `CI_RUNNER_TAGS`, a relative URL root (§10 item 12 decides its `ServerUrl`).
 
 ### 3.2 The recorder and the scrubber
 
@@ -66,7 +64,7 @@ Each fixture is two files in `samples/providers/gitlab/<fixture>/`: `env` (§3.2
 jq -rn 'env | to_entries[] | select(.key | test("^(CI_|GITLAB_)")) | select(.key | test("^(CI_JOB_TOKEN|CI_BUILD_TOKEN|CI_REGISTRY_PASSWORD|CI_DEPENDENCY_PROXY_PASSWORD|CI_DEPLOY_PASSWORD|CI_REPOSITORY_URL|CI_JOB_JWT.*)$") | not) | "\(.key)=\(if (.value | test("[\n\r]|^\"")) then (.value | @json) else .value end)"' | sort > env
 ```
 
-then uploads `env` as an artifact named `<fixture>-$CI_JOB_NAME_SLUG-$CI_JOB_ID`, with `artifacts:access: developer` and `expire_in: 1 day`: the project is public, and the file holds real names and emails until it is scrubbed. The job token and its copies (`CI_REGISTRY_PASSWORD`, `CI_DEPENDENCY_PROXY_PASSWORD`, and `CI_REPOSITORY_URL`, which holds `gitlab-ci-token:<token>@`) and a deploy token's `CI_DEPLOY_PASSWORD` never reach the file. The project's own CI/CD variables (§8's token, §10's `XPING_GITLAB_TOKEN` and `XPING_HISTORY_TOKEN`) are environment-scoped to jobs the recorder doesn't declare, none is named `CI_*` or `GITLAB_*`, and no job defines `id_tokens`; the prefix filter and the deny-list are the guards.
+then uploads `env` as an artifact named `<kind>-$CI_JOB_NAME_SLUG-$CI_JOB_ID` (the pipeline kind from the job's `rules`; MR fixtures that differ only in the MR are told apart on download), with `artifacts:access: developer` and `expire_in: 1 day`: the project is public, and the file holds real names and emails until it is scrubbed. The job token and its copies (`CI_REGISTRY_PASSWORD`, `CI_DEPENDENCY_PROXY_PASSWORD`, and `CI_REPOSITORY_URL`, which holds `gitlab-ci-token:<token>@`) and a deploy token's `CI_DEPLOY_PASSWORD` never reach the file. The project's own CI/CD variables (§8's token, §10's `XPING_GITLAB_TOKEN` and `XPING_HISTORY_TOKEN`) are environment-scoped to jobs the recorder doesn't declare, none is named `CI_*` or `GITLAB_*`, and no job defines `id_tokens`; the prefix filter and the deny-list are the guards.
 
 **Multi-line values.** GitLab puts the MR description into env, and it may span lines. `KEY=value` lines (Spec 008 §12.2) can't hold that, so a value with a line break, or one that starts with `"`, is written as a JSON string (`CI_MERGE_REQUEST_DESCRIPTION="Fixes the cart.\n\nSkip: flaky"`). The shared fixture loader in `tests/Shared` gets an option, on only for GitLab fixtures, that reads a value starting with `"` as JSON; GitHub and Azure DevOps fixtures are read as before, since their recorders write raw values (Azure's `BUILD_SOURCEVERSIONMESSAGE` may start with `"`).
 
@@ -74,8 +72,9 @@ A maintainer downloads the artifacts and runs `samples/providers/gitlab/recorder
 
 - names, each to its own placeholder (never in a value of a key ending `_SHA`, which stay as recorded; `--check` fails if such a value is neither empty, 40 or 64 hex characters, nor, for `CI_COMMIT_SHORT_SHA`, 8 or more): group → `xping-fixtures`, project → `context-fixtures`, private project → `private-fixtures`, the contributor's namespace and fork → `contributor` and `context-fixtures`, maintainer → `maintainer`, the project access tokens' bot users (`project_<id>_bot_<hash>`) → `xping-bot` and `xping-read-bot`, the self-managed host → `gitlab.example.com` (all of them in the `--check` names file), in every value (URLs included, any case, also inside longer words);
 - `GITLAB_USER_EMAIL`, `CI_COMMIT_AUTHOR`'s address and every `email` or `public_email` in responses → `<login>@example.com`; `GITLAB_USER_NAME`, `CI_COMMIT_AUTHOR`'s name and a person's `name` in responses → the login; `avatar_url` → empty string;
-- user ids (`GITLAB_USER_ID`, `id` of any user object (`author`, `/user`, `owner`), `creator_id`, and any other `*_id` naming a user) → fixed values `1` to `9`, one per account in order of first appearance: the maintainer, the contributor, both project access tokens' bot users (`api` and `read_api`, §8) and the self-managed instance's accounts outlive the group, and every login is in the names file. Project, group, pipeline, job, MR and note ids are kept: they belong to the deleted group;
-- `CI_RUNNER_SHORT_TOKEN` (the start of the runner's authentication token) → `xxxxxxxx`. gitlab.com hosted runner descriptions and ids are kept.
+- user ids (`GITLAB_USER_ID`, `id` of any user object (`author`, `/user`, `owner`), `creator_id`, and any other number equal to a listed account's id) → fixed values per account: maintainer `1`, contributor `2`, the `api` and `read_api` tokens' bot users `3` and `4`, the history writers' `5` (phase 3); accounts GitLab runs and no line lists (Duo's `GitLabDuo`, whose login is kept) get `6` to `9` in order of first appearance in one scrub run. The accounts outlive the group, and every login is in the names file. The fork's namespace id (`CI_PROJECT_NAMESPACE_ID`, the contributor's personal namespace) → `10`. Project, group, pipeline, job, MR and note ids are kept: they belong to the deleted group;
+- `CI_RUNNER_SHORT_TOKEN` (the start of the runner's authentication token, 9 characters on gitlab.com) → `xxxxxxxx`. gitlab.com hosted runner descriptions and ids are kept;
+- display names: `GITLAB_USER_NAME` → `GITLAB_USER_LOGIN`'s placeholder, and `CI_COMMIT_AUTHOR`'s name → its email's account, not by name: two accounts may share a display name (the recording's did). `git@gitlab.com` in SSH clone URLs is not an email.
 
 SHAs are kept. `scrub.sh --check <dir> <names-file>` is Spec 047 §3.2's check.
 
@@ -111,7 +110,7 @@ Both MR kinds never write history, so the change can only add a diff, never a wr
 
 ### 4.3 Forks
 
-GitLab runs a fork MR's pipeline in the fork by default, with the fork's configuration, variables and job token. A member of the target project may run it in the parent instead; it then gets the parent's job token and unprotected variables (protected ones never reach an MR pipeline). Both read as `IsFork: true`, so `Comment` is `ForkPullRequest` either way (Q8): Code Quality and the log section carry the report.
+GitLab runs a fork MR's pipeline in the fork by default, with the fork's configuration, variables and job token. A member of the target project may run it in the parent instead, and GitLab does so itself when the MR's author can push to the target (§16, check 8); it then gets the parent's job token and unprotected variables (protected ones never reach an MR pipeline). Both read as `IsFork: true`, so `Comment` is `ForkPullRequest` either way (Q8): Code Quality and the log section carry the report.
 
 | | In the fork | Run in the parent |
 |---|---|---|
@@ -135,9 +134,9 @@ Spec 086 §5.5 leaves GitLab steps out of `piped`, assuming GitLab runs scripts 
 case "$(set -o)" in *"pipefail"*) set -o pipefail;; esac; set -o errexit
 ```
 
-so `pipefail` is on whenever the shell supports it: bash (any image that has it; the runner prefers bash over sh) and BusyBox ash (Alpine). It is off only in an image whose `/bin/sh` lacks the option and has no bash (older `dash`). `FF_ENABLE_BASH_EXIT_CODE_CHECK` adds an explicit `$?` check after each line; it doesn't change pipes. PowerShell (`pwsh`, `powershell`; the shell of Windows runners) has no `pipefail`: the runner checks `$?` after each script line (`if(!$?) { Exit … }`), and whether a native command's failure before `|` makes `$?` false is to be confirmed (§10 item 7).
+so `pipefail` is on whenever the shell supports it: bash (any image that has it; the runner prefers bash over sh) and BusyBox ash (Alpine). It is off only in an image whose `/bin/sh` lacks the option and has no bash (older `dash`). `FF_ENABLE_BASH_EXIT_CODE_CHECK` adds an explicit `$?` check after each line; it doesn't change pipes. PowerShell (`pwsh`, `powershell`; the shell of Windows runners) has no `pipefail`: the runner checks `$?` after each script line (`if(!$?) { Exit … }`), and a native command's failure before `|` makes `$?` false: on gitlab.com's Windows runners, whose shell is Windows PowerShell 5.1, `dotnet test … | Tee-Object …` fails the job (§16, check 7). `pwsh` 7, a runner setting, is unchecked.
 
-Verdict: the assumption holds for the shell `init`'s templates use (bash, Spec 043 §7.3) and for most Linux images, but not for PowerShell jobs or dash-only images. The job's shell is runner configuration, not in the YAML, so XP010 can't tell; GitLab stays out of `piped`, and Spec 086 §5.5 and §15 now say why and what it misses.
+Verdict: the assumption holds for the shell `init`'s templates use (bash, Spec 043 §7.3) and for most Linux images, and for gitlab.com's Windows runners, but not for dash-only images or runners set to `pwsh`, which are unchecked. The job's shell is runner configuration, not in the YAML, so XP010 can't tell; GitLab stays out of `piped`, and Spec 086 §5.5 and §15 now say why and what it misses.
 
 ### 4.6 Diff base
 
@@ -182,18 +181,18 @@ No lookups (§5), so the GitLab API clients are Spec 035's note client, with Spe
 
 ## 8. Recorded API responses
 
-`samples/providers/gitlab/api/<name>.json`, Spec 047 §8's format, recorded with `curl -sS -D` by a `record-api` job in the test project and scrubbed by `scrub.sh` in the same run as the env fixtures. The two project access tokens (`api` scope, and `read_api` only for `notes-forbidden`) are CI/CD variables scoped to the environment `record-api`, which only that job declares; the job runs `curl` and nothing else, and saves only response headers and bodies, as artifacts with §3.2's `access: developer` and expiry. The job-token call uses `CI_JOB_TOKEN` in the same job. A fake `HttpMessageHandler` in `Xping.Providers.GitLab.Tests` serves them by method and path and fails the test on any request it has no file for.
+`samples/providers/gitlab/api/<name>.json`, Spec 047 §8's format, recorded with `curl -sS -D` by a `record-api` job in the test project (`record-api.sh`, started through the API with `RECORD_API=1` and `MR_IID`, which needs the project's "Minimum role to use pipeline variables" at Maintainer) and scrubbed by `scrub.sh` in the same run as the env fixtures. A gitlab.com trial allows one active project access token in the whole group, so the `api` token recorded first, was revoked, and the `read_api` token recorded `notes-forbidden` in a second run (2026-12-27). The two project access tokens (`api` scope, and `read_api` only for `notes-forbidden`) are CI/CD variables scoped to the environment `record-api`, which only that job declares; the job runs `curl` and nothing else, and saves only response headers and bodies, as artifacts with §3.2's `access: developer` and expiry. The job-token call uses `CI_JOB_TOKEN` in the same job. Each file's `request` is the path the client sends, `/api/v4` included, so the shared `RecordedApi` handler (`tests/Shared`) serves it by method, path and query and fails the test on any request it has no file for.
 
 | Name | Used by |
 |---|---|
 | `project` (`GET /projects/:path`) | Spec 035 `ResolveRepositoryAsync` |
 | `user` (`GET /user` with the project access token: its bot user) | Spec 035 §9.2 |
-| `notes` (`sort=desc`, a page with Xping's note, another user's note holding the marker, and a system note), `note-created`, `note-updated` | Spec 035 §9.2, §15 |
-| `notes-forbidden` (a project access token with `read_api` only: `POST` refused) | Spec 035 §9.4 |
-| `unauthenticated` (no token on the private project) | Spec 035 §9.4 |
-| `job-token-note` (`POST …/notes` with `JOB-TOKEN: $CI_JOB_TOKEN`) | §6, Spec 010 T9 |
+| `notes` (the client's query, `order_by=created_at&sort=desc`: Xping's note, the maintainer's note holding the marker, two system notes and two by `GitLabDuo`, which reviewed the MR before Duo was turned off), `note-created`, `note-updated` | Spec 035 §9.2, §15 |
+| `notes-forbidden` (a project access token with `read_api` only: `POST` refused with 403 `insufficient_scope`) | Spec 035 §9.4 |
+| `unauthenticated` (no token on the private project: `GET /projects/:path` answers 404 `Project Not Found`, not 401) | Spec 035 §9.4 |
+| `job-token-note` (`POST …/notes` with `JOB-TOKEN: $CI_JOB_TOKEN`: 401, as Spec 010 T9 found) | §6, Spec 010 T9 |
 | `rate-limited` (429 with `Retry-After` and `RateLimit-*`) | Spec 035 §9.3. Hand-written from GitLab's documented headers and marked so |
-| `redirect` (301 from `http://` to `https://`) | Spec 047 §7. Hand-written, marked so |
+| `redirect` (301 from `http://` to `https://`: gitlab.com's Cloudflare answers it before GitLab does) | Spec 047 §7. Hand-written, marked so |
 
 These replace Spec 035's hand-written GitLab responses. Response headers are kept except `set-cookie`, `x-request-id`, `x-gitlab-meta` (it holds the correlation id), `cf-ray`, `gitlab-lb` and `gitlab-sv`.
 
@@ -291,15 +290,33 @@ No CLI change: Spec 047 §7's no-redirect handler covers the note client. No tem
 - **Self-managed GitLab is untested** (§13). Older versions may lack a variable (read as `null` with XPD020, the safe failure), a relative URL root may break Spec 026's clone URL, and Free-tier Code Quality is as GitLab documents it. Revisit when a self-managed team asks.
 - **Default-branch child pipelines record no history** (§4.1): a team whose default-branch tests run only in children has no history (`check` still runs on MRs, without baselines). Open point: read such children as `Push` when the parent's source can be proven (no variable says it today).
 - **Children share keys.** A child and its parent (or two children) with a job of the same name share an environment key (Spec 024 §5.2); `--env` separates them. MR children only read baselines, so nothing is written under the shared key by this spec.
-- **The comment token in parent-run fork pipelines.** `XPING_GITLAB_TOKEN` is unprotected (MR pipelines run on unprotected refs), so a fork author whose pipeline a member runs in the parent can declare `xping-comment` in their configuration and read it. GitLab warns the member before it runs. Spec 043 §17 says so.
-- **PowerShell and dash-only jobs can mask a test failure with a pipe** unseen by XP010 (§4.5).
+- **The comment token in parent-run fork pipelines.** `XPING_GITLAB_TOKEN` is unprotected (MR pipelines run on unprotected refs), so a fork author whose pipeline a member runs in the parent can declare `xping-comment` in their configuration and read it. GitLab warns the member before it runs. It also runs one there itself when the MR's author can push to the target (§16, check 8), who can read the variable anyway. Spec 043 §17 says so.
+- **Dash-only jobs and runners set to `pwsh` can mask a test failure with a pipe** unseen by XP010 (§4.5). Windows PowerShell on gitlab.com's Windows runners doesn't: the job fails (§16, check 7).
 - **Recorded env goes stale.** A renamed variable reads as `null` with XPD020, the safe failure; re-recording is a few pipeline runs.
 - **The trial ends** after 30 days. Recordings and the paid-tier checks fit in it; a re-recording after that needs a new trial or a Premium month.
 - **Fixtures in a public repo.** Names, emails, user ids and runner tokens are scrubbed, the job token and its copies never reach the file, `scrub.sh --check` and `TheFixturesAreScrubbed` guard it, and the group is deleted.
 
 ## 16. Results
 
-Filled in by phase 3 (§10). Until then every check is open.
+Run on 2026-12-28 and 2026-12-29 on gitlab.com's shared runners (Linux small, and `saas-windows-medium-amd64` for check 7) in the trial group (§3.1), with an `xping` built for `linux-x64` at phase 3's head (2.0.0-alpha.2) and put on `PATH`. Jobs clone the binary from a branch of the private project with the job token, through its allowlist; it was published nowhere else. Pipelines are named by ID: the group's and projects' names stay out of this repo (§3.2). The pipeline and its content are in `samples/providers/gitlab/recorder/real-runs/`. "The public project" and "the private project" are §3.1's two; their forks belong to the contributor.
+
+| # | Result | Pipeline |
+|---|---|---|
+| 1 | Pass. Every MR pipeline and MR child pipeline has the report: 5 findings (2 critical, 1 minor, 2 info). On the trial (Ultimate) the MR's report, the pipeline's Code Quality tab and the markers in the diff all show. `record` on `main` uploaded `[]` as the base, and the MR's comparison then listed 5 new, 0 resolved. A fork MR's pipeline in the fork: the target MR shows the fork pipeline's 5 findings as new, from both forks. | 3256174758 (base), 3256177702; forks 3261219717, 3261221661 |
+| 2 | Pass. The log has `section_start:…:xping_report[collapsed=true]`; the section starts collapsed and opens on click. | 3256095569 |
+| 3 | Pass. The note's author is the project access token's bot user (`POST …/notes` 201). A re-run lists with `sort=desc` and finds it; the MR keeps one Xping note. **Failed, fixed:** GitLab stores a note without its trailing newline, so Spec 035's same-body check never matched and an unchanged re-run `PUT` the note again (200). After 5c6af3a (Spec 035 §9.1 ignores trailing newlines) the re-run makes no write. With a `read_api` token, the reads answer 200 and the `POST` 403, and XPD050 says the token "needs the `api` scope and the Reporter role or higher". The job token's `POST` answers 401 `{"message":"401 Unauthorized"}` (phase 1's `job-token-note`, from a real job; Spec 010 T9). | 3256594221, 3256597639 (the `PUT`); 3261270425, 3261273928 (fixed, MR !6); 3256081706 (`read_api`) |
+| 4 | Pass. The test file's assertion holds `@user !1 #1 ~label %m $12 &12 https://…`, with the contributor as the user. In the note it sits in a code span; in the Code Quality description each sigil is behind U+2060. GitLab's `POST /markdown` (GFM, the project's context) renders the note and the description with no reference and no link but Xping's own; the same text without U+2060 renders a user and an MR reference and the URL as links. The contributor got no to-do and no mention; their one email was an ordinary new-note notification ("because of your account"), not a mention. | 3256594221, 3256597639 |
+| 5 | Pass. With `GIT_DEPTH` 1 and 20, `FF_GIT_URLS_WITHOUT_TOKENS` off and on: merged results (MR !5) deepened 1 → 9 commits and unshallowed; detached (MR !6, forced by a conflict) 1 → 8; merge train (MR !5 on a fast-forward train) 1 → 10. Every job found the merge base and blocked with the 5 findings. `origin` carries the job token in its URL with the flag off and on; with it on the runner also sets a credential helper for its internal gateway host. The train merged !5 as a one-parent commit (check 6's part, below). | 3256081706, 3256092880, 3261255520 |
+| 7 | Pass, with one change. `dotnet test tee-check \| tee …` with a failing test failed the job, and the next line didn't run, under bash (`sdk:10.0`, `pipefail` on) and under BusyBox sh (`sdk:10.0-alpine`, no bash, `pipefail` on). The gitlab.com Windows runner runs scripts in **Windows PowerShell 5.1** (Desktop), not `pwsh`; there `dotnet test … \| Tee-Object …` also failed the job (exit status 1) before the next line. So the runner's `$?` check sees a native command's failure before `\|`. `pwsh` 7 is a runner setting gitlab.com's Windows runners don't use, so it stays unchecked (§4.5). | 3261228315 |
+| 8 | Pass. In the fork (MRs opened by the contributor): no note (`ForkPullRequest`, no API token), Code Quality as in check 1, history read anonymously from the public project (`available`) and refused from the private one (XPD042: "could not read Username"). Run in the parent (MRs opened by a parent member, which GitLab runs there itself): no note though the public project's run had the API token, Code Quality as in check 1, history read with the job token from both, the private project included (`available`). `origin` is the fork in the fork and the target in the parent. **Failed, fixed:** before 144e2ef every MR job's history read was `unreadable` (XPD042, `cat-file` 128 on a promised blob): the `sdk:10.0` image's git 2.43.0 dies where newer git answers `missing`. Spec 026 §5.3 now lists missing blobs with `rev-list --missing=print`. | forks 3261219717, 3261221661; parent 3256604626, 3256604669; 3256177702 (failed), 3256223642 |
+| 9 | Pass. In an MR's child pipeline (`parent_pipeline`) the MR variables are set, and `check` finds the MR and blocks. A child job needs a rule matching `$CI_PIPELINE_SOURCE == "parent_pipeline"`, or GitLab refuses the child as empty. With `check` only in the child (MR !9: the parent has just the trigger job), the MR shows the child's report: the parent pipeline's summary counts it, and the MR's comparison lists 5 new. `docs/reference/ci.md` needs no warning. | 3256099119, 3256096601; 3261228844, 3261228883 |
+| 10 | Settled from the §3 recordings in phase 1 (§3.3, Spec 024 §4.2, §5.2, Spec 008 §4). | phase 1 |
+| 11 | Pass. `check` on an MR without an API token made no call; the `provider` stage took 100–118 ms. With the API token the four calls (project, user, notes list, note) all fall in `posting` (1.2 s), and `provider` stays at 109 ms. `record` on `main` made none, the stage at 101 ms. Spec 038 keeps no target. | 3256095569, 3256594221, 3256174758 |
+
+Checks 6 and 12 were dropped (§10, §13).
+
+
+Check 6's surviving part, from phase 1's recordings (2026-12-27): on a fast-forward merge train with one car (`merge-train-ff`), `CI_COMMIT_SHA` is the MR's head rebased onto the target, with **one parent**, the target tip, which is `CI_MERGE_REQUEST_TARGET_BRANCH_SHA`. `CI_MERGE_REQUEST_SOURCE_BRANCH_SHA` is the head before the rebase, and `CI_MERGE_REQUEST_DIFF_BASE_SHA` stays the old fork point, so a diff from it also holds what the target gained since (here MR !2's merge): Spec 011 §16's risk applies to the first car too, not only to later ones. Rule 2 of Spec 011 §4.2 never applies (one parent). On the merge-commit train (`merge-train`) both SHAs are set as on a merged results pipeline.
 
 ## 17. Conflicts found while writing this spec
 
@@ -313,6 +330,13 @@ Filled in by phase 3 (§10). Until then every check is open.
 - **Spec 043 §17** named only same-project MR authors as able to reach the comment token. Fork pipelines run in the parent added (§15).
 - **Front matter** listed Spec 043, whose stage 4 needs this spec: a cycle. Phase 3's real runs (§10) need no built `init`; removed.
 - **Spec 035 §9.3** gave `User-Agent` to GitHub and Azure DevOps only. GitLab added (§7).
+- **Spec 008 §4** never listed a missing PR text in XPD020; §4.2 makes a missing GitLab MR title one (every MR has a title). Spec 008 §4 updated.
+- **Spec 010 §11.2** said a fork MR's pipeline runs in the parent "when its author is a parent member". The recording ran it in the parent for an author who isn't one, started by the maintainer (`mr-fork-parent`, 2026-12-27); Spec 010 §11.2 updated.
+- **§3.1's `retry`** needed no forced failure: GitLab retries a passed job. **§8** assumed both project access tokens at once; a trial allows one, so they were used in turn (§8).
+- **Spec 026 §5.3** asked `cat-file` about blobs a partial clone only promises. The `sdk:10.0` image's git 2.43.0 dies on that (128) with `GIT_NO_LAZY_FETCH`, so every MR job's history was `unreadable` (§16, check 8). Spec 026 now finds missing blobs with `rev-list --missing=print`; changed in phase 3 with a test that fails on the old code.
+- **Spec 035 §9.1** skipped an update only on an exact body match. GitLab trims a note's trailing newline, so every unchanged re-run wrote again (§16, check 3). Trailing newlines are now ignored; changed in phase 3 with a test that fails on the old code.
+- **§4.3 and Spec 010 §11.2** said a fork MR runs in the parent when a member starts it. GitLab also runs it there itself when the MR's author can push to the target (§16, check 8); §4.3 updated.
+- **§4.5** left open whether PowerShell's `$?` sees a failure before `|`. It does on gitlab.com's Windows runners, which run Windows PowerShell 5.1, not `pwsh` (§16, check 7); §4.5 and Spec 086 §15 updated.
 - **The breakdown** listed "MR notes (exists)" and "token: job token vs project access token" as in scope and depended on 008 and 010 only. Spec 035 owns the client, Spec 026 the read credential; this spec records the client's responses and settles the token roles (§6). Scope line and dependencies updated.
 
 ## 18. Implementation phases
@@ -323,6 +347,6 @@ Built on `feat/spec-049-gitlab-adapter` off `main`, one branch per phase (`phase
 |---|---|---|---|---|
 | 1. Fixtures | `1-fixtures` | §3: recorder, scrubber, recorded env, `expected.json`, the loader change; §4 and §9's reader and secrets changes; the † cells of Spec 008 §4 and Spec 024 §4.2, §5.2 settled; §8's API recordings made in the same runs. | §3.4, `Context`, `Secrets`. | — (Spec 008 phase 2 [the reader], Spec 024 [`EnvironmentCapture`]) |
 | 2. Client | `2-client` | §7, §11, §13 except the fixtures. | `Api`. | 1 (Spec 035 phase 2 [the reshaped `GitLabApi`, `ApiUrl` join]) |
-| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 010 (T9), 011, 024, 026, 035, 036, 038, 086 with the results. Doc and fixture changes only, unless a check fails. | — | 2 (Specs 011, 026, 035, 036, 038, 040 built) |
+| 3. Real runs | `3-real-runs` | §10 and §16; updates to Specs 010 (T9), 011, 024, 026, 035, 036, 038, 086 with the results. Doc and fixture changes only, unless a check fails: check 8's history read did, fixed in Spec 026, and check 3's re-run write, fixed in Spec 035 (§16). | — | 2 (Specs 011, 026, 035, 036, 038, 040 built) |
 
 Done when: `dotnet build` is clean, `dotnet test` passes, `dotnet format --verify-no-changes` passes, every GitLab field in Spec 008 §4 is filled by a recorded fixture or has a hand-written one saying why, no † is left on a GitLab cell, and §16 has a result for every check in §10.

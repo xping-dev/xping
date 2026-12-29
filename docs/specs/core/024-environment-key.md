@@ -113,7 +113,7 @@ Host facts are the fallback for OS and architecture: provider variables win wher
 | `runnerClass.pool` | — | — | — (no variable holds it, Spec 048 §3.3; never the API) | yes |
 | `runnerClass.tags` | — | `CI_RUNNER_TAGS` (JSON array; sorted ordinal, duplicates and blanks dropped) | — | **no** (below) |
 | `job.name`, `job.matrixLeg` | §5.1 | §5.2 | §5.3 | yes |
-| `runner.type` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | — † | `AGENT_ISSELFHOSTED` (`0`, `1`; undocumented) | no |
+| `runner.type` | `RUNNER_ENVIRONMENT` (`github-hosted`, `self-hosted`) | — (no variable; Spec 049 §3.3) | `AGENT_ISSELFHOSTED` (`0`, `1`; undocumented) | no |
 | `runner.cpuCount` | process | process | process | no |
 | `runner.name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` | no; sensitive |
 
@@ -145,7 +145,7 @@ The job name says which job of which pipeline ran the tests; the leg says which 
 `CI_JOB_NAME` holds both the job and its place in a `parallel` set:
 
 1. **Shard suffix.** When `CI_NODE_INDEX` and `CI_NODE_TOTAL` are set and the name ends with ` <CI_NODE_INDEX>/<CI_NODE_TOTAL>` (`test 2/3`), that suffix is removed. Only that exact suffix: a job someone named `build 1/2` without `parallel` keeps its name.
-2. **Matrix suffix.** When the name ends with ` [<values>]`, optionally preceded by `:` (`rspec: [2.7, mysql]` †, the form `parallel: matrix` writes), the text inside the brackets is `job.matrixLeg` (`2.7, mysql`) and the rest, trimmed, is `job.name` (`rspec`). A job someone named `deploy [prod]` is read as job `deploy`, leg `prod`; both are in the key either way, so parsing merges nothing.
+2. **Matrix suffix.** When the name ends with ` [<values>]`, optionally preceded by `:` (`rspec: [2.7, mysql]`, the form `parallel: matrix` writes, recorded on gitlab.com by Spec 049; matrix legs also set `CI_NODE_INDEX` and `CI_NODE_TOTAL`, which rule 1 ignores, since the name doesn't end ` 1/2`), the text inside the brackets is `job.matrixLeg` (`2.7, mysql`) and the rest, trimmed, is `job.name` (`rspec`). A job someone named `deploy [prod]` is read as job `deploy`, leg `prod`; both are in the key either way, so parsing merges nothing.
 3. Otherwise the name is `job.name` and there is no leg.
 
 One `.gitlab-ci.yml` per project, so the job name needs no pipeline prefix. Child pipelines that reuse a job name share a key; `--env` separates them.
@@ -338,7 +338,7 @@ No new package, no new exit code, no new diagnostic code.
 - **GitHub matrix jobs without `--env` merge legs.** Spec 043 §7.7 documents it; Spec 023's XPD038 and Spec 040's second-leg report point to it.
 - **Reusable GitHub workflows.** Two caller jobs calling one reusable workflow share a key: both see the caller's file in `GITHUB_WORKFLOW_REF` and the inner job id in `GITHUB_JOB` (Spec 047 §15). `--env` separates them.
 - **Renaming a workflow file, pipeline or job starts new baselines.** Accepted: the name is all the provider gives, and a rename is rare.
-- **`†` variables may be wrong** (GitLab matrix naming). A wrong variable reads as absent or as another name. Either way the key stays stable per job, which is what baselines need. The provider specs verify them.
+- **`†` variables may be wrong.** A wrong variable reads as absent or as another name. Either way the key stays stable per job, which is what baselines need. The provider specs verify them.
 - **GitHub container jobs** don't see `ImageOS` (Spec 047 §15). Their key then lacks the image, which is stable per job, so baselines still build.
 - **Runner groups can be coarse.** GitLab's `CI_RUNNER_DESCRIPTION` names a runner registration that autoscaled VMs share, and Azure DevOps hosted agents may all report one `AGENT_NAME` (recorded: with one hosted parallel job, every job of a run ran on `Azure Pipelines 1`). Shards there fall into one group, and one slow shard is averaged with the rest: XP002 then gets a factor near 1 and gives no "slow runner" hint. It never gives a false one. A per-job id in the session would fix it (additive, Spec 001 §5), left until needed.
 - **GitLab architecture under emulation.** GitLab has no variable for the job machine's architecture, so an SDK in an emulated x64 host on an Arm64 node keys as x64 while the CLI keys as arm64. Rare on Linux runners; visible as two environments.

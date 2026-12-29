@@ -1,0 +1,26 @@
+{
+  "handWritten": "from GitLab's documented rate-limit response (Retry-After, RateLimit-*; plain-text \"Retry later\"), with the recorded headers of note-created",
+  "request": "POST /api/v4/projects/90797294/merge_requests/1/notes",
+  "status": 429,
+  "headers": {
+    "date": "Sun, 27 Dec 2026 17:37:34 GMT",
+    "content-type": "text/plain",
+    "cf-cache-status": "DYNAMIC",
+    "cache-control": "max-age=0, private, must-revalidate",
+    "server": "cloudflare",
+    "strict-transport-security": "max-age=31536000",
+    "vary": "Origin",
+    "content-security-policy": "default-src 'none'",
+    "nel": "{\"max_age\": 0}",
+    "ratelimit-limit": "2000",
+    "ratelimit-name": "throttle_authenticated_api",
+    "ratelimit-observed": "2001",
+    "ratelimit-remaining": "0",
+    "ratelimit-reset": "1798393114",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "SAMEORIGIN",
+    "ratelimit-resettime": "Sun, 27 Dec 2026 17:38:34 GMT",
+    "retry-after": "60"
+  },
+  "body": "Retry later\n"
+}

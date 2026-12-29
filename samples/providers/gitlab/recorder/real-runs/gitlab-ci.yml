@@ -1,0 +1,104 @@
+# Spec 049 §10 real-run checks: the test project's .gitlab-ci.yml, with content/ and tee-check/ next
+# to it. Copied into the throwaway gitlab.com projects with the real names put in; never runs in
+# this repo. The pre-release xping comes from XPING_BIN_PROJECT's xping-bin branch (xping-job.yml).
+stages: [test, child]
+
+include:
+  - local: xping-job.yml
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api"
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Checks 1, 2, 3, 4, 8, 11: the MR note and Code Quality, as Spec 043 §7.3's xping-check.
+xping-check:
+  extends: .xping
+  environment: { name: xping-comment, action: access }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $TEE != "1"
+  script:
+    - bash run.sh check xping check --verbose
+    - bash run.sh check-json xping check --no-comment --format json --output out/check.json
+  artifacts:
+    reports: { codequality: xping-code-quality.json }
+
+# Check 3: a read_api token, the recorder's, in its own environment. Runs when the MR has the label.
+xping-check-read-api:
+  extends: .xping
+  environment: { name: record-api, action: access }
+  variables: { XPING_GITLAB_TOKEN: $RECORD_READ_API_TOKEN }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /read-api/
+  script:
+    - bash run.sh read-api xping check --verbose --format json --output out/read-api.json
+
+# Check 5: shallow checkouts, with and without tokens in the remote URL. No note, no report.
+xping-depth:
+  extends: .xping
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $TEE != "1"
+  parallel:
+    matrix:
+      - GIT_DEPTH: ["1", "20"]
+        FF_GIT_URLS_WITHOUT_TOKENS: ["false", "true"]
+  script:
+    - bash run.sh depth xping check --verbose --no-comment --format json --output out/depth.json
+
+# Check 9: check in a child pipeline of the MR pipeline.
+child:
+  stage: child
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $TEE != "1"
+  trigger:
+    include: child.yml
+
+# Checks 1 and 11: the base report and record's calls on the default branch.
+xping-record:
+  extends: .xping
+  environment: { name: xping-history, action: access }
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - bash run.sh record xping record --verbose
+  artifacts:
+    reports: { codequality: xping-code-quality.json }
+
+# Check 7: a failing `dotnet test | tee` under bash, BusyBox sh and pwsh. Started with TEE=1.
+.tee:
+  extends: .out
+  stage: test
+  allow_failure: true
+  rules:
+    - if: $TEE == "1"
+
+tee-bash:
+  extends: .tee
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  script:
+    - mkdir -p out
+    - echo "shell $(readlink /proc/$$/exe) $(set -o | grep pipefail)" | tee out/shell
+    - dotnet test tee-check | tee out/tee.log
+    - echo "the line after the pipe ran" | tee out/after
+
+tee-busybox:
+  extends: .tee
+  image: mcr.microsoft.com/dotnet/sdk:10.0-alpine
+  script:
+    - mkdir -p out
+    - echo "shell $(readlink /proc/$$/exe) bash=$(command -v bash || echo none) $(set -o | grep pipefail)" | tee out/shell
+    - dotnet test tee-check | tee out/tee.log
+    - echo "the line after the pipe ran" | tee out/after
+
+tee-pwsh:
+  extends: .tee
+  tags: [saas-windows-medium-amd64]
+  script:
+    - New-Item -ItemType Directory -Force out | Out-Null
+    - '"shell $($PSVersionTable.PSEdition) $($PSVersionTable.PSVersion)" | Tee-Object out/shell'
+    - Invoke-WebRequest https://dot.net/v1/dotnet-install.ps1 -OutFile dotnet-install.ps1
+    - ./dotnet-install.ps1 -Channel 10.0 -InstallDir "$env:LOCALAPPDATA\dotnet"
+    - $env:PATH = "$env:LOCALAPPDATA\dotnet;$env:PATH"
+    - dotnet test tee-check | Tee-Object out/tee.log
+    - '"the line after the pipe ran" | Tee-Object out/after'

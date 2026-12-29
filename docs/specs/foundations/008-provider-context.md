@@ -134,7 +134,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 | `Runner.Pool` | — | — | — (no variable holds it, Spec 048 §3.3; never the API, since key parts must not depend on a token, Spec 024 §4.2) |
 | `Runner.Os`, `Runner.Arch` | `RUNNER_OS`, `RUNNER_ARCH` | — (process) | `AGENT_OS`, `AGENT_OSARCHITECTURE` |
 | `Runner.Tags` | — | `CI_RUNNER_TAGS` (JSON array, sorted ordinal, duplicates and blanks dropped) | — |
-| `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — † | `AGENT_ISSELFHOSTED` (`0` → `Hosted`, `1` → `SelfHosted`; undocumented) |
+| `Runner.Type` | `RUNNER_ENVIRONMENT` (`github-hosted` → `Hosted`, `self-hosted` → `SelfHosted`) | — (no variable says it, Spec 049 §3.3) | `AGENT_ISSELFHOSTED` (`0` → `Hosted`, `1` → `SelfHosted`; undocumented) |
 | `Runner.Name` | `RUNNER_NAME` | `CI_RUNNER_DESCRIPTION` | `AGENT_NAME` |
 | `Tokens.Api` | `GITHUB_TOKEN` | `XPING_GITLAB_TOKEN` | `SYSTEM_ACCESSTOKEN` |
 | `Tokens.HistoryWriter` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` | `XPING_HISTORY_TOKEN` |
@@ -142,7 +142,7 @@ Marks: **API** means only §6 fills it. **—** means always `null` on that prov
 
 `RunId` and `RunAttempt` are read by `RunCapture.Capture` in `Xping.Session` (Spec 061 §5), which the SDK calls too, so an SDK session's `run` selects in Spec 022 §7.1 by construction. Like `Job`, the rule lives where the SDK can reach it. Phase 2 adds `RunCapture` (Spec 061 hadn't). `Job` and `Runner` come from Spec 024's `EnvironmentCapture.ReadJob` and `ReadRunner`, in `Xping.Session` for the same reason; the GitLab reader still reports a malformed `CI_RUNNER_TAGS` as XPD020.
 
-Which values XPD020 lists: a value of the wrong shape (§4.4), always; a missing one only when the runner always sets it for that run kind (`GITHUB_HEAD_REF` on a PR, not on a push; `CI_COMMIT_BRANCH` never, since tag pipelines lack it; † variables never). Event file fields are named `GITHUB_EVENT_PATH (pull_request.number)`. A missing PR text, `Job` or `Runner` value is never listed.
+Which values XPD020 lists: a value of the wrong shape (§4.4), always; a missing one only when the runner always sets it for that run kind (`GITHUB_HEAD_REF` on a PR, not on a push; `CI_COMMIT_BRANCH` never, since tag pipelines lack it; † variables never). Event file fields are named `GITHUB_EVENT_PATH (pull_request.number)`. A missing PR text, `Job` or `Runner` value is never listed, except a GitLab MR's title: every MR has one, so its absence on an MR pipeline is a broken run (Spec 049 §4.2).
 
 Notes:
 

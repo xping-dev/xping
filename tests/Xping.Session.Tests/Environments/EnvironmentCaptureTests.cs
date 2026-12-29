@@ -91,7 +91,7 @@ public sealed class EnvironmentCaptureTests
     [Fact]
     public void TagsAreSortedAndDeduplicated()
     {
-        Assert.Equal(["docker", "linux"], Runner("gitlab", "mr").Tags);
+        Assert.Equal(["saas-linux-small-amd64"], Runner("gitlab", "mr").Tags);
         Assert.Equal(["a", "b"], EnvironmentCapture.ParseTags("[\"b\", \" a \", 1, \"b\", null]"));
         Assert.Null(EnvironmentCapture.ParseTags("[\"\", \" \"]"));
         Assert.Null(EnvironmentCapture.ParseTags("docker,linux"));
@@ -103,8 +103,8 @@ public sealed class EnvironmentCaptureTests
     {
         SessionEnvironment environment = Capture("gitlab", "mr");
 
-        Assert.Equal(["docker", "linux"], environment.RunnerClass!.Tags);
-        Assert.Equal("linux-x64/job:test", environment.Key);
+        Assert.Equal(["saas-linux-small-amd64"], environment.RunnerClass!.Tags);
+        Assert.Equal("linux-x64/job:record", environment.Key);
     }
 
     [Theory]

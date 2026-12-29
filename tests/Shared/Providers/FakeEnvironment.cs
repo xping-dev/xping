@@ -23,14 +23,29 @@ internal sealed class FakeEnvironment : IEnvironmentVariableProvider
     /// <summary>
     /// Loads a fixture of <c>samples/providers/&lt;provider&gt;/</c>: the recorded <c>&lt;name&gt;/env</c>
     /// (Spec 047 §3.1), else the hand-written <c>&lt;name&gt;.env</c>. <c>KEY=value</c> lines, blank lines
-    /// and <c>#</c> comments skipped. <c>GITHUB_EVENT_PATH</c> points at the fixture's event file, when it
-    /// has one.
+    /// and <c>#</c> comments skipped; on GitLab a value starting with <c>"</c> is a JSON string (Spec 049
+    /// §3.2). <c>GITHUB_EVENT_PATH</c> points at the fixture's event file, when it has one.
     /// </summary>
     public static FakeEnvironment Fixture(string provider, string name)
     {
         string file = File(provider, name, "env");
+
+        // Only GitLab's recorder writes JSON strings: it records MR descriptions, which may span lines.
+        // The other recorders write raw values, and Azure's commit message may start with '"'.
+        Dictionary<string, string> variables = Parse(System.IO.File.ReadLines(file), jsonStrings: provider == "gitlab", file);
+
+        string eventFile = File(provider, name, "event.json");
+        if (System.IO.File.Exists(eventFile))
+            variables["GITHUB_EVENT_PATH"] = eventFile;
+
+        return new FakeEnvironment(variables);
+    }
+
+    /// <summary>Reads <c>KEY=value</c> lines; with <paramref name="jsonStrings"/>, a value starting with <c>"</c> is a JSON string.</summary>
+    public static Dictionary<string, string> Parse(IEnumerable<string> lines, bool jsonStrings, string file = "env")
+    {
         Dictionary<string, string> variables = new(StringComparer.Ordinal);
-        foreach (string line in System.IO.File.ReadLines(file))
+        foreach (string line in lines)
         {
             if (line.Length == 0 || line.StartsWith('#'))
                 continue;
@@ -38,14 +53,15 @@ internal sealed class FakeEnvironment : IEnvironmentVariableProvider
             int equals = line.IndexOf('=', StringComparison.Ordinal);
             if (equals <= 0)
                 throw new InvalidDataException($"{file}: '{line}' is not KEY=value.");
-            variables[line[..equals]] = line[(equals + 1)..];
+
+            string value = line[(equals + 1)..];
+            variables[line[..equals]] = jsonStrings && value.StartsWith('"')
+                ? System.Text.Json.JsonSerializer.Deserialize<string>(value)
+                    ?? throw new InvalidDataException($"{file}: the value of '{line[..equals]}' is not a JSON string.")
+                : value;
         }
 
-        string eventFile = File(provider, name, "event.json");
-        if (System.IO.File.Exists(eventFile))
-            variables["GITHUB_EVENT_PATH"] = eventFile;
-
-        return new FakeEnvironment(variables);
+        return variables;
     }
 
     /// <summary>The fixture names of a provider, recorded and hand-written, for theories over every fixture.</summary>

@@ -1,0 +1,4 @@
+# Spec 049 §3.2: the throwaway test project's .gitlab-ci.yml, copied there with record-context.yml
+# and record-api.sh beside it. Never runs in this repo.
+include:
+  - local: record-context.yml

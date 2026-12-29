@@ -55,6 +55,22 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AGitThatDiesOnAPromisedBlobStillReads()
+    {
+        // Ubuntu's git 2.43.0 (the .NET SDK image) has GIT_NO_LAZY_FETCH and dies on a promised blob
+        // where newer git answers "missing" (Spec 049 §16). cat-file must only see blobs that are here.
+        HistoryRemote remote = _f.Remote();
+        remote.SeedHistory(("runs/a.json", "a"), ("stats/state.json", "s"));
+        _f.Git.Intercept = DieOnPromisedBlobs;
+        IHistorySnapshot snapshot = (await _f.Store(remote, writable: false).OpenAsync(Ct))!;
+
+        IReadOnlyDictionary<string, ReadOnlyMemory<byte>> read = await snapshot.ReadManyAsync(["runs/a.json", "stats/state.json"], Ct);
+
+        Assert.Equal(["a", "s"], read.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => GitFixture.Text(p.Value)));
+        Assert.Equal(1, _f.Git.Count("fetch", "--stdin"));
+    }
+
+    [Fact]
     public async Task ASecondReadOfTheSameBlobDoesNotFetch()
     {
         HistoryRemote remote = _f.Remote();
@@ -124,6 +140,26 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
         Assert.Equal("old", GitFixture.Text(read[HistoryPaths.State]));
         Assert.Equal("a", GitFixture.Text(read["runs/a.json"]));
         Assert.Equal("new", GitFixture.Text(later!.Value));
+        Assert.Equal(DiagnosticCodes.HistoryPartialCloneUnsupported, Assert.Single(store.Diagnostics).Code);
+    }
+
+    [Fact]
+    public async Task AnOlderSnapshotReadsAfterANewerOneMadeTheWholeTipRepo()
+    {
+        HistoryRemote remote = _f.Remote(allowAnyId: false);
+        remote.SeedHistory(("runs/a.json", "a"), (HistoryPaths.State, "old"));
+        _f.Git.SetGlobal("protocol.version", "0");
+        _f.Git.Intercept = DieOnAMissingCommit;
+        GitHistoryStore store = _f.Store(remote, writable: false);
+        IHistorySnapshot older = (await store.OpenAsync(Ct))!;
+        remote.Seed((HistoryPaths.State, "new"));
+        IHistorySnapshot newer = (await store.OpenAsync(Ct))!;
+
+        ReadOnlyMemory<byte>? later = await newer.ReadAsync(HistoryPaths.State, Ct);
+        ReadOnlyMemory<byte>? earlier = await older.ReadAsync(HistoryPaths.State, Ct);
+
+        Assert.Equal("new", GitFixture.Text(later!.Value));
+        Assert.Equal("old", GitFixture.Text(earlier!.Value));
         Assert.Equal(DiagnosticCodes.HistoryPartialCloneUnsupported, Assert.Single(store.Diagnostics).Code);
     }
 
@@ -319,6 +355,21 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AMissingLocalBlobIsXPD042OnAGitThatDiesOnIt()
+    {
+        Assert.SkipUnless(GitVersion.AtLeast(2, 44), "GIT_NO_LAZY_FETCH needs git 2.44.");
+        HistoryRemote remote = _f.Remote();
+        remote.SeedHistory(("runs/a.json", "only on the history branch"));
+        using TempGitRepo clone = Clone(remote, blobless: true);
+        _f.Git.Intercept = DieOnPromisedBlobs;
+
+        IHistorySnapshot snapshot = (await _f.Local(clone.Root).OpenAsync(Ct))!;
+        HistoryStoreException ex = await Assert.ThrowsAsync<HistoryStoreException>(() => snapshot.ReadAsync("runs/a.json", Ct));
+
+        Assert.Contains($"git fetch --refetch --no-filter origin {HistoryRemote.Ref}", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AFullFetchHasEveryCommitAndBlob()
     {
         HistoryRemote remote = _f.Remote();
@@ -361,6 +412,37 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
         repo.TryRun(null, "for-each-ref").OutputText,
         repo.TryRun(null, "config", "--list", "--local").OutputText,
     ];
+
+    // cat-file as Ubuntu's git 2.43.0 runs it with lazy fetching off: asked for a blob the repo lacks,
+    // it dies with exit 128 instead of printing "<id> missing".
+    private static GitResult DieOnPromisedBlobs(IReadOnlyList<string> arguments, Func<GitResult> run)
+    {
+        GitResult result = run();
+        if (arguments[0] != "cat-file" || !result.Succeeded)
+            return result;
+
+        string? missing = result.OutputText.Split('\n').FirstOrDefault(line => line.EndsWith(" missing", StringComparison.Ordinal));
+        return missing is null
+            ? result
+            : new GitResult(
+                128,
+                ReadOnlyMemory<byte>.Empty,
+                $"warning: lazy fetching disabled; some objects may not be available\nfatal: could not fetch {missing.Split(' ')[0]} from promisor remote\n");
+    }
+
+    // rev-list as Ubuntu's git 2.43.0 runs it: started from a commit the repo lacks, it dies with
+    // "bad object" where newer git prints "?<commit>" with --missing=print.
+    private static GitResult DieOnAMissingCommit(IReadOnlyList<string> arguments, Func<GitResult> run)
+    {
+        GitResult result = run();
+        if (arguments[0] != "rev-list" || !result.Succeeded)
+            return result;
+
+        string commit = arguments[^1];
+        return result.OutputText.Split('\n').Contains("?" + commit, StringComparer.Ordinal)
+            ? new GitResult(128, ReadOnlyMemory<byte>.Empty, $"fatal: bad object {commit}\n")
+            : result;
+    }
 
     private static TempGitRepo Clone(HistoryRemote remote, bool blobless)
     {
