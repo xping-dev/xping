@@ -144,6 +144,26 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnOlderSnapshotReadsAfterANewerOneMadeTheWholeTipRepo()
+    {
+        HistoryRemote remote = _f.Remote(allowAnyId: false);
+        remote.SeedHistory(("runs/a.json", "a"), (HistoryPaths.State, "old"));
+        _f.Git.SetGlobal("protocol.version", "0");
+        _f.Git.Intercept = DieOnAMissingCommit;
+        GitHistoryStore store = _f.Store(remote, writable: false);
+        IHistorySnapshot older = (await store.OpenAsync(Ct))!;
+        remote.Seed((HistoryPaths.State, "new"));
+        IHistorySnapshot newer = (await store.OpenAsync(Ct))!;
+
+        ReadOnlyMemory<byte>? later = await newer.ReadAsync(HistoryPaths.State, Ct);
+        ReadOnlyMemory<byte>? earlier = await older.ReadAsync(HistoryPaths.State, Ct);
+
+        Assert.Equal("new", GitFixture.Text(later!.Value));
+        Assert.Equal("old", GitFixture.Text(earlier!.Value));
+        Assert.Equal(DiagnosticCodes.HistoryPartialCloneUnsupported, Assert.Single(store.Diagnostics).Code);
+    }
+
+    [Fact]
     public async Task AReadOverTheTotalLimitIsXPD042()
     {
         HistoryRemote remote = _f.Remote();
@@ -408,6 +428,20 @@ public sealed class GitHistoryStoreReadingTests : IAsyncDisposable
                 128,
                 ReadOnlyMemory<byte>.Empty,
                 $"warning: lazy fetching disabled; some objects may not be available\nfatal: could not fetch {missing.Split(' ')[0]} from promisor remote\n");
+    }
+
+    // rev-list as Ubuntu's git 2.43.0 runs it: started from a commit the repo lacks, it dies with
+    // "bad object" where newer git prints "?<commit>" with --missing=print.
+    private static GitResult DieOnAMissingCommit(IReadOnlyList<string> arguments, Func<GitResult> run)
+    {
+        GitResult result = run();
+        if (arguments[0] != "rev-list" || !result.Succeeded)
+            return result;
+
+        string commit = arguments[^1];
+        return result.OutputText.Split('\n').Contains("?" + commit, StringComparer.Ordinal)
+            ? new GitResult(128, ReadOnlyMemory<byte>.Empty, $"fatal: bad object {commit}\n")
+            : result;
     }
 
     private static TempGitRepo Clone(HistoryRemote remote, bool blobless)

@@ -319,6 +319,10 @@ public sealed partial class GitHistoryStore : IHistoryStore, IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         string repo = snapshot.Local ? _localRoot! : _wholeTipRepo ?? _repo!;
+        // The whole-tip repo may have been filled after this snapshot was opened, at a later tip:
+        // MissingObjects' rev-list dies on a commit the repo lacks (git 2.43), so bring it first.
+        if (repo == _wholeTipRepo)
+            EnsureCommit(repo, snapshot.Version, cancellationToken);
         Dictionary<string, long> sizes = BlobSizes(repo, snapshot.Version, ids, cancellationToken);
         if (sizes.Count < ids.Length)
         {
