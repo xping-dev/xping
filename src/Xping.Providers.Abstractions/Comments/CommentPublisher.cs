@@ -52,7 +52,9 @@ public sealed class CommentPublisher(TimeProvider time)
 
         if (found.Value is { } existing)
         {
-            if (string.Equals(existing.Body, body, StringComparison.Ordinal))
+            // GitLab stores a note without its trailing newlines (Spec 049 §16, check 3), so an exact
+            // match would update on every re-run. Trailing newlines never change how the body renders.
+            if (string.Equals(existing.Body.TrimEnd('\n'), body.TrimEnd('\n'), StringComparison.Ordinal))
                 return new CommentPublishResult(CommentPublishOutcome.Unchanged, null);
 
             // An update is idempotent: a retry after a timeout writes the same body again.

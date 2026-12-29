@@ -266,7 +266,7 @@ The publisher finds by `CommentPublisher.Marker`, a copy of `CommentReport.Marke
 
 1. `ResolveRepositoryAsync` (GitLab project id, Azure DevOps repository GUID).
 2. `FindOwnCommentAsync` (§9.2).
-3. Found: same body → `Unchanged`, no call; else `UpdateCommentAsync` → `Updated`.
+3. Found: same body, trailing newlines ignored → `Unchanged`, no call; else `UpdateCommentAsync` → `Updated`. GitLab stores a note without its trailing newline, so an exact match updated on every re-run (Spec 049 §16, check 3).
 4. Not found: `CreateOrUpdate` → `CreateCommentAsync` → `Created`; `UpdateOnly` → `NotNeeded`.
 
 `PrCommentReporter` (in `Xping.Cli/Comments`) maps §3's table onto `CommentWrite`: report → `CreateOrUpdate`; clean and error → `UpdateOnly`. The target comes from `ProviderContext`: repository from `Repository`, the PR from `PullRequest.Number`, the client's base URL from `ApiUrl`. Nothing about where to post is read from the result.
@@ -404,7 +404,7 @@ New result goldens, built in `CheckResultSamples` and schema-valid like the othe
 
 `Xping.Providers.Abstractions.Tests/Comments` (fake `IVcsProvider`):
 
-- `AReportIsCreatedWhenThereIsNone` / `AReRunUpdatesTheSameComment` / `TheSameBodyIsNotWrittenAgain` / `ACleanRunUpdatesButNeverCreates` / `AnErrorRunUpdatesButNeverCreates`
+- `AReportIsCreatedWhenThereIsNone` / `AReRunUpdatesTheSameComment` / `TheSameBodyIsNotWrittenAgain` / `ABodyStoredWithoutItsTrailingNewlineIsUnchanged` / `ACleanRunUpdatesButNeverCreates` / `AnErrorRunUpdatesButNeverCreates`
 - `OneRetryOnRateLimitOrTransient` / `ACreateIsNotRetriedOnTransient` / `NoRetryOnUnauthorized` / `ALongRetryAfterFailsWithoutARetry` (all with a fake `TimeProvider`)
 
 `Xping.Providers.{GitHub,GitLab,AzureDevOps}.Tests` (fake HTTP handler):
