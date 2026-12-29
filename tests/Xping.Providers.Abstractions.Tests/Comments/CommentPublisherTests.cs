@@ -56,6 +56,18 @@ public sealed class CommentPublisherTests
     }
 
     [Fact]
+    public async Task ABodyStoredWithoutItsTrailingNewlineIsUnchanged()
+    {
+        await PublishAsync(Report, CommentWrite.CreateOrUpdate);
+        _client.Existing = _client.Existing! with { Body = Report.TrimEnd('\n') };
+
+        CommentPublishResult result = await PublishAsync(Report, CommentWrite.CreateOrUpdate);
+
+        Assert.Equal(CommentPublishOutcome.Unchanged, result.Outcome);
+        Assert.Equal(0, _client.Count("update"));
+    }
+
+    [Fact]
     public async Task ACleanRunUpdatesButNeverCreates()
     {
         CommentPublishResult none = await PublishAsync(Clean, CommentWrite.UpdateOnly);
